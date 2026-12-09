@@ -1364,3 +1364,73 @@ float vg_bubbles(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.5, "#4fd13a"], [1, "#eaffd0"]]) }],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 19 (v65): Shield Impact (hex), Clock Wipe (cooldown) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* distance to the nearest hex edge (0 on the edge, 0.5 in the center) */
+float sh_hexEdge(vec2 p){ const vec2 s=vec2(1.,1.7320508); vec2 a=mod(p,s)-s*0.5, b=mod(p-s*0.5,s)-s*0.5; vec2 g=dot(a,a)<dot(b,b)?a:b;
+  g=abs(g); return 0.5-max(dot(g,normalize(s)),g.x); }
+/* shield impact over the life: A = hex count, line width, rim width, ripple speed ; B = impact x, impact y, ripple width, fade from ; C = base hex, flash, 0, 0 */
+vec2 vg_shield(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float t=clamp(uT,0.,1.); vec2 p=(uv-0.5)*2.; float r=length(p); if(r>1.) return vec2(0.);
+  float disc=1.-smoothstep(0.97,1.,r);
+  float fres=pow(r,1./max(A.z,0.02))*disc;                     /* bright toward the edge, like a fresnel */
+  vec2 q=p/sqrt(max(1.-r*r*0.85,0.05))*A.x*0.5;               /* hexes bend over the dome */
+  float e=sh_hexEdge(q), hex=1.-smoothstep(A.y*0.5, A.y*0.5+0.03, e);
+  vec2 ip=vec2(B.x,B.y)*2.-1.; float di=length(p-ip), rr=t*A.w*2.4;
+  float ring=exp(-pow((di-rr)/max(B.z,1e-3),2.))*(1.-smoothstep(B.w,1.,t));
+  float flash=C.y*exp(-di*di*18.)*exp(-t*14.);
+  float reveal=clamp(ring*1.6+exp(-di*3.)*exp(-t*4.)*0.6,0.,1.);
+  float v=disc*(fres*0.35*(1.-smoothstep(B.w,1.,t)*0.5)+hex*(C.x+reveal)*(0.3+0.7*fres*0.5+0.5)+ring*0.5+flash);
+  return vec2(clamp(v,0.,1.), clamp(ring+flash,0.,1.)); }
+/* clock wipe: A = progress, start angle, edge glow, softness ; B = inner radius, outer radius, direction (1 cw, -1 ccw), ticks */
+vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
+  vec2 p=uv-0.5; float r=length(p)*2.; float a=atan(p.x,p.y); a=a-radians(A.y); a=mod(a*B.z+TAU*8.,TAU)/TAU;   /* 0 at the start angle, going around */
+  float ringM=smoothstep(B.x-0.01,B.x+0.01,r)*(1.-smoothstep(B.y-0.01,B.y+0.01,r));
+  float filled=1.-smoothstep(A.x-A.w-1e-4,A.x+1e-4,a);
+  float edge=exp(-pow((a-A.x)*TAU*mix(1.,r,0.5)/max(A.z*0.1,1e-3),2.))*step(0.001,A.x)*step(A.x,0.999);
+  float tick=B.w>0.5?(1.-smoothstep(0.004,0.01,abs(fract(a*B.w+0.5)-0.5)/B.w))*0.35:0.;
+  return vec2(clamp((filled+tick*(1.-filled))*ringM,0.,1.), clamp(edge*ringM,0.,1.)); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      vg_shield: { title: "Shield Impact (Hex)", cat: "gen", anim: true, kw: "shield impact hex hexagon barrier force field bubble hit ripple bouclier impact hexagone barrière",
+        desc: "An energy shield hit, one-shot: a dome with a fresnel rim and hexagons bent over it; an impact flashes and sends a ripple that lights the hexes as it passes. Second output: the ripple and flash only.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Shield" }, { n: "hit", t: "f", label: "Ripple" }],
+        params: [R("hexes", "Hex count", 2, 40, 0.5, 12, "Number of hexagons across."), R("lw", "Line width", 0.01, 0.4, 0.005, 0.08, "Hex line thickness."),
+          R("rim", "Rim width", 0.05, 1, 0.01, 0.25, "Size of the bright fresnel rim."), R("speed", "Ripple speed", 0.2, 3, 0.01, 1, "How far the ripple travels over the life."),
+          R("ix", "Impact X", 0, 1, 0.005, 0.62, "Where it was hit (0 left, 1 right)."), R("iy", "Impact Y", 0, 1, 0.005, 0.6, "Where it was hit (0 bottom, 1 top)."),
+          R("rw", "Ripple width", 0.02, 0.6, 0.005, 0.14, "Width of the ripple ring."), R("fade", "Fade from", 0, 1, 0.01, 0.55, "When the hit fades out."),
+          R("base", "Idle hexes", 0, 1, 0.01, 0.12, "Brightness of the hexes away from the hit."), R("flash", "Flash", 0, 3, 0.01, 1.4, "Bright flash at the impact.")],
+        code: c => { const e = `vg_shield(vUv, vec4(${c.p("hexes")},${c.p("lw")},${c.p("rim")},${c.p("speed")}), vec4(${c.p("ix")},${c.p("iy")},${c.p("rw")},${c.p("fade")}), vec4(${c.p("base")},${c.p("flash")},0.,0.))`;
+          return { out: `${e}.x`, hit: `${e}.y` }; } },
+      vg_clock: { title: "Clock Wipe (Cooldown)", cat: "gen", anim: true, kw: "clock wipe cooldown radial progress timer pie ring charge ui hud recharge chargement",
+        desc: "A radial wipe that fills around a ring or a disc: ability cooldowns, charge-up rings, timers. Progress follows the life (Over the life) or the slider. The Edge output is the bright line at the front.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Fill" }, { n: "edge", t: "f", label: "Edge" }],
+        params: [S("mode", "Progress", [["life", "Over the life"], ["manual", "Manual"]], "life", "Over the life: empty at the first frame, full at the last."),
+          R("amt", "Amount", 0, 1, 0.005, 0.6, "Fill amount (Manual)."), R("start", "Start angle°", -180, 180, 1, 0, "Where it starts (0 = top)."),
+          S("dir", "Direction", [["1", "Clockwise"], ["-1", "Counter-clockwise"]], "1", "Which way it fills."),
+          R("glow", "Edge glow", 0.01, 2, 0.01, 0.4, "Width of the bright edge."), R("soft", "Softness", 0, 0.1, 0.001, 0.004, "Soft front edge."),
+          R("inner", "Inner radius", 0, 0.95, 0.005, 0.7, "0 = a full disc (pie)."), R("outer", "Outer radius", 0.1, 1, 0.005, 0.92, "Outer edge."),
+          R("ticks", "Ticks", 0, 60, 1, 0, "Segment marks around the ring. 0 = none.")],
+        code: c => { const prog = `(${c.p("mode")}<0.5?clamp(uT,0.,1.):${c.p("amt")})`, dir = `(${c.p("dir")}<0.5?1.:-1.)`;
+          const e = `vg_clock(vUv, vec4(${prog},${c.p("start")},${c.p("glow")},${c.p("soft")}), vec4(${c.p("inner")},${c.p("outer")},${dir},${c.p("ticks")}))`;
+          return { out: `${e}.x`, edge: `${e}.y` }; } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.shieldHit = () => ({ name: "Shield impact hex 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [{ id: 1, type: "vg_shield", x: 0, y: 0, preview: true, p: { hexes: 12, lw: 0.08, rim: 0.25, speed: 1, ix: 0.62, iy: 0.6, rw: 0.14, fade: 0.55, base: 0.12, flash: 1.4 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.35, "#0f5fbf"], [0.75, "#59d6ff"], [1, "#ffffff"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.cooldownRing = () => ({ name: "Cooldown ring 4×4 (UI)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 15, quality: 2,
+    nodes: [{ id: 1, type: "vg_clock", x: 0, y: 0, preview: true, p: { mode: "life", amt: 0.6, start: 0, dir: "1", glow: 0.4, soft: 0.004, inner: 0.7, outer: 0.92, ticks: 12 } },
+      { id: 3, type: "add", x: 280, y: 0, preview: true, p: {} },
+      { id: 2, type: "output", x: 540, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#c9a227"], [1, "#fff6cf"]] } }],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "edge", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
+})();
