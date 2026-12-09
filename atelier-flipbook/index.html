@@ -2054,10 +2054,13 @@ function filterSearch() {
     const w0 = q.split(/\s+/)[0], rank = d => { const t = norm(d.title); return t.startsWith(q) ? 0 : t.split(/[^a-z0-9]+/).some(w => w.startsWith(w0)) ? 1 : t.includes(q) ? 2 : 3; };
     items.sort((a, b) => rank(a[1]) - rank(b[1]));
   }
+  const rec = q ? [] : recentTypes().map(t => items.find(i => i[0] === t)).filter(Boolean).slice(0, 6);   // Recent: the last nodes placed from here, on top
+  items.unshift(...rec);
   searchState.items = items.map(i => i[0]); searchState.idx = Math.min(searchState.idx, Math.max(0, items.length - 1));
   let html = "", lastCat = null;
   items.forEach(([t, d], i) => {
-    if (!q && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
+    if (!q && i === 0 && rec.length) { html += `<li class="cat">Recent</li>`; lastCat = "\u0000"; }
+    if (!q && i >= rec.length && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
     html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${t === "output" ? outTitle() : d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
   });
   $("searchList").innerHTML = html || `<li class="cat">No node found</li>`;
@@ -2072,8 +2075,11 @@ $("searchIn").addEventListener("keydown", e => {
   e.stopPropagation();
 });
 $("searchList").addEventListener("pointerdown", e => { const li = e.target.closest("li.it"); if (li) { e.preventDefault(); spawnFromSearch(li.dataset.t); } });
+const RECKEY = "atelier-flipbook-recent-nodes";
+function recentTypes() { try { return JSON.parse(localStorage.getItem(RECKEY) || "[]").filter(t => DEFS[t]); } catch (e) { return []; } }
+function noteRecent(t) { try { localStorage.setItem(RECKEY, JSON.stringify([t, ...recentTypes().filter(x => x !== t)].slice(0, 12))); } catch (e) {} }
 function spawnFromSearch(t) {
-  const st = searchState; closeMenus(); beginEdit();
+  const st = searchState; closeMenus(); beginEdit(); noteRecent(t);
   const n = addNode(t, st.at.x - 20, st.at.y - 14), d = DEFS[t];
   if (st.wire) {
     if (st.wire.fromSide === "out") { const inp = d.inputs.find(i => i.t === st.wire.t) || d.inputs.find(i => compat(i.t, st.wire.t)); if (inp) connect(st.wire.node, st.wire.pin, n.id, inp.n); }
@@ -2641,9 +2647,10 @@ function myPresetDialog(manage) { const m = document.createElement("div"); m.cla
 /* Library (Shift+L): the examples of the current tab as cards with a preview, a search box and categories (IlluGen-style browser).
    Previews are captured from the Combined result the first time each example is shown, and kept in this browser. */
 const LIBKEY = "atelier-flipbook-libthumbs-v1";
-const LIBCATS = [["all", "All"], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam/i],
-  ["energy", "Energy", /energy|lightning|laser|beam|electric|plasma|bolt|\barc\b|helix|comet|trail/i], ["magic", "Magic", /magic|spark|portal|vortex|orb|rune|swirl|glyph|petal|shuriken|heal|aura|star|arcane/i],
-  ["impact", "Impacts", /impact|slash|crack|hit|ground|shock|burst|blast|decal|crescent|spin/i], ["water", "Water & ice", /water|caustic|splash|liquid|drop|ripple|ice|frost|blood|wave/i],
+const LIBCATS = [["all", "All"], ["anime", "Anime & UI", /anime|speed line|manga|cooldown|clock wipe|\bui\b/i], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat|muzzle/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam|tornado|wind|whirl/i],
+  ["energy", "Energy", /energy|lightning|laser|beam|electric|plasma|bolt|\barc\b|helix|comet|trail|glow/i], ["magic", "Magic", /magic|spark|portal|vortex|orb|rune|swirl|glyph|petal|shuriken|heal|aura|star|arcane/i],
+  ["impact", "Impacts", /impact|slash|crack|hit|ground|shock|burst|blast|decal|crescent|spin/i], ["water", "Water & ice", /water|caustic|splash|liquid|drop|ripple|ice|frost|blood|wave|rain|snow|bubble|puddle/i],
+  ["surface", "Surfaces", /paver|brick|stone|scratch|rock|wood|metal|tile|erosion|terrain|flood|normal map/i],
   ["mine", "My presets"]];
 let libThumbs = null;
 const libLoad = () => { if (!libThumbs) { try { libThumbs = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) { libThumbs = {}; } } return libThumbs; };
