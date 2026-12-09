@@ -390,6 +390,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="fx-curves.js"></script>
 <script src="fx-splash.js"></script>
 <script src="fx-tools.js"></script>
+<script src="fx-ref.js"></script>
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
 <script src="mesh-view.js"></script>
@@ -2426,7 +2427,7 @@ function updateInfo() {
   $("pvInfo").textContent = `${P.cell}px · ${lastSS}×`;   // fps lives in the timeline
   $("shInfo").textContent = `${GC()}×${GR()} · ${W}×${H}`;
   const out = outputNode(), comp = out && (out.p.alphaMode === "gray" || (AF.pack && AF.pack.isPacked())) ? "Masks (no sRGB)" : out && out.p.alphaMode === "normal" ? "Normalmap" : "Default (BC7)";
-  $("ueLine").innerHTML = isImg() ? `Unreal: <code>single texture</code> <code>${comp}</code>` : `Unreal: <code>Sub Image Size ${GC()} × ${GR()}</code> <code>${frameCount()} frames</code> <code>${comp}</code>`;
+  $("ueLine").innerHTML = isImg() ? `Unreal: <code>single texture</code> <code>${comp}</code>` : `Unreal: <code>Sub Image Size ${GC()} × ${GR()}</code> <code>${frameCount()} ${P.vary ? "variations · Sub UV Random" : "frames"}</code> <code>${comp}</code>`;
   $("shTitle").textContent = isImg() ? "Image" : "Flipbook";
   $("fcount").hidden = false; $("fps").hidden = isImg(); $("fpsLabel").hidden = isImg(); $("gridToggle").hidden = frameCount() <= 1;
 }

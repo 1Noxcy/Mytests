@@ -155,7 +155,23 @@
     const S = [], prof = c.profile || {}, n = c.frames, dur = c.fps > 0 ? n / c.fps : 0, kind = c.kind;
     S.push({ id: "texture", title: "TEXTURE SETTINGS (Texture editor > Details)", lines: [].concat(...c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).lines), sharedLines(prof.maxSheet || 0, prof.neverStream !== false)),
              json: c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).json) });
-    if (!c.isImg) {
+    const vary = !c.isImg && !!(AF.app && AF.app.P && AF.app.P.vary);
+    if (vary) {   // Variations mode: every cell is a different version, not an animation frame
+      S.push({ id: "flipbook", title: "VARIATIONS SHEET", lines: [
+        `Grid: ${c.cols} columns x ${c.rows} rows = ${n} variations (not an animation), read left to right, then top to bottom.`,
+        `Each particle picks one cell at random and keeps it.`],
+        json: { columns: c.cols, rows: c.rows, variations: n, animation: false } });
+      S.push({ id: "niagara", title: "NIAGARA (one random variation per particle)", lines: [
+        `Sprite Renderer > Sub UV > Sub Image Size: X = ${c.cols}, Y = ${c.rows}`,
+        `Sprite Renderer > Sub UV > Sub UV Blending Enabled: off (cells are not frames)`,
+        `Particle Update > Sub UV Animation: SubUV Animation Mode = Random, Random Change Interval = 0 (keeps the same cell for the whole life; names to verify on your UE version).`,
+        `Simpler alternative: Particle Spawn > Set "Particles.SubImageIndex" = Random Range Integer 0..${n - 1}, and no Sub UV Animation module.`,
+        `Material: Particle SubUV node, Blend unticked.`],
+        json: { spriteRenderer: { subImageSize: { x: c.cols, y: c.rows }, subUVBlendingEnabled: false },
+                subUVAnimation: { module: "Sub UV Animation", subUVAnimationMode: "Random", randomChangeInterval: 0, toVerify: true },
+                alternative: { parameter: "Particles.SubImageIndex", value: `random int 0..${n - 1}`, at: "Particle Spawn" } } });
+    }
+    if (!c.isImg && !vary) {
       S.push({ id: "flipbook", title: "FLIPBOOK", lines: [
         `Grid: ${c.cols} columns x ${c.rows} rows = ${n} frames, read left to right, then top to bottom (frame 0 = top-left).`,
         `Made at ${c.fps} fps: one cycle lasts ${f2(dur)} s. ${c.loop ? "It loops: the last frame joins the first one." : "One-shot: plays once, start to end."}`],
@@ -225,6 +241,7 @@
   function niagaraText(g) {
     const n = g.frames, dur = g.fps > 0 ? n / g.fps : 0;
     if (g.isImg) return `Texture (not a flipbook): no Sub UV settings needed.`;
+    if (AF.app && AF.app.P && AF.app.P.vary) return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: off`, `Sub UV Animation > SubUV Animation Mode: Random (Random Change Interval 0)`, `or Particles.SubImageIndex = random int 0..${n - 1} at spawn`].join("\n");
     return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: on`, `Sub UV Animation > SubUV Animation Mode: Linear`, `Start Frame: 0, End Frame: ${n - 1}`, `Particle Lifetime: ${f2(dur)} s (${n} frames at ${g.fps} fps${g.loop ? ", loops" : ""})`].join("\n");
   }
 
