@@ -702,3 +702,35 @@ vec2 rr_uv(vec2 uv, float n, float rad, float sc){ vec2 p=uv-0.5; float r=length
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
 })();
+
+/* ---- block 9 (v43): ready-to-use VFX examples (distortion, cracks spreading) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  FP.shockDistort = () => ({ name: "Shockwave distortion 4×4 (normal map)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "ax_arc", x: 0, y: 0, preview: true, p: { start: 90, cw: true, inner: 0.02, outer: 0.08, soft: 0.04, caps: false, in_fill: 1 },
+        anim: { inner: { mode: "linear", a: 0.0, b: 0.42, ease: "out" }, outer: { mode: "linear", a: 0.06, b: 0.48, ease: "out" } } },
+      { id: 2, type: "time", x: 0, y: 320, preview: true, p: {} },
+      { id: 3, type: "oneminus", x: 240, y: 320, preview: true, p: {} },
+      { id: 4, type: "mul", x: 300, y: 60, preview: true, p: {} },
+      { id: 5, type: "gblur", x: 540, y: 60, preview: true, p: { radius: 3 } },
+      { id: 6, type: "output", x: 800, y: 60, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.03, alphaMode: "normal", nstr: 14, ngreen: "dx", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 4, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
+  FP.cracksSpread = () => ({ name: "Ground cracks spreading 4×4 (decal)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "ck_cracks", x: 0, y: 0, preview: true, p: { count: 8, len: 0.44, thick: 0.014, taper: 1, wob: 0.4, det: 14, br: 2, blen: 0.45, crater: 0.05, grow: 1, soft: 0.3, seed: 5 },
+        anim: { grow: { mode: "linear", a: 0.05, b: 1, ease: "out" } } },
+      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#000000"], [0.5, "#ff5a1a"], [1, "#fff1c2"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  TP.heatHaze = () => ({ name: "Heat haze distortion (tileable normal)", cell: 512, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "noise", x: 0, y: 0, preview: true, p: { kind: "fbm", freq: 4, oct: 4, evolve: 0, seed: 11 } },
+      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 10, ngreen: "dx", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
