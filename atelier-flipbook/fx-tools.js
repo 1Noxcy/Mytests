@@ -1725,3 +1725,105 @@ float st_scratch(vec2 uv, vec4 A, vec4 B){
       { id: 3, type: "oneminus", x: 280, y: 0, preview: true, p: {} },
       { id: 2, type: "output", x: 540, y: 0, preview: true, p: NRM(3) }], links: [{ from: 1, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 25 (v76): Ice Shards burst, Plasma Orb, Rising Symbols (heal / buff) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* ice shards (one-shot): A = count, length, width, reach ; B = seed, spin, gravity, fade from */
+vec2 vg_shards(vec2 uv, vec4 A, vec4 B){
+  float t=clamp(uT,0.,1.), v=0., edge=0.; int N=int(clamp(floor(A.x+0.5),1.,40.));
+  for(int i=0;i<40;i++){ if(i>=N) break;
+    vec4 h=st_hash(vec2(float(i),17.), B.x);
+    float an=h.x*TAU, sp=A.w*(0.5+0.5*h.y), e=1.-pow(1.-t,2.2);
+    vec2 dir=vec2(cos(an),sin(an)); vec2 c=0.5+dir*sp*e-vec2(0.,B.z*t*t*0.4);
+    float rot=an+(h.z-0.5)*B.y*t*6.;
+    vec2 d=uv-c; d=vec2(dot(d,vec2(cos(rot),sin(rot))), dot(d,vec2(-sin(rot),cos(rot))));
+    float L=A.y*(0.5+0.7*h.w)*(1.-0.3*t), W=A.z*(0.5+0.6*h.y);
+    float x=d.x/L; if(abs(x)>1.) continue;
+    float halfw=W*(1.-abs(x));                                /* a diamond: thick in the middle, sharp ends */
+    float s=1.-smoothstep(halfw*0.7, halfw+0.002, abs(d.y));
+    float facet=d.y>0.? 1. : 0.55;                            /* two faces lit differently */
+    v=max(v,s*facet); edge=max(edge, s*(1.-smoothstep(0.,halfw*0.6,abs(abs(d.y)-halfw*0.8))));
+  }
+  float fade=1.-smoothstep(B.w,1.,t);
+  return vec2(clamp(v*fade,0.,1.), clamp(edge*fade,0.,1.)); }
+/* plasma orb (loops): A = radius, arcs, arc width, rim ; B = speed (whole), seed, core, 0 */
+vec2 vg_orb(vec2 uv, vec4 A, vec4 B){
+  vec2 p=uv-0.5; float r=length(p), a=atan(p.y,p.x), R=A.x;
+  float sp=max(floor(B.x+0.5),1.), ph=uT*TAU*sp;
+  float arcs=0.;
+  for(int i=0;i<8;i++){ if(float(i)>=A.y) break;
+    vec4 h=st_hash(vec2(float(i),5.), B.y);
+    float base=h.x*TAU+ph*(h.y-0.5)*0.5;
+    float wig=fbm(vec3(r*9., cos(ph+h.z*TAU)*1.5, sin(ph+h.z*TAU)*1.5+float(i)*3.), vec3(1e4), 3., B.y)*0.9;
+    float da=abs(mod(a-base-wig+TAU*0.5,TAU)-TAU*0.5)*r;
+    arcs=max(arcs,(1.-smoothstep(0.,A.z,da))*smoothstep(0.02,0.08,r)*(1.-smoothstep(R*0.85,R,r)));
+  }
+  float rim=A.w*smoothstep(R-0.06,R,r)*(1.-smoothstep(R,R+0.012,r));
+  float body=(1.-smoothstep(R-0.01,R+0.005,r))*0.18;
+  float core=B.z*exp(-r*r/(R*R*0.03));
+  return vec2(clamp(arcs+rim+body+core,0.,1.), clamp(core+arcs*0.5,0.,1.)); }
+/* rising symbols (loops): A = count, size, rise, sway ; B = seed, shape (0 plus, 1 diamond, 2 chevron up, 3 heart), thickness, 0 */
+float vg_symbols(vec2 uv, vec4 A, vec4 B){
+  float v=0.; int N=int(clamp(floor(A.x+0.5),1.,24.));
+  for(int i=0;i<24;i++){ if(i>=N) break;
+    vec4 h=st_hash(vec2(float(i),23.), B.x);
+    float age=fract(uT+h.z);
+    vec2 c=vec2(0.2+0.6*h.x+sin(age*TAU+h.y*6.)*A.w*0.05, 0.12+age*A.z);
+    float s=A.y*(0.6+0.6*h.w)*sin(clamp(age,0.,1.)*TAU*0.5);
+    vec2 d=(uv-c)/max(s,1e-4); float th=B.z, k=0.;
+    if(B.y<0.5) k=min(max(abs(d.x)-th,abs(d.y)-1.), max(abs(d.y)-th,abs(d.x)-1.));           /* plus */
+    else if(B.y<1.5) k=abs(d.x)+abs(d.y)-1.;                                                    /* diamond */
+    else if(B.y<2.5) k=abs(d.y+abs(d.x)*0.9-0.3)-th;                                            /* chevron */
+    else { vec2 q=vec2(abs(d.x),d.y+0.25); k=length(q-vec2(0.38,0.32))-0.45; k=min(k, max(abs(d.x)+(d.y+0.25)*0.9-0.75, -d.y-1.05)); }  /* heart */
+    float fade=smoothstep(0.,0.15,age)*(1.-smoothstep(0.7,1.,age));
+    v=max(v,(1.-smoothstep(-0.05,0.05,k))*fade);
+  }
+  return clamp(v,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      vg_shards: { title: "Ice Shards (burst)", cat: "gen", anim: true, kw: "ice shards crystal burst shatter glass break fragments éclats glace verre",
+        desc: "Sharp diamond-shaped shards that fly out, spin and fall, one-shot: ice spells breaking, glass shattering, crystal hits. Edge output: the bright edges.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Shards" }, { n: "edge", t: "f", label: "Edge" }],
+        params: [R("n", "Count", 1, 40, 1, 14, "How many shards."), R("len", "Length", 0.01, 0.3, 0.002, 0.09, "Length of a shard."),
+          R("w", "Width", 0.003, 0.1, 0.001, 0.025, "Thickness of a shard."), R("reach", "Reach", 0.05, 0.6, 0.005, 0.38, "How far they fly."),
+          R("spin", "Spin", 0, 3, 0.01, 0.6, "How much they turn while flying."), R("grav", "Gravity", 0, 2, 0.01, 0.4, "Falling at the end."),
+          R("fade", "Fade from", 0, 1, 0.01, 0.55, "When they start to vanish."), R("seed", "Seed", 0, 99, 1, 7, "Other shards.")],
+        code: c => { const e = `vg_shards(vUv, vec4(${c.p("n")},${c.p("len")},${c.p("w")},${c.p("reach")}), vec4(${c.p("seed")},${c.p("spin")},${c.p("grav")},${c.p("fade")}))`; return { out: `${e}.x`, edge: `${e}.y` }; } },
+      vg_orb: { title: "Plasma Orb", cat: "gen", anim: true, kw: "plasma orb electric ball energy sphere tesla arcs lightning boule énergie",
+        desc: "A ball of energy with electric arcs crawling inside, a bright rim and a hot core, looping: charged projectiles, power-ups, tesla balls. Core output: the center glow.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Orb" }, { n: "core", t: "f", label: "Core" }],
+        params: [R("rad", "Radius", 0.1, 0.5, 0.005, 0.4, "Size of the orb."), R("arcs", "Arcs", 0, 8, 1, 5, "Number of electric arcs."),
+          R("aw", "Arc width", 0.002, 0.05, 0.001, 0.008, "Thickness of the arcs."), R("rim", "Rim", 0, 1.5, 0.01, 0.6, "Brightness of the edge."),
+          R("core", "Core", 0, 2, 0.01, 0.9, "Brightness of the center."), R("speed", "Speed", 1, 6, 1, 1, "Loops of motion per cycle (whole number)."), R("seed", "Seed", 0, 99, 1, 3, "Other arcs.")],
+        code: c => { const e = `vg_orb(vUv, vec4(${c.p("rad")},${c.p("arcs")},${c.p("aw")},${c.p("rim")}), vec4(${c.p("speed")},${c.p("seed")},${c.p("core")},0.))`; return { out: `${e}.x`, core: `${e}.y` }; } },
+      vg_symbols: { title: "Rising Symbols (heal / buff)", cat: "gen", anim: true, kw: "heal plus cross buff symbols hearts rising icons soin coeurs bonus",
+        desc: "Small symbols (plus, diamond, chevron, heart) that pop up, float and fade, looping: healing, buffs, level-up, charm.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("shape", "Symbol", [["0", "Plus (heal)"], ["1", "Diamond"], ["2", "Chevron up (buff)"], ["3", "Heart"]], "0", "Which symbol."),
+          R("n", "Count", 1, 24, 1, 8, "How many at once."), R("size", "Size", 0.01, 0.15, 0.001, 0.075, "Size of a symbol."),
+          R("rise", "Rise", 0.2, 1, 0.01, 0.75, "How high they float."), R("sway", "Sway", 0, 1, 0.01, 0.4, "Side to side drift."),
+          R("th", "Thickness", 0.1, 0.6, 0.01, 0.3, "Thickness of the plus and chevron."), R("seed", "Seed", 0, 99, 1, 2, "Other places.")],
+        code: c => `vg_symbols(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("rise")},${c.p("sway")}), vec4(${c.p("seed")},${c.p("shape")},${c.p("th")},0.))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const O = (ramp, mode) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: mode || "black", acut: 0, ramp });
+  FP.iceShatter = () => ({ name: "Ice shatter 4×4 (shards, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_shards", x: 0, y: 0, preview: true, p: { n: 14, len: 0.09, w: 0.025, reach: 0.38, spin: 0.6, grav: 0.4, fade: 0.55, seed: 7 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#06223a"], [0.5, "#4fb3e8"], [1, "#f2fbff"]], "color") }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+  FP.plasmaOrb = () => ({ name: "Plasma orb 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_orb", x: 0, y: 0, preview: true, p: { rad: 0.4, arcs: 5, aw: 0.008, rim: 0.6, core: 0.9, speed: 1, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#000000"], [0.4, "#3a2cff"], [0.75, "#58d6ff"], [1, "#ffffff"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.healPlus = () => ({ name: "Heal crosses 4×4 (rising, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_symbols", x: 0, y: 0, preview: true, p: { shape: "0", n: 8, size: 0.075, rise: 0.75, sway: 0.4, th: 0.3, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#000000"], [0.5, "#2fd47a"], [1, "#eaffd9"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
