@@ -2,7 +2,15 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 30** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 31** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v31
+
+- **Sliders façon Substance** : la case de valeur accepte n'importe quel nombre ; si la valeur tapée dépasse la plage, le slider s'élargit (0–1, on tape 50 → slider 0–100). Entrée garde la nouvelle valeur sélectionnée. Glisser sur le nom d'un réglage l'ajuste (Shift = fin). Plages plus serrées pour Gaussian Blur, Directional Blur, Edge Detect, Distance Field, Slope Blur et Curl Flow (on peut toujours taper plus).
+- **Lightning** : éclair avec branches, cœur, halo, effilement et Flicker (un nouvel éclair plusieurs fois par animation).
+- **Curve** : courbe éditable à la souris (Ease in/out, S-curve, Invert, Bump).
+- **Echo (Time Trail)** : l'entrée redessinée plus tôt dans le temps, en s'estompant (traînées, fantômes) ; les passes peuvent maintenant être rendues à un autre temps.
+- Exemples Flipbook : « Lightning strike 4×4 », « Comet trail 4×4 ».
 
 ## Nouveautés v30 (outils de texture façon Substance / IlluGen, fichier `fx-tools.js`)
 

@@ -109,6 +109,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .gframe .fb .sw { width: 11px; height: 11px; border-radius: 50%; background: var(--fc); }
 .gframe .fr { pointer-events: auto; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; border-radius: 0 0 14px 0; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--fc) 45%, transparent) 55%); }
 #frames { position: absolute; left: 0; top: 0; }
+.row label.scrub { cursor: ew-resize; user-select: none; }
 .marquee { position: absolute; border: 1px solid var(--accent); background: rgba(154,136,255,.1); border-radius: 4px; pointer-events: none; }
 .gtools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; flex-wrap: wrap; }
 .gtools .btn { background: rgba(29,33,48,.92); backdrop-filter: blur(6px); }
@@ -588,7 +589,7 @@ const DEFS = {
   /* ---- Filters: multi-pass nodes (fx(c) builds the passes, see genSource) ---- */
   gblur: { title: "Gaussian Blur", cat: "fx", kw: "gaussian blur soft smooth glow bloom haze flou", desc: "Softens its input with a smooth, even blur. The radius is in pixels of a 512 px frame, so it looks the same at any size.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("radius","Radius",0,128,0.5,8,"How far the blur spreads, in pixels of a 512 px frame. 3 to 10 for a soft glow, 30 or more for a big haze."), FX_Q, FX_TILE],
+    params: [R("radius","Radius",0,128,0.5,8,"How far the blur spreads, in pixels of a 512 px frame. 3 to 10 for a soft glow, 30 or more for a big haze. The slider stops at 48: type a bigger value if you need it.",{ softMax: 48 }), FX_Q, FX_TILE],
     fx: c => {
       const A = c.input("x"), N = () => 8 << (+c.val("quality") || 0);
       const k = R => Math.max(1, Math.min(8, Math.ceil(Math.max(0, +c.val("radius") || 0) / 512 * R.base / N())));   // big radius: blur a smaller copy (same look, faster, no banding)
@@ -600,7 +601,7 @@ const DEFS = {
     } },
   dblur: { title: "Directional Blur", cat: "fx", kw: "directional motion blur smear trail streak speed flou", desc: "Smears its input in one direction, like motion blur. With Trail on, it leaves a fading streak behind a moving shape.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("len","Length",0,256,0.5,32,"How long the smear is, in pixels of a 512 px frame. 10 to 40 for motion blur, 60+ for long trails."),
+    params: [R("len","Length",0,256,0.5,32,"How long the smear is, in pixels of a 512 px frame. 10 to 40 for motion blur, 60+ for long trails. Type past 128 if needed.",{ softMax: 128 }),
       R("angle","Direction°",-180,180,1,90,"Direction of the motion, in degrees. 90 = moving up, so the trail goes down behind it. 0 = moving right."),
       C("oneSide","Trail (one side)",true,"On: the smear only goes behind the motion, like a trail. Off: it spreads both ways evenly."),
       R("fade","Trail fade",0,1,0.01,0.6,"How much the trail fades toward its end. 0 = even streak, 1 = fades out completely.",{ when: p => p.oneSide }), FX_Q, FX_TILE],
@@ -627,7 +628,7 @@ const DEFS = {
     } },
   edge: { title: "Edge Detect", cat: "fx", kw: "edge detect outline contour rim border stroke glow contour", desc: "Keeps only the outline of a shape, with a width you choose. Blur it afterwards for glowing rims.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("width","Width",0.5,32,0.5,3,"Thickness of the outline, in pixels of a 512 px frame. 2 to 6 for a clean line."),
+    params: [R("width","Width",0.5,32,0.5,3,"Thickness of the outline, in pixels of a 512 px frame. 2 to 6 for a clean line.",{ softMax: 16 }),
       S("mode","Placement",[["center","Centered on the edge"],["outside","Outside the shape"],["inside","Inside the shape"]],"center","Where the outline sits: across the edge, just outside the shape (a halo), or just inside it (a rim)."), FX_TILE],
     fx: c => {
       const A = c.input("x"), m = morphChain(c, A, R => (+c.val("width") || 0) * (c.val("mode") === "center" ? 0.5 : 1) / 512 * R.base);
@@ -635,7 +636,7 @@ const DEFS = {
     } },
   dfield: { title: "Distance Field", cat: "fx", kw: "distance field sdf gradient glow bevel falloff jump flooding champ distance", desc: "Turns a mask into a smooth gradient that follows the distance to its edge: a soft halo outside, a bevel inside, or both.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("spread","Spread",1,256,1,32,"How far the gradient reaches from the edge, in pixels of a 512 px frame."),
+    params: [R("spread","Spread",1,256,1,32,"How far the gradient reaches from the edge, in pixels of a 512 px frame. Type past 96 if needed.",{ softMax: 96 }),
       S("mode","Side",[["outside","Outside (halo)"],["inside","Inside (bevel)"],["both","Both (0.5 on the edge)"]],"outside","Outside: 1 on the shape, fading to 0 at the spread distance. Inside: 0 on the edge, rising to 1 deeper inside. Both: a signed gradient, 0.5 exactly on the edge."), FX_TILE],
     fx: c => {
       const A = c.input("x"), sz = R => Math.min(R.base, 1024);
@@ -1041,11 +1042,11 @@ function genSource(targetId, mode) {
     return "0.";
   }
   /* rend l'entrée `name` du node `id` dans une texture (r = g = b = valeur) ; partagée si plusieurs filtres lisent la même sortie */
-  function rasterInput(id, name) {
-    const l = linkTo(id, name), key = l && node(l.from) ? l.from + ":" + l.fo : id + ":in:" + name;
+  function rasterInput(id, name, dt, dkey) {   // dt (optional): function giving a time offset, the input is rendered that much earlier (Echo)
+    const l = linkTo(id, name), key = (l && node(l.from) ? l.from + ":" + l.fo : id + ":in:" + name) + (dt ? "@" + dkey : "");
     if (rasterMemo.has(key)) return rasterMemo.get(key);
     const u = unit(), e = inExpr(u, id, name, "f"), idx = ntex++;
-    passes.push(Object.assign(finish(u, `float v = ${e}; outC = vec4(v, v, v, 1.);`, false), { out: idx, fmt: "half" }));
+    passes.push(Object.assign(finish(u, `float v = ${e}; outC = vec4(v, v, v, 1.);`, false), { out: idx, fmt: "half", dt }));
     rasterMemo.set(key, idx); return idx;
   }
   function fxNode(id) {
@@ -1054,6 +1055,7 @@ function genSource(targetId, mode) {
     const c = {
       id, p: k => slotRef(id, k), val: k => { const m = node(id); if (!m) return 0; const s = m.anim && m.anim[k]; return s ? AF.anim.sample(s, fxT, P.mode === "loop", AF.anim.fieldOf(DEFS[m.type], k)) : m.p[k]; },   // animated: value at the time being rendered
       input: name => rasterInput(id, name), tx: idx => "uFx" + idx,
+      inputAt: (name, dt, k) => rasterInput(id, name, dt, id + "." + k),
       stage: (reads, body, opt) => { const u = unit(), idx = ntex++; reads.forEach(r => useTex(u, r));
         passes.push(Object.assign(finish(u, body, true), { out: idx, fmt: (opt && opt.fmt) || "half", size: opt && opt.size, iters: opt && opt.iters })); return idx; },
       out: (reads, expr) => ({ reads, expr })
@@ -1261,7 +1263,8 @@ function runPlan(G, built, progs, t, data, base) {
     for (let k = 0; k < iters.length; k++) {   // ping-pong, la dernière itération écrit dans `out`
       const tgt = (iters.length - 1 - k) % 2 === 0 ? out : scratch;
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.fb); gl.viewport(0, 0, size, size);
-      bindCommon(G, prog, t, data, ps.samplers);
+      if (ps.dt) { const d = +ps.dt() || 0, tt = P.mode === "loop" ? ((t - d) % 1 + 1) % 1 : Math.max(0, t - d); bindCommon(G, prog, tt, uniformsAt(tt), ps.samplers); uniformsAt(t); }   // Echo: this copy is rendered earlier in time
+      else bindCommon(G, prog, t, data, ps.samplers);
       bindFx(G, prog, ps.reads, phys, 1 + ps.samplers.length, cur);
       if (prog.locs.uArg) gl.uniform4fv(prog.locs.uArg, iters[k]);
       if (prog.locs.uDst) gl.uniform2f(prog.locs.uDst, size, size);
@@ -2010,6 +2013,19 @@ function numTxt(v, step) {
   let t = v.toFixed(d); if (v === 0 || Math.abs(v) < 0.5 * Math.pow(10, -6)) t = (0).toFixed(d);
   return t;
 }
+/* Slider range, Substance Designer style: the slider covers the usual range, the number box takes any value,
+   and a typed value outside the range widens the slider (0..1 + typed 50 → slider 0..100). */
+const VMAX = 1e6;
+function niceUp(x) { if (!(x > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(x))); for (const m of [1, 2, 5, 10]) if (m * e >= x - 1e-9) return m * e; return 10 * e; }
+function sliderField(f, v) {
+  let lo = f.softMin != null ? Math.max(f.min, f.softMin) : f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max;
+  if (Number.isFinite(v) && v > hi) hi = lo >= 0 || v > 0 ? niceUp(v * 1.5) : hi;
+  if (Number.isFinite(v) && v < lo) lo = v >= 0 ? 0 : -niceUp(-v * 1.5);
+  return Object.assign({}, f, { min: lo, max: hi, softMax: undefined, softMin: undefined });
+}
+const typedVal = (f, x, n) => { x = Math.max(-VMAX, Math.min(VMAX, x)); if (f.step >= 1) x = Math.round(x / f.step) * f.step;   // typed: no range limit, whole numbers stay whole
+  if (n && DEFS[n.type] && DEFS[n.type].domain === "mesh" && f.step >= 1) x = Math.max(f.min, Math.min(f.max, x));   // mesh counts (segments…) keep their maximum: millions of vertices would freeze the page
+  return x; };
 function sliderMap(f) {
   const lo = f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max, step = f.step || 0.01;
   const snap = v => Math.max(f.min, Math.min(f.max, Math.round((v - lo) / step) * step + lo));
@@ -2052,8 +2068,9 @@ function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
   const commit = rebuild => { paramChanged(rebuild, n.id); if (!rebuild) syncAnimRows(true); };
   const nb = (lbl, val, min, max, st, tip, set) => { const w = document.createElement("label"); w.className = "af"; w.dataset.tip = tip;
-    w.innerHTML = `<span>${lbl}</span><input type="number" min="${min}" max="${max}" step="${st}" value="${numTxt(val, st)}" aria-label="${lbl}">`;
-    const inp = w.querySelector("input"); inp.onchange = () => { let x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(val, st); return; } x = Math.max(min, Math.min(max, x)); inp.value = numTxt(x, st); beginEdit(); val = x; set(x); commit(false); }; return w; };
+    w.innerHTML = `<span>${lbl}</span><input type="number" step="${st}" value="${numTxt(val, st)}" aria-label="${lbl}">`;
+    const inp = w.querySelector("input"); inp.onchange = () => { let x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(val, st); return; } x = Math.max(-VMAX, Math.min(VMAX, x)); if (st >= 1) x = Math.round(x / st) * st; if (numTxt(x, st) === numTxt(val, st)) { inp.value = numTxt(x, st); return; } inp.value = numTxt(x, st); beginEdit(); val = x; set(x); commit(false); };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.onchange(); inp.select(); } }); return w; };
   const sel = (lbl, opts, val, tip, set) => { const w = document.createElement("label"); w.className = "af"; w.dataset.tip = tip;
     w.innerHTML = `<span>${lbl}</span><select aria-label="${lbl}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
     const se = w.querySelector("select"); se.value = val; se.onchange = () => { beginEdit(); set(se.value); commit(true); }; return w; };
@@ -2124,9 +2141,9 @@ function buildRow(f, obj, n, onChange) {
   const label = typeof f.label === "function" ? f.label(obj) : f.label;
   if (f.t === "range") {
     row.className = "row"; const can = animOk(n, f, obj), isAnim = () => !!(can && n.anim && n.anim[f.k]);
-    const sm = sliderMap(f), v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def;
+    const v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sf = sliderField(f, v), sm = sliderMap(sf);
     const akey = can ? `<button class="akey${isAnim() ? " on" : ""}" aria-label="${isAnim() ? "Remove the animation of" : "Animate"} ${label}" aria-pressed="${isAnim()}" data-tip="${isAnim() ? "Animated (◆). Click to remove the animation: the setting goes back to its fixed value." : "Animate this setting over time (like the stopwatch in After Effects): oscillate, ping-pong, linear or keyframes."}">${isAnim() ? "◆" : "◇"}</button>` : "";
-    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" aria-label="${label}" min="${f.min}" max="${f.max}" step="${f.step}" value="${numTxt(v, f.step)}">`;
+    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
     const [r, num] = row.querySelectorAll("input"); paintRange(r);
     let newKey = false;
     const start = () => { if (!editing) { editing = true; beginEdit(); if (isAnim() && n.anim[f.k].mode === "keys" && playing) { playing = false; setPlayIcon(); } } };
@@ -2136,7 +2153,36 @@ function buildRow(f, obj, n, onChange) {
     r.addEventListener("pointerup", release); r.addEventListener("change", release);
     const set = x => { if (isAnim()) { if (animEdit(n, f.k, x)) newKey = true; } else obj[f.k] = x; };
     r.oninput = () => { start(); const x = sm.toVal(+r.value); set(x); num.value = numTxt(x, f.step); onChange(f); };
-    num.onchange = () => { beginEdit(); let x = num.value.trim() === "" ? NaN : +num.value; if (isNaN(x)) x = isAnim() ? animVal(n, f.k, f) : obj[f.k]; if (f.step >= 1) x = Math.round((x - f.min) / f.step) * f.step + f.min; x = Math.max(f.min, Math.min(f.max, x)); set(x); num.value = numTxt(x, f.step); r.value = sm.toPos(x); paintRange(r); onChange(f); if (newKey) { newKey = false; renderDrawer(); } };
+    let shown = num.value;   // what the box showed after the last commit (Enter then blur must not commit twice)
+    const commitNum = () => {
+      if (num.value === shown) return false;
+      beginEdit(); let x = num.value.trim() === "" ? NaN : +num.value; if (!Number.isFinite(x)) x = isAnim() ? animVal(n, f.k, f) : obj[f.k];
+      x = typedVal(f, x, n); set(x); num.value = shown = numTxt(x, f.step);
+      const nf = sliderField(f, x), widen = nf.min !== sf.min || nf.max !== sf.max;   // the slider follows the typed value
+      if (widen || newKey) { newKey = false; onChange(f, true); return true; }
+      r.value = sm.toPos(x); paintRange(r); onChange(f); return false;
+    };
+    num.onchange = () => { commitNum(); };
+    num.addEventListener("keydown", e => {   // Enter: apply and keep the new value selected, ready for the next try (Unreal / Substance)
+      if (e.key !== "Enter") return; e.preventDefault();
+      const rebuilt = commitNum();
+      const again = () => { const el = document.getElementById(id + "_n"); if (el) { el.focus(); el.select(); } };
+      if (rebuilt) requestAnimationFrame(again); else num.select();
+    });
+    /* drag the label left / right to scrub the value (Shift = fine), like Unreal and Substance; past the slider's range when needed */
+    const lab = row.querySelector("label.scrub");
+    lab.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return; const x0 = e.clientX, v0 = isAnim() ? animVal(n, f.k, f) : +obj[f.k]; let moved = false;
+      const per = (sf.max - sf.min) / 160;
+      lab.setPointerCapture(e.pointerId);
+      const mv = ev => { const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; if (!moved) { moved = true; start(); }
+        let x = v0 + dx * per * (ev.shiftKey ? 0.1 : 1); x = f.step >= 1 ? Math.round(x / f.step) * f.step : Math.round(x / (f.step || 0.01)) * (f.step || 0.01);
+        x = typedVal(f, x, n); set(x); num.value = shown = numTxt(x, f.step); r.value = sm.toPos(x); paintRange(r); onChange(f); };
+      const up = () => { lab.removeEventListener("pointermove", mv); lab.removeEventListener("pointerup", up); lab.removeEventListener("pointercancel", up);
+        if (moved) { release(); const nf = sliderField(f, +obj[f.k]); if (nf.min !== sf.min || nf.max !== sf.max) onChange(f, true); } };
+      lab.addEventListener("pointermove", mv); lab.addEventListener("pointerup", up); lab.addEventListener("pointercancel", up);
+      lab.addEventListener("click", ev => { if (moved) { ev.preventDefault(); ev.stopPropagation(); } }, { capture: true, once: true });
+    });
     if (can) {
       row.querySelector(".akey").onclick = () => {
         beginEdit();

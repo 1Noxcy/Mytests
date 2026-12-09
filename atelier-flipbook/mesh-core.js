@@ -204,7 +204,7 @@
         else u = 0.5 - 0.5 * Math.cos(2 * Math.PI * x); }
       v = s.a + (s.b - s.a) * u;
     }
-    if (f) { if (f.step >= 1) v = Math.round(v / f.step) * f.step; v = clampN(v, f.min, f.max); }
+    if (f) { if (f.step >= 1) v = Math.round(v / f.step) * f.step; v = clampN(v, -1e6, 1e6); }   // typed values may go past the slider range
     return v;
   };
   /* field of an animatable key: a range param, or "in_<pin>" (unplugged input value) */
@@ -219,11 +219,11 @@
     const out = {};
     Object.keys(raw).slice(0, 64).forEach(k => {
       const s = raw[k], f = A.fieldOf(d, k); if (!f || !s || typeof s !== "object") return;
-      const num = (v, def) => Number.isFinite(+v) ? clampN(+v, f.min, f.max) : def;
+      const num = (v, def) => Number.isFinite(+v) ? clampN(+v, -1e6, 1e6) : def;
       const a = num(s.a, 0), o = { mode: A.MODES.includes(s.mode) ? s.mode : "osc", a, b: num(s.b, a),
         cycles: Number.isFinite(+s.cycles) ? clampN(Math.round(+s.cycles), 1, 32) : 1,
         phase: Number.isFinite(+s.phase) ? clampN(+s.phase, 0, 1) : 0, ease: A.EASES.includes(s.ease) ? s.ease : "smooth", keys: [] };
-      if (Array.isArray(s.keys)) s.keys.slice(0, 64).forEach(kv => { if (Array.isArray(kv) && Number.isFinite(+kv[0]) && Number.isFinite(+kv[1])) o.keys.push([clampN(+kv[0], 0, 1), clampN(+kv[1], f.min, f.max)]); });
+      if (Array.isArray(s.keys)) s.keys.slice(0, 64).forEach(kv => { if (Array.isArray(kv) && Number.isFinite(+kv[0]) && Number.isFinite(+kv[1])) o.keys.push([clampN(+kv[0], 0, 1), clampN(+kv[1], -1e6, 1e6)]); });
       o.keys.sort((x, y) => x[0] - y[0]); o.keys = o.keys.filter((kv, i) => i === 0 || kv[0] - o.keys[i - 1][0] > 1e-6);
       if (o.mode === "keys" && !o.keys.length) o.keys.push([0, a]);
       out[k] = o;

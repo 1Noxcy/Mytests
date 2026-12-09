@@ -70,13 +70,13 @@ float st_hscan(float x, float pos, float con){ float w=max(1.-con,0.002)*0.5; re
       st_slope: { title: "Slope Blur", cat: "fx", kw: "slope blur smear smoke wispy flame ink melt substance warp directional flou pente fumée",
         desc: "Substance Designer's favorite: smears In along the slopes of another texture (Slope). Plug a noise into Slope and a shape into In for wispy smoke, licking flames, ink or melting cracks. Mode Min eats the shape, Max grows it along the slopes.",
         inputs: IN2, outputs: [{ n: "out", t: "f", label: "" }],
-        params: [R("amount", "Intensity", -128, 128, 0.5, 24, "How far the smear travels, in pixels of a 512 px frame. Negative = the other way (uphill)."), MODE,
+        params: [R("amount", "Intensity", -128, 128, 0.5, 24, "How far the smear travels, in pixels of a 512 px frame. Negative = the other way (uphill).", { softMin: -64, softMax: 64 }), MODE,
           R("angle", "Angle°", -180, 180, 1, 0, "Turns the smear direction. 0 = straight down the slopes. 90 = around the bumps (that is the Curl Flow node)."), SAMPLES, TILE],
         fx: slopeFx },
       st_curl: { title: "Curl Flow", cat: "fx", kw: "curl noise flow swirl vortex smoke fluid advect illugen tourbillon fumée fluide",
         desc: "Swirls In around the bumps of a noise (Flow map), like smoke carried by a fluid. This is the curl noise trick from IlluGen: the slope of the noise, turned 90°, used as the direction of a blur. Animate Intensity (stopwatch) or use an evolving noise for moving smoke.",
         inputs: [IN2[0], { n: "slope", t: "f", label: "Flow (noise)" }], outputs: [{ n: "out", t: "f", label: "" }],
-        params: [R("amount", "Intensity", -128, 128, 0.5, 40, "How far the swirl carries the pixels, in pixels of a 512 px frame. Negative = turns the other way."), MODE,
+        params: [R("amount", "Intensity", -128, 128, 0.5, 40, "How far the swirl carries the pixels, in pixels of a 512 px frame. Negative = turns the other way.", { softMin: -64, softMax: 64 }), MODE,
           R("angle", "Angle°", -180, 180, 1, 90, "90 = pure swirl (curl, no gathering). Between 60 and 120 = swirls that also gather or spread out."), SAMPLES, TILE],
         fx: slopeFx },
       st_tiles: { title: "Tile Sampler", cat: "gen", kw: "tile sampler scatter splatter pattern grid random instances bubbles rocks stones dots substance répartir motif",
@@ -162,4 +162,175 @@ float st_hscan(float x, float pos, float con){ float w=max(1.-con,0.002)*0.5; re
       { id: 4, type: "output", x: 780, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY } }
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
+})();
+
+/* ---- v31: Lightning generator + Curve node (editable curve, like Photoshop / Substance curves) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* lightning: offset of the bolt at t along its length (0 at both ends) */
+float lg_off(float t, float freq, float seed, float rough){ vec3 per=vec3(256.); float o=pnoise(vec3(t*freq,seed*1.37,0.5),per,seed)+0.5*pnoise(vec3(t*freq*2.3,seed*0.71,3.5),per,seed);
+  o+=rough*0.35*pnoise(vec3(t*freq*6.1,seed*2.1,7.5),per,seed); return o*sin(3.14159265*t); }
+float lg_dist(vec2 uv, vec2 a, vec2 b, float amp, float freq, float seed, float rough, int N, float taper, out float along){
+  vec2 d=b-a; float L=max(length(d),1e-4); vec2 nrm=vec2(-d.y,d.x)/L; vec2 prev=a; float best=1e9; along=0.;
+  for(int i=1;i<=32;i++){ if(i>N) break; float t=float(i)/float(N); vec2 p=a+d*t+nrm*lg_off(t,freq,seed,rough)*amp*L;
+    vec2 pa=uv-prev, ba=p-prev; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-8),0.,1.); float dd=length(pa-ba*h);
+    if(dd<best){ best=dd; along=(float(i-1)+h)/float(N); } prev=p; }
+  return best; }
+/* A = start xy, end xy ; B = amplitude, frequency, roughness, thickness ; C = glow width, glow amount, branches, branch length ; D = seed, flicker, taper, 0 */
+float lg_bolt(vec2 uv, vec4 A, vec4 B, vec4 C, vec4 D){
+  float seed=D.x+floor(uT*max(D.y,0.)+1e-4)*17.;   // Flicker: a new bolt this many times over the animation
+  vec2 a=A.xy, b=A.zw; float al; float dm=lg_dist(uv,a,b,B.x,B.y,seed,B.z,28,D.z,al);
+  float th=B.w*mix(1.,1.-0.75*al,D.z), aa=max(fwidth(dm),1e-4);
+  float core=1.-smoothstep(th*0.5-aa,th*0.5+aa,dm), glow=exp(-dm/max(C.x,1e-4))*C.y*mix(1.,1.-0.6*al,D.z);
+  vec2 d=b-a; float L=length(d); vec2 nrm=vec2(-d.y,d.x)/max(L,1e-4);
+  for(int k=0;k<8;k++){ if(float(k)>=C.z) break; vec4 h=hpart(k,seed,41u);
+    float t0=0.15+0.6*h.x; vec2 s=a+d*t0+nrm*lg_off(t0,B.y,seed,B.z)*B.x*L;
+    float ang=(h.y<0.5?-1.:1.)*radians(20.+40.*h.z); vec2 e=s+rot2(ang)*d*(1.-t0)*C.w*(0.5+0.8*h.w);
+    float ab; float db=lg_dist(uv,s,e,B.x*0.8,B.y*1.4,seed+float(k)*3.1+1.,B.z,14,D.z,ab);
+    float tb=th*0.55*(1.-0.8*ab), ab2=max(fwidth(db),1e-4);
+    core=max(core,1.-smoothstep(tb*0.5-ab2,tb*0.5+ab2,db)); glow=max(glow,exp(-db/max(C.x*0.7,1e-4))*C.y*0.7*(1.-ab)); }
+  return clamp(max(core,glow),0.,1.); }
+/* curve: 5 points (ends at x = 0 and x = 1), smooth (monotone Hermite) or linear */
+float cv_eval(float x, vec4 A, vec4 B, float lin){
+  vec2 P0=vec2(0.,A.x), P1=vec2(A.y,A.z), P2=vec2(A.w,B.x), P3=vec2(B.y,B.z), P4=vec2(1.,B.w);
+  if(P1.x>P2.x){ vec2 t=P1; P1=P2; P2=t; } if(P2.x>P3.x){ vec2 t=P2; P2=P3; P3=t; } if(P1.x>P2.x){ vec2 t=P1; P1=P2; P2=t; }
+  x=clamp(x,0.,1.); vec2 a,b,pa,pb;
+  if(x<=P1.x){ pa=P0; a=P0; b=P1; pb=P2; } else if(x<=P2.x){ pa=P0; a=P1; b=P2; pb=P3; } else if(x<=P3.x){ pa=P1; a=P2; b=P3; pb=P4; } else { pa=P2; a=P3; b=P4; pb=P4; }
+  float h=max(b.x-a.x,1e-5), t=clamp((x-a.x)/h,0.,1.); if(lin>0.5) return mix(a.y,b.y,t);
+  float s=(b.y-a.y)/h, m0=(b.y-pa.y)/max(b.x-pa.x,1e-5), m1=(pb.y-a.y)/max(pb.x-a.x,1e-5);
+  if(a.x<=0.) m0=s; if(b.x>=1.) m1=s; if(abs(s)<1e-6){ m0=0.; m1=0.; } else { m0=sign(s)==sign(m0)?min(abs(m0),3.*abs(s))*sign(s):0.; m1=sign(s)==sign(m1)?min(abs(m1),3.*abs(s))*sign(s):0.; }
+  float t2=t*t, t3=t2*t; return (2.*t3-3.*t2+1.)*a.y+(t3-2.*t2+t)*h*m0+(-2.*t3+3.*t2)*b.y+(t3-t2)*h*m1; }
+`);
+  /* same curve in JS, for the editor */
+  function cvEval(x, p) {
+    let P = [[0, p.y0], [p.x1, p.y1], [p.x2, p.y2], [p.x3, p.y3], [1, p.y4]];
+    const mid = P.slice(1, 4).sort((a, b) => a[0] - b[0]); P = [P[0], ...mid, P[4]];
+    x = Math.max(0, Math.min(1, x)); let i = x <= P[1][0] ? 0 : x <= P[2][0] ? 1 : x <= P[3][0] ? 2 : 3;
+    const a = P[i], b = P[i + 1], pa = P[Math.max(0, i - 1)], pb = P[Math.min(4, i + 2)], h = Math.max(b[0] - a[0], 1e-5), t = Math.max(0, Math.min(1, (x - a[0]) / h));
+    if (p.lin) return a[1] + (b[1] - a[1]) * t;
+    const s = (b[1] - a[1]) / h; let m0 = (b[1] - pa[1]) / Math.max(b[0] - pa[0], 1e-5), m1 = (pb[1] - a[1]) / Math.max(pb[0] - a[0], 1e-5);
+    if (a[0] <= 0) m0 = s; if (b[0] >= 1) m1 = s;
+    if (Math.abs(s) < 1e-6) m0 = m1 = 0; else { m0 = Math.sign(s) === Math.sign(m0) ? Math.min(Math.abs(m0), 3 * Math.abs(s)) * Math.sign(s) : 0; m1 = Math.sign(s) === Math.sign(m1) ? Math.min(Math.abs(m1), 3 * Math.abs(s)) * Math.sign(s) : 0; }
+    const t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * b[1] + (t3 - t2) * h * m1;
+  }
+  const CV_PRESETS = { Linear: [0, .25, .25, .5, .5, .75, .75, 1], "Ease in": [0, .3, .09, .55, .3, .8, .64, 1], "Ease out": [0, .2, .36, .45, .7, .7, .91, 1],
+    "S-curve": [0, .25, .1, .5, .5, .75, .9, 1], Invert: [1, .25, .75, .5, .5, .75, .25, 0], Bump: [0, .3, .85, .5, 1, .7, .85, 0] };
+  const KEYS = ["y0", "x1", "y1", "x2", "y2", "x3", "y3", "y4"];
+  function curveEditor({ node, p, onChange, beginEdit }) {
+    const wrap = document.createElement("div"); wrap.style.cssText = "display:grid;gap:8px;padding:4px 14px 10px";
+    wrap.dataset.tip = "Drag the dots to shape the curve: input on the horizontal axis, output on the vertical one. The two end dots only move up and down. Double-click resets to linear.";
+    const cv = document.createElement("canvas"), CSS = 240; cv.style.cssText = `width:100%;max-width:${CSS}px;aspect-ratio:1/0.75;border-radius:12px;box-shadow:0 0 0 1px var(--line-2);cursor:crosshair;touch-action:none;display:block;justify-self:center`;
+    cv.setAttribute("aria-label", "Curve editor");
+    const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(CSS * dpr); cv.height = Math.round(CSS * 0.75 * dpr);
+    const g = cv.getContext("2d"), PAD = 12 * dpr, W = () => cv.width - PAD * 2, H = () => cv.height - PAD * 2;
+    const toX = x => PAD + x * W(), toY = y => PAD + (1 - y) * H();
+    const pts = () => [[0, p.y0], [p.x1, p.y1], [p.x2, p.y2], [p.x3, p.y3], [1, p.y4]];
+    function draw() {
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = "#0f1119"; g.fillRect(0, 0, cv.width, cv.height);
+      g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = dpr; g.beginPath();
+      for (let i = 0; i <= 4; i++) { g.moveTo(toX(i / 4), PAD); g.lineTo(toX(i / 4), PAD + H()); g.moveTo(PAD, toY(i / 4)); g.lineTo(PAD + W(), toY(i / 4)); } g.stroke();
+      g.strokeStyle = "rgba(255,255,255,.18)"; g.setLineDash([4 * dpr, 4 * dpr]); g.beginPath(); g.moveTo(toX(0), toY(0)); g.lineTo(toX(1), toY(1)); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = "#5fe0c4"; g.lineWidth = 2.2 * dpr; g.beginPath();
+      for (let i = 0; i <= 120; i++) { const x = i / 120, y = cvEval(x, p); i ? g.lineTo(toX(x), toY(y)) : g.moveTo(toX(x), toY(y)); } g.stroke();
+      pts().forEach(([x, y], i) => { g.beginPath(); g.arc(toX(x), toY(y), (i === hot ? 6 : 4.5) * dpr, 0, 6.283); g.fillStyle = i === hot ? "#9a88ff" : "#e7e9f2"; g.fill(); });
+    }
+    let hot = -1, dragI = -1;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * cv.width / r.width - PAD) / W(), 1 - ((e.clientY - r.top) * cv.height / r.height - PAD) / H()]; };
+    const near = e => { const [x, y] = pos(e); let best = -1, bd = 0.08; pts().forEach(([px, py], i) => { const d = Math.hypot(px - x, (py - y) * 0.75); if (d < bd) { bd = d; best = i; } }); return best; };
+    cv.addEventListener("pointerdown", e => { dragI = near(e); if (dragI < 0) return; beginEdit(); cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener("pointermove", e => {
+      if (dragI < 0) { const h = near(e); if (h !== hot) { hot = h; draw(); } return; }
+      let [x, y] = pos(e); y = Math.max(0, Math.min(1, Math.round(y * 200) / 200)); x = Math.max(0.01, Math.min(0.99, Math.round(x * 200) / 200));
+      if (dragI === 0) p.y0 = y; else if (dragI === 4) p.y4 = y; else { p["x" + dragI] = x; p["y" + dragI] = y; }
+      hot = dragI; draw(); onChange(false);
+    });
+    const end = () => { dragI = -1; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    cv.addEventListener("dblclick", () => { beginEdit(); CV_PRESETS.Linear.forEach((v, i) => p[KEYS[i]] = v); draw(); onChange(false); });
+    const bar = document.createElement("div"); bar.style.cssText = "display:flex;flex-wrap:wrap;gap:6px;justify-content:center";
+    Object.keys(CV_PRESETS).forEach(k => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.style.cssText = "padding:3px 9px;font-size:11.5px"; b.textContent = k;
+      b.onclick = () => { beginEdit(); CV_PRESETS[k].forEach((v, i) => p[KEYS[i]] = v); draw(); onChange(false); }; bar.appendChild(b); });
+    wrap.appendChild(cv); wrap.appendChild(bar); draw();
+    return wrap;
+  }
+
+  AF.registerTextureNodes(H => {
+    const { R, S, C } = H, HIDE = { when: () => false };
+    return {
+      lg_bolt: { title: "Lightning", cat: "gen", anim: true, kw: "lightning bolt electric electricity thunder zap arc spark tesla éclair foudre électrique",
+        desc: "A lightning bolt from Start to End, with a jagged path, branches, a bright core and a glow. Flicker gives a new bolt several times over the animation (electric flipbooks). Taper makes it thinner toward the End.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("ax", "Start X", -0.5, 1.5, 0.005, 0.5, "Where the bolt starts (0 = left, 1 = right)."), R("ay", "Start Y", -0.5, 1.5, 0.005, 0.95, "Where the bolt starts (0 = bottom, 1 = top)."),
+          R("bx", "End X", -0.5, 1.5, 0.005, 0.5, "Where the bolt ends."), R("by", "End Y", -0.5, 1.5, 0.005, 0.05, "Where the bolt ends."),
+          R("amp", "Jaggedness", 0, 0.5, 0.005, 0.12, "How far the path wanders away from the straight line, as a part of its length."),
+          R("freq", "Kinks", 1, 16, 0.5, 5, "How many big bends along the bolt."), R("rough", "Roughness", 0, 1, 0.01, 0.5, "Small zigzags on top of the big bends."),
+          R("thick", "Core thickness", 0.001, 0.05, 0.001, 0.008, "Width of the bright core, as a part of the frame."),
+          R("glowW", "Glow width", 0.001, 0.2, 0.001, 0.025, "How far the glow spreads around the core."), R("glowA", "Glow amount", 0, 1, 0.01, 0.55, "Brightness of the glow. 0 = core only (clean mask)."),
+          R("branches", "Branches", 0, 8, 1, 3, "Number of side branches."), R("blen", "Branch length", 0.05, 1, 0.01, 0.35, "Length of the branches, compared to the rest of the bolt."),
+          R("seed", "Seed", 0, 99, 1, 1, "Changes the bolt's shape."), R("flick", "Flicker", 0, 32, 1, 0, "How many different bolts over the animation. 0 = the same bolt on every frame. 8 on a 4×4 flipbook = a new bolt every 2 frames."),
+          C("taper", "Taper", true, "Thinner and dimmer toward the End, like a real discharge.")],
+        code: c => `lg_bolt(vUv, vec4(${c.p("ax")},${c.p("ay")},${c.p("bx")},${c.p("by")}), vec4(${c.p("amp")},${c.p("freq")},${c.p("rough")},${c.p("thick")}), vec4(${c.p("glowW")},${c.p("glowA")},${c.p("branches")},${c.p("blen")}), vec4(${c.p("seed")},${c.p("flick")},${c.p("taper")},0.))` },
+      cv_curve: { title: "Curve", cat: "math", kw: "curve curves remap tone contrast gradient photoshop substance courbe",
+        desc: "Reshapes the values with a curve you draw, like Curves in Photoshop or Substance: input on the horizontal axis, output on the vertical one. Quick shapes: Ease in, Ease out, S-curve, Invert, Bump.",
+        inputs: [{ n: "x", t: "f", label: "X", def: 0 }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [{ t: "custom", label: "Curve", tip: "Drag the dots to shape the curve.", render: curveEditor },
+          C("lin", "Straight lines", false, "Straight segments between the dots instead of a smooth curve."),
+          R("y0", "Start", 0, 1, 0.005, 0, "", HIDE), R("x1", "P1 x", 0, 1, 0.005, 0.25, "", HIDE), R("y1", "P1 y", 0, 1, 0.005, 0.25, "", HIDE),
+          R("x2", "P2 x", 0, 1, 0.005, 0.5, "", HIDE), R("y2", "P2 y", 0, 1, 0.005, 0.5, "", HIDE), R("x3", "P3 x", 0, 1, 0.005, 0.75, "", HIDE),
+          R("y3", "P3 y", 0, 1, 0.005, 0.75, "", HIDE), R("y4", "End", 0, 1, 0.005, 1, "", HIDE)],
+        code: c => `cv_eval(${c.in("x")}, vec4(${c.p("y0")},${c.p("x1")},${c.p("y1")},${c.p("x2")}), vec4(${c.p("y2")},${c.p("x3")},${c.p("y3")},${c.p("y4")}), ${c.p("lin")})` }
+    };
+  });
+
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.lightning = () => ({ name: "Lightning strike 4×4 (flicker)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.5, ay: 0.97, bx: 0.47, by: 0.05, amp: 0.13, freq: 5, rough: 0.6, thick: 0.01, glowW: 0.03, glowA: 0.6, branches: 4, blen: 0.4, seed: 3, flick: 8, taper: true } },
+      { id: 2, type: "cv_curve", x: 260, y: 0, preview: true, p: { y0: 0, x1: 0.3, y1: 0.09, x2: 0.55, y2: 0.3, x3: 0.8, y3: 0.64, y4: 1, lin: false } },
+      { id: 3, type: "output", x: 520, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.35, "#3b2aa8"], [0.7, "#8fb6ff"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
+})();
+
+/* ---- v31: Echo (time trail): the input rendered again a little earlier in time, several times, fading — motion trails and ghosting
+   for flipbooks (like IlluGen's Cache / Recall with progressive decay, without the feedback loop) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      st_echo: { title: "Echo (Time Trail)", cat: "fx", anim: true, kw: "echo trail ghost motion trail afterimage time delay recall cache decay traînée fantôme écho",
+        desc: "Draws its input again at earlier moments of the animation, each copy dimmer: motion trails behind a slash, a projectile or a spark, ghosting, smeared impacts. Only useful when something moves (Flipbook tab). In One-shot, no copy exists before the start.",
+        inputs: [{ n: "x", t: "f", label: "In" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("copies", "Copies", [["2", "2"], ["3", "3"], ["4", "4"], ["6", "6"], ["8", "8"], ["12", "12"]], "4", "How many earlier copies are drawn. More = smoother trail, a bit slower.", { struct: true }),
+          R("spacing", "Spacing", 0, 0.25, 0.002, 0.03, "Time between two copies, as a part of the whole animation. 1 / number of frames = one copy per frame (0.016 for 64 frames, 0.0625 for 16)."),
+          R("decay", "Fade", 0, 1, 0.01, 0.6, "Brightness kept from one copy to the next. 1 = all equal, 0.3 = short trail."),
+          S("mode", "Combine", [["0", "Maximum (clean)"], ["1", "Add (glow)"]], "0", "Maximum keeps clean shapes; Add makes overlaps brighter, like light trails.")],
+        fx: c => {
+          const n = Math.max(2, Math.min(12, +c.val("copies") || 4)), sp = c.p("spacing"), dc = c.p("decay"), add = c.p("mode");
+          const A = c.input("x"), reads = [A], terms = [];
+          for (let k = 1; k < n; k++) {
+            const B = c.inputAt("x", () => k * (+c.val("spacing") || 0), k); reads.push(B);
+            terms.push(`fxS(${c.tx(B)}, vUv, 0.).r*pow(${dc},${k}.)*((uLoop>0.5||uT>=${k}.*${sp}-1e-5)?1.:0.)`);
+          }
+          const v0 = `fxS(${c.tx(A)}, vUv, 0.).r`;
+          const mx = terms.reduce((s, t) => `max(${s},${t})`, v0), sum = terms.reduce((s, t) => `${s}+${t}`, v0);
+          return c.out(reads, `(${add}<0.5 ? ${mx} : clamp(${sum},0.,1.))`);
+        } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.cometTrail = () => ({ name: "Comet trail 4×4 (Echo)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "uv", x: 0, y: 0, preview: true, p: {} },
+      { id: 2, type: "rotator", x: 220, y: 0, preview: true, p: { turns: 1, angle: 0 } },
+      { id: 3, type: "shape", x: 440, y: 0, preview: true, p: { shape: "circle", size: 0.06, soft: 0.02, inner: 0.8, offX: 0.3 } },
+      { id: 4, type: "st_echo", x: 660, y: 0, preview: true, p: { copies: "8", spacing: 0.02, decay: 0.75, mode: "1" } },
+      { id: 5, type: "output", x: 880, y: 0, preview: true, p: { lo: 0.02, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#1d5bd8"], [0.75, "#7fd0ff"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
