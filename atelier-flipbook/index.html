@@ -259,6 +259,7 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .lib .lth { aspect-ratio: 1; border-radius: 8px; background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; color: var(--dim); font-size: 26px; font-weight: 700; letter-spacing: .04em; }
 .lib .lth img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; background: none; }
 .lib .lname { font-size: 12px; line-height: 1.25; } .lib .ltag { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.modal .box.lib.vars { max-width: 900px; } .vars .lhead label { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); } .vars .lhead input[type=range] { flex: 0 0 140px; padding: 0; } .vars .lcard.cur { border-color: var(--accent, #a78bfa); } .vars .lgrid { grid-template-columns: repeat(4, 1fr); }
 .lib .lfoot { display: flex; gap: 8px; align-items: center; } .lib .lfoot .hint { margin-right: auto; }
 .modal img { width: 100%; height: auto; border-radius: var(--r-md); background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 16px 16px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
@@ -2094,6 +2095,7 @@ function openNodeMenu(cx, cy, id) {
     ["Put in a frame", "C", () => frameSel()],
     ...(sel.size > 1 ? [["Align top", "Shift+W", () => alignSel("top")], ["Align left", "Shift+A", () => alignSel("left")], ["Spread horizontally", "", () => alignSel("hspread")], ["Spread vertically", "", () => alignSel("vspread")]] : []),
     ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
+    ...(P.kind !== "mesh" && DEFS[n.type].params.some(pf => pf.t === "range") ? [["Explore variations…", "Shift+V", () => { sel = new Set([id]); openVariations(); }]] : []),
     ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
@@ -2141,6 +2143,7 @@ window.addEventListener("keydown", e => {
   else if (k === "q" && !ctrl) { straighten(); }
   else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
   else if (k === "l" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openLibrary(); }
+  else if (k === "v" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openVariations(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
     const r = graph.getBoundingClientRect();
@@ -2666,6 +2669,40 @@ function libCaptureSoon(key) {
     setTimeout(tick, 150); };
   setTimeout(tick, 150);
 }
+/* Variations explorer (Shift+V, IlluGen-style): 8 random takes on the selected node (new seed + its sliders nudged), rendered side by side; click one to keep it */
+function openVariations() {
+  if (document.querySelector(".modal .lib")) return;
+  if (P.kind === "mesh") return toast("Variations work in the Flipbook and Texture tabs.");
+  const n = sel.size === 1 ? node([...sel][0]) : null;
+  const ranges = n ? DEFS[n.type].params.filter(pf => pf.t === "range" && (!pf.when || pf.when(n.p))) : [];
+  if (!n || !ranges.length) return toast("Select one node with sliders, then Shift+V to explore variations of it.");
+  const orig = JSON.parse(JSON.stringify(n.p)); let amt = 0.25, busy = 0, takes = [];
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box lib vars" role="dialog" aria-label="Variations"><div class="lhead"><b>Variations · ${escH(DEFS[n.type].title)}</b><span style="flex:1"></span><label>Amount <input type="range" min="0.05" max="0.8" step="0.05" value="${amt}" aria-label="How far the variations go"></label><button class="btn" data-sh>Shuffle</button></div>
+    <div class="lgrid"></div><div class="lfoot"><span class="hint">Each card is a new seed with this node's sliders nudged. Click one to keep it (Ctrl+Z brings the old one back). Card 1 is the current setting.</span><button class="btn" data-x>Close</button></div></div>`;
+  const grid = m.querySelector(".lgrid"), amtIn = m.querySelector("input[type=range]");
+  const snapPv = () => { const c = document.createElement("canvas"); c.width = c.height = 200; const g = c.getContext("2d"), src = sh.width ? sh : pv;   // the whole sheet: every frame of a one-shot shows
+    const k = Math.min(200 / src.width, 200 / src.height), w = src.width * k, h = src.height * k; g.drawImage(src, (200 - w) / 2, (200 - h) / 2, w, h); return c.toDataURL("image/webp", 0.85); };
+  const waitReady = () => new Promise(r => { const t0 = performance.now(); const w = () => { const ok = !mainPending && cellVer.length && cellVer.every(v => v === version); if ((ok && performance.now() - t0 > 350) || performance.now() - t0 > 6000) r(); else setTimeout(w, 90); }; setTimeout(w, 120); });
+  const make = () => { const v = JSON.parse(JSON.stringify(orig));
+    ranges.forEach(pf => { const lo = pf.min, hi = pf.max, st = pf.step || 0.01;
+      if (/^seed$/i.test(pf.k)) { v[pf.k] = Math.floor(lo + Math.random() * (hi - lo + 1)); return; }
+      const cur = +(v[pf.k] != null ? v[pf.k] : pf.def); let x = cur + (Math.random() * 2 - 1) * amt * (hi - lo);
+      x = Math.min(hi, Math.max(lo, x)); v[pf.k] = +(Math.round(x / st) * st).toFixed(4); });
+    return v; };
+  const run = async () => { const my = ++busy; takes = [JSON.parse(JSON.stringify(orig))]; for (let i = 1; i < 8; i++) takes.push(make());
+    grid.innerHTML = takes.map((t, i) => `<button class="lcard${i ? "" : " cur"}" data-i="${i}"><span class="lth">${i + 1}</span><span class="lname">${i ? "Take " + (i + 1) : "Current"}</span></button>`).join("");
+    grid.querySelectorAll(".lcard").forEach(b => b.onclick = () => { const t = takes[+b.dataset.i]; busy++; m.remove(); beginEdit(); n.p = JSON.parse(JSON.stringify(t)); paramChanged(true, n.id); toast(+b.dataset.i ? "Variation kept. Ctrl+Z brings the old one back." : "Kept the current setting."); });
+    for (let i = 0; i < takes.length; i++) { if (my !== busy) return;
+      n.p = JSON.parse(JSON.stringify(takes[i])); paramChanged(false, n.id); await waitReady(); if (my !== busy) return;
+      const th = grid.querySelector(`[data-i="${i}"] .lth`); if (th) { try { th.innerHTML = `<img alt="" src="${snapPv()}">`; } catch (e) {} } }
+    n.p = JSON.parse(JSON.stringify(orig)); paramChanged(false, n.id); };
+  const close = () => { if (!m.isConnected) return; busy++; m.remove(); n.p = JSON.parse(JSON.stringify(orig)); paramChanged(true, n.id); };
+  amtIn.oninput = () => { amt = +amtIn.value; }; amtIn.onchange = () => run();
+  m.querySelector("[data-sh]").onclick = () => run(); m.querySelector("[data-x]").onclick = close;
+  m.onclick = e => { if (e.target === m) close(); }; m.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") close(); };
+  document.body.appendChild(m); m.querySelector("[data-sh]").focus(); run();
+}
 function libLoadKey(key) { const s = $("preset"); s.value = key; if (s.value !== key) { const o = document.createElement("option"); o.value = key; s.appendChild(o); s.value = key; } s.dispatchEvent(new Event("change")); }
 function openLibrary() {
   if (document.querySelector(".modal .lib")) return;
@@ -2765,6 +2802,7 @@ function showHelp() {
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Ctrl + F</kbd><span>Find a node or a frame in the graph (Enter: next match)</span>
   <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
+  <kbd>Shift + V</kbd><span>Variations: 8 random takes on the selected node, click one to keep it</span>
   <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
   <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
