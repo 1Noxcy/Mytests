@@ -1463,3 +1463,79 @@ vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
 })();
+
+/* ---- block 21 (v70): Speed Lines, Dust Ring (landing), Impact Star (anime hit) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* speed lines: A = count, inner radius, length jitter, thickness ; B = flicker speed (whole), seed, softness, 0 */
+float vg_speed(vec2 uv, vec4 A, vec4 B){
+  vec2 p=uv-0.5; float r=length(p)*2., a=atan(p.y,p.x)/TAU+0.5, n=max(floor(A.x+0.5),3.);
+  float id=floor(a*n), f=fract(a*n)-0.5; float fr=floor(uT*max(floor(B.x+0.5),1.)*4.);
+  vec4 h=st_hash(vec2(id,fr), B.y);
+  float inner=A.y+h.x*A.z, w=A.w*(0.3+h.y)*r*smoothstep(inner, inner+0.5, r);
+  float line=(1.-smoothstep(w*(1.-B.z), w+1e-4, abs(f)/n*TAU*r*0.5))*smoothstep(inner, inner+0.15, r)*step(0.5,h.z);
+  return clamp(line,0.,1.); }
+/* dust ring (landing, top-down or side): A = end radius, thickness, detail, turbulence ; B = fade from, seed, height (0 = flat ring, 1 = side view), 0 */
+float vg_dust(vec2 uv, vec4 A, vec4 B){
+  float t=clamp(uT,0.,1.), e=1.-pow(1.-t,3.); vec2 p=uv-vec2(0.5, mix(0.5,0.25,B.z)); p.y/=mix(1.,0.55,B.z);
+  float r=length(p), a=atan(p.y,p.x), R=A.x*e, th=A.y*(0.4+0.6*e);
+  float n=fbm(vec3(cos(a)*A.z, sin(a)*A.z, r*A.z*2.-t*2.), vec3(1e4), 4., B.y);
+  float d=abs(r-R-n*A.w*th*2.)/max(th*(1.+B.z*smoothstep(0.,0.3,p.y)*2.),1e-4);
+  float puff=(1.-smoothstep(0.3,1.,d))*(0.6+0.8*n)*(1.-smoothstep(B.x,1.,t));
+  if(B.z>0.5) puff*=smoothstep(-0.05,0.05,p.y+0.02);   /* side view: the front half rolls on the ground */
+  return clamp(puff,0.,1.); }
+/* impact star (anime hit): A = points, inner radius, outer radius, sharpness ; B = seed, flash time, ring, 0 */
+vec2 vg_star(vec2 uv, vec4 A, vec4 B){
+  float t=clamp(uT,0.,1.); vec2 p=uv-0.5; float r=length(p)*2., a=atan(p.y,p.x);
+  float n=max(floor(A.x+0.5),3.), s=fract(a/TAU*n+0.5)-0.5; vec4 h=st_hash(vec2(floor(a/TAU*n+0.5),3.), B.x);
+  float grow=smoothstep(0.,B.y,t), fade=1.-smoothstep(B.y,1.,t);
+  float tip=mix(A.y, A.z*(0.6+0.4*h.x), pow(1.-abs(s)*2., A.w))*grow;
+  float star=(1.-smoothstep(tip-0.02, tip, r))*fade;
+  float core=(1.-smoothstep(0., A.y*0.8*grow+1e-3, r))*fade;
+  float ring=B.z*exp(-pow((r-t*A.z*1.3)/0.03,2.))*(1.-t)*(1.-t);
+  return vec2(clamp(star+ring,0.,1.), clamp(core,0.,1.)); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_speed: { title: "Speed Lines (Anime)", cat: "gen", anim: true, kw: "speed lines anime manga radial focus lines dash zoom lignes de vitesse",
+        desc: "Manga speed lines toward the center that flicker: dashes, charges, focus moments, screen-space overlays.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Lines", 8, 240, 1, 90, "Number of possible lines around."), R("inner", "Inner radius", 0, 1.2, 0.01, 0.55, "Empty center."),
+          R("jit", "Length jitter", 0, 1, 0.01, 0.35, "Random start of each line."), R("th", "Thickness", 0.002, 0.2, 0.001, 0.012, "Width of the lines (they get wider outward)."),
+          R("speed", "Flicker", 1, 8, 1, 2, "New random lines per loop × 4 (whole number)."), R("soft", "Softness", 0, 1, 0.01, 0.3, "Edge softness."), R("seed", "Seed", 0, 99, 1, 1, "Another pattern.")],
+        code: c => `vg_speed(vUv, vec4(${c.p("n")},${c.p("inner")},${c.p("jit")},${c.p("th")}), vec4(${c.p("speed")},${c.p("seed")},${c.p("soft")},0.))` },
+      vg_dust: { title: "Dust Ring (landing)", cat: "gen", anim: true, kw: "dust ring landing ground impact stomp shockwave dirt puff poussière atterrissage",
+        desc: "A ring of dust that bursts out along the ground and fades, one-shot: landings, stomps, ground slams. Height 0 = seen from above (a decal), 1 = seen from the side.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("rad", "End radius", 0.1, 0.6, 0.005, 0.38, "How far it spreads."), R("th", "Thickness", 0.01, 0.3, 0.002, 0.15, "Thickness of the dust ring."),
+          R("det", "Detail", 1, 16, 0.5, 5, "Size of the billows."), R("turb", "Turbulence", 0, 2, 0.01, 0.8, "How lumpy the ring is."),
+          R("fade", "Fade from", 0, 1, 0.01, 0.35, "When it starts to vanish."), R("h", "View", 0, 1, 1, 1, "0 = from above, 1 = from the side."), R("seed", "Seed", 0, 99, 1, 2, "Another ring.")],
+        code: c => `vg_dust(vUv, vec4(${c.p("rad")},${c.p("th")},${c.p("det")},${c.p("turb")}), vec4(${c.p("fade")},${c.p("seed")},${c.p("h")},0.))` },
+      vg_star: { title: "Impact Star (Anime Hit)", cat: "gen", anim: true, kw: "impact star hit spark anime burst flash punch comic étoile impact coup",
+        desc: "A spiky hit star that pops and fades, one-shot, with a ring: punches, sword hits, critical hits. Core output: the white center.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Star" }, { n: "core", t: "f", label: "Core" }],
+        params: [R("n", "Points", 3, 24, 1, 9, "Number of spikes."), R("inner", "Inner radius", 0.02, 0.6, 0.005, 0.18, "Size of the body."),
+          R("outer", "Spike length", 0.1, 1, 0.005, 0.8, "How far the spikes reach."), R("sharp", "Sharpness", 0.5, 8, 0.1, 3, "Thin pointy spikes (high) or fat ones (low)."),
+          R("flash", "Pop time", 0.02, 0.6, 0.01, 0.15, "How fast it pops out (part of the life)."), R("ring", "Ring", 0, 1.5, 0.01, 0.8, "Brightness of the expanding ring."), R("seed", "Seed", 0, 99, 1, 2, "Other spike lengths.")],
+        code: c => { const e = `vg_star(vUv, vec4(${c.p("n")},${c.p("inner")},${c.p("outer")},${c.p("sharp")}), vec4(${c.p("seed")},${c.p("flash")},${c.p("ring")},0.))`; return { out: `${e}.x`, core: `${e}.y` }; } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const out = r => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: r });
+  FP.speedLines = () => ({ name: "Speed lines 4×4 (anime, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 12, quality: 2,
+    nodes: [{ id: 1, type: "vg_speed", x: 0, y: 0, preview: true, p: { n: 90, inner: 0.55, jit: 0.35, th: 0.012, speed: 2, soft: 0.3, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [1, "#ffffff"]]) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.dustLanding = () => ({ name: "Dust ring landing 4×4 (side view)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_dust", x: 0, y: 0, preview: true, p: { rad: 0.38, th: 0.15, det: 4, turb: 1, fade: 0.35, h: 1, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#3a3026"], [0.6, "#9c8a72"], [1, "#efe4d0"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+  FP.animeHit = () => ({ name: "Anime hit star 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [{ id: 1, type: "vg_star", x: 0, y: 0, preview: true, p: { n: 9, inner: 0.18, outer: 0.8, sharp: 3, flash: 0.15, ring: 0.8, seed: 2 } },
+      { id: 3, type: "add", x: 280, y: 0, preview: true, p: {} },
+      { id: 2, type: "output", x: 540, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#ff7a00"], [0.8, "#ffe14d"], [1, "#ffffff"]]) }],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "core", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
+})();
