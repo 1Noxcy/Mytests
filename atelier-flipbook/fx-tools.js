@@ -1923,3 +1923,79 @@ float st_wear(sampler2D s, vec2 uv, vec4 A, float seed, float tile){
       { from: 6, fo: "out", to: 7, ti: "a" }, { from: 4, fo: "out", to: 7, ti: "b" }, { from: 4, fo: "out", to: 8, ti: "x" },
       { from: 7, fo: "out", to: 9, ti: "value" }, { from: 8, fo: "out", to: 10, ti: "value" }, { from: 4, fo: "out", to: 11, ti: "value" }] });
 })();
+
+/* ---- block 28 (v79): Scorch Mark (decal), Falling Leaves / Petals ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* scorch mark: A = radius, roughness, detail, ember rim ; B = seed, streaks, burn-in (0 = static decal, 1 = grows over the life), 0 ; returns (soot, embers) */
+vec2 vg_scorch(vec2 uv, vec4 A, vec4 B){
+  vec2 p=uv-0.5; float r=length(p), a=atan(p.y,p.x);
+  float g=B.z>0.5 ? 1.-pow(1.-clamp(uT*1.4,0.,1.),2.) : 1.;
+  float n=fbm(vec3(p*A.z,1.3), vec3(1e4), 5., B.x);
+  float st=B.y*pow(abs(sin(a*7.+n*3.)),6.)*0.25;
+  float R=A.x*g*(1.+n*A.y*0.6+st);
+  float soot=1.-smoothstep(R*0.6,R,r);
+  soot*=0.75+0.25*fbm(vec3(p*A.z*3.,4.1), vec3(1e4), 3., B.x+1.);
+  float rim=exp(-pow((r-R*0.85)/(R*0.1+1e-3),2.))*A.w*clamp(0.6+n*1.5,0.,1.5);
+  float cool=B.z>0.5 ? 1.-smoothstep(0.5,1.,uT) : 1.;
+  return vec2(clamp(soot,0.,1.), clamp(rim*cool,0.,1.)); }
+/* falling leaves / petals (loops): A = count, size, fall, sway ; B = seed, flutter, shape (0 leaf, 1 petal, 2 square confetti), 0 */
+float vg_leaves(vec2 uv, vec4 A, vec4 B){
+  float v=0.; int N=int(clamp(floor(A.x+0.5),1.,40.));
+  for(int i=0;i<40;i++){ if(i>=N) break;
+    vec4 h=st_hash(vec2(float(i),31.), B.x);
+    float age=fract(uT+h.z);
+    vec2 c=vec2(h.x+sin(age*TAU*(1.+floor(h.w*2.))+h.y*6.)*A.w*0.1, 1.08-age*A.z*1.16);
+    c.x=fract(c.x);
+    vec2 d=uv-c; d.x-=floor(d.x+0.5);
+    float an=h.y*TAU+age*TAU*B.y*(h.w>0.5?1.:-1.);
+    float flip=abs(cos(age*TAU*B.y*1.5+h.x*6.));                 /* turning in 3D: the leaf gets thin */
+    d=vec2(dot(d,vec2(cos(an),sin(an))), dot(d,vec2(-sin(an),cos(an))));
+    float s=A.y*(0.6+0.6*h.w); d/=s; d.y/=max(flip,0.15);
+    float k;
+    if(B.z<0.5) k=length(vec2(d.x*0.55,d.y))-0.5+abs(d.x)*0.08;        /* leaf: long ellipse */
+    else if(B.z<1.5) k=length(vec2(d.x*0.8,d.y*1.1+0.15*d.x*d.x))-0.45; /* petal */
+    else k=max(abs(d.x),abs(d.y))-0.4;                                   /* confetti */
+    float shade=0.55+0.45*flip;
+    v=max(v,(1.-smoothstep(-0.06,0.06,k))*shade);
+  }
+  return clamp(v,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      vg_scorch: { title: "Scorch Mark (decal)", cat: "gen", anim: true, kw: "scorch burn mark decal soot burnt ground explosion fire brûlure suie trace",
+        desc: "A burnt mark on the ground with soot and glowing embers on its rim: decals under explosions, fire spells and impacts. Burn-in 1 makes it spread then cool over the life. Embers output: the glowing rim.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Soot" }, { n: "embers", t: "f", label: "Embers" }],
+        params: [R("rad", "Radius", 0.1, 0.5, 0.005, 0.38, "Size of the mark."), R("rough", "Roughness", 0, 1.5, 0.01, 0.6, "How ragged the edge is."),
+          R("det", "Detail", 1, 16, 0.1, 5, "Size of the blotches."), R("streak", "Streaks", 0, 2, 0.01, 0.8, "Spikes of soot thrown outward."),
+          R("rim", "Ember rim", 0, 2, 0.01, 1.3, "Glow along the burning edge."), R("burn", "Burn-in", 0, 1, 1, 0, "0 = static decal, 1 = spreads then cools over the animation."),
+          R("seed", "Seed", 0, 99, 1, 3, "Another mark.")],
+        code: c => { const e = `vg_scorch(vUv, vec4(${c.p("rad")},${c.p("rough")},${c.p("det")},${c.p("rim")}), vec4(${c.p("seed")},${c.p("streak")},${c.p("burn")},0.))`; return { out: `${e}.x`, embers: `${e}.y` }; } },
+      vg_leaves: { title: "Falling Leaves / Petals", cat: "gen", anim: true, kw: "leaves petals falling confetti sakura autumn wind feuilles pétales confettis",
+        desc: "Leaves, petals or confetti that fall, sway and flip over, looping and wrapping left-right: autumn wind, cherry blossoms, celebrations.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("shape", "Shape", [["0", "Leaf"], ["1", "Petal"], ["2", "Confetti"]], "1", "What falls."),
+          R("n", "Count", 1, 40, 1, 14, "How many at once."), R("size", "Size", 0.01, 0.25, 0.001, 0.09, "Size of one."),
+          R("fall", "Fall", 0.3, 1, 0.01, 1, "How far they fall per loop."), R("sway", "Sway", 0, 2, 0.01, 0.8, "Side to side drift."),
+          R("flut", "Flutter", 0, 4, 1, 1, "Turns per loop (whole number)."), R("seed", "Seed", 0, 99, 1, 2, "Other places.")],
+        code: c => `vg_leaves(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("fall")},${c.p("sway")}), vec4(${c.p("seed")},${c.p("flut")},${c.p("shape")},0.))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
+  FP.scorchBurn = () => ({ name: "Scorch mark burn-in 4×4 (decal, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 12, quality: 2,
+    nodes: [{ id: 1, type: "vg_scorch", x: 0, y: 0, preview: true, p: { rad: 0.42, rough: 0.6, det: 5, streak: 0.8, rim: 1.3, burn: 1, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#0a0806"], [0.4, "#7a1d00"], [0.75, "#ff7a1a"], [1, "#ffe07a"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "alpha" }, { from: 1, fo: "embers", to: 2, ti: "value" }] });
+  FP.sakuraPetals = () => ({ name: "Falling petals 4×4 (loop, wraps)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_leaves", x: 0, y: 0, preview: true, p: { shape: "1", n: 14, size: 0.09, fall: 1, sway: 0.8, flut: 1, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "color", acut: 0, ramp: [[0, "#c4457a"], [0.6, "#ff9fc4"], [1, "#fff0f6"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+  TP.scorchDecal = () => ({ name: "Scorch mark decal (soot alpha)", cell: 1024, output: "image",
+    nodes: [{ id: 1, type: "vg_scorch", x: 0, y: 0, preview: true, p: { rad: 0.38, rough: 0.6, det: 5, streak: 0.8, rim: 0, burn: 0, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "color", acut: 0, ramp: [[0, "#0d0a08"], [1, "#2a2018"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "alpha" }, { from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
