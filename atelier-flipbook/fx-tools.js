@@ -1274,3 +1274,93 @@ vec2 vg_dissolve(vec2 uv, float x, float m, vec4 A, vec4 B){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 5, ti: "a" }, { from: 7, fo: "out", to: 5, ti: "b" }, { from: 2, fo: "edge", to: 3, ti: "x" }, { from: 5, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 6, ti: "value" }] });
 })();
+
+/* ---- block 18 (v60): Slash Arc, Rain / Snow, Bubbles ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* slash arc over the life: A = radius, thickness, arc length (deg), start angle (deg) ; B = streaks, streak detail, fade tail, seed ; C = sweep end (part of life), 0,0,0 */
+vec2 vg_slash(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float t=clamp(uT,0.,1.); vec2 p=uv-0.5; float r=length(p)*2., a=atan(p.y,p.x);
+  float span=radians(A.z), a0=radians(A.w), sw=clamp(t/max(C.x,0.05),0.,1.); sw=1.-pow(1.-sw,3.);
+  float rel=mod(a-a0+TAU*4.,TAU)/max(span,1e-3);          /* 0 at the start of the arc, 1 at the end */
+  float head=sw, tail=max(sw-B.z,0.)+smoothstep(C.x,1.,t)*(1.+B.z);
+  float along=clamp((rel-tail)/max(head-tail,1e-3),0.,1.);
+  float inArc=step(tail,rel)*step(rel,head)*step(rel,1.);
+  float th=A.y*pow(along,0.7)*(1.-smoothstep(0.85,1.,along)*0.6);   /* thin tail, thick near the head */
+  float d=abs(r-A.x)/max(th,1e-4);
+  float body=(1.-smoothstep(0.6,1.,d))*inArc;
+  float st=fbm(vec3(rel*B.y*4., r*B.x*3., 0.3), vec3(1e4), 3., B.w)*2.+0.5;
+  float v=body*mix(1., clamp(st,0.,1.), 0.35)*(0.55+0.45*along)*1.15;
+  float core=(1.-smoothstep(0.,0.35,d))*inArc*along;
+  return vec2(clamp(v,0.,1.), clamp(core,0.,1.)); }
+/* rain / snow falling: A = count, size, speed (whole = loops), wind ; B = seed, stretch (rain=long), twinkle, depth layers */
+float vg_fall(vec2 uv, vec4 A, vec4 B){
+  float v=0., n=clamp(floor(A.x+0.5),1.,128.), sp=max(floor(A.z+0.5),1.);
+  for(int i=0;i<128;i++){ if(float(i)>=n) break; vec4 h=hpart(i,B.x,91u);
+    float layer=floor(h.w*max(B.w,1.))/max(B.w,1.); float sc=1.-layer*0.6;
+    float y=fract(h.y-uT*sp*(layer<0.5?1.:1.)); float x=fract(h.x+A.w*(1.-y)*0.3+0.02*sin(TAU*(uT*sp+h.z))*(1.-B.y));
+    vec2 d=uv-vec2(x,y); d=d-floor(d+0.5);
+    d.y/=1.+B.y*20.*sc; float s=A.y*sc;
+    float k=exp(-dot(d,d)/(s*s)*2.); v+=k*(0.4+0.6*sc)*(1.-B.z*0.5*(1.+sin(TAU*(uT*3.+h.z*7.)))); }
+  return clamp(v,0.,1.); }
+/* bubbles rising: A = count, size, speed (whole), wobble ; B = seed, rim, highlight, spread */
+float vg_bubbles(vec2 uv, vec4 A, vec4 B){
+  float v=0., n=clamp(floor(A.x+0.5),1.,64.), sp=max(floor(A.z+0.5),1.);
+  for(int i=0;i<64;i++){ if(float(i)>=n) break; vec4 h=hpart(i,B.x,47u);
+    float t=fract(uT*sp+h.y), y=t*1.15-0.08, x=0.5+(h.x-0.5)*B.w+sin(TAU*(t*2.+h.z))*A.w*0.05;
+    float s=A.y*(0.5+h.z)*(0.7+0.3*t); vec2 d=(uv-vec2(x,y))/max(s,1e-4); float r=length(d);
+    float rim=smoothstep(1.-B.y,1.,r)*(1.-smoothstep(1.,1.06,r));
+    float hl=exp(-dot(d-vec2(-0.35,0.35),d-vec2(-0.35,0.35))*30.)*B.z;
+    float fade=smoothstep(0.,0.1,t)*(1.-smoothstep(0.85,1.,t));
+    v=max(v,(rim+hl+0.08*(1.-step(1.,r)))*fade); }
+  return clamp(v,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_slash: { title: "Slash Arc", cat: "gen", anim: true, kw: "slash arc swoosh sword swing melee trail cut crescent coup d'épée arc",
+        desc: "A sword swing in one node: an arc that sweeps in fast, thick at the head and thin at the tail, with streaks, then fades. One-shot. The Core output is the bright edge only, for an extra additive layer.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Slash" }, { n: "core", t: "f", label: "Core" }],
+        params: [R("rad", "Radius", 0.2, 0.95, 0.005, 0.7, "Radius of the arc."), R("th", "Thickness", 0.01, 0.4, 0.002, 0.2, "Thickness near the head."),
+          R("arc", "Arc length°", 30, 360, 1, 200, "How far it sweeps around."), R("start", "Start angle°", -180, 180, 1, 160, "Where the swing starts (0 = right, 90 = top)."),
+          R("sweep", "Sweep time", 0.05, 0.9, 0.01, 0.35, "Part of the life the swing takes. The rest fades out."),
+          R("tail", "Tail length", 0.1, 1, 0.01, 0.8, "Length of the trail behind the head."),
+          R("streaks", "Streaks", 0, 8, 0.1, 2, "Lines along the swing."), R("sdet", "Streak detail", 1, 12, 0.5, 4, "Number of streaks along the arc."), R("seed", "Seed", 0, 99, 1, 3, "Another pattern.")],
+        code: c => { const e = `vg_slash(vUv, vec4(${c.p("rad")},${c.p("th")},${c.p("arc")},${c.p("start")}), vec4(${c.p("streaks")},${c.p("sdet")},${c.p("tail")},${c.p("seed")}), vec4(${c.p("sweep")},0.,0.,0.))`;
+          return { out: `${e}.x`, core: `${e}.y` }; } },
+      vg_fall: { title: "Rain / Snow", cat: "gen", anim: true, kw: "rain snow falling weather drops flakes storm pluie neige chute",
+        desc: "Falling rain streaks or snow flakes that tile and loop (Speed is a whole number). Stretch 1 = rain, 0 = snow. Depth layers make far drops smaller and slower-looking.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Count", 1, 128, 1, 60, "Number of drops or flakes."), R("size", "Size", 0.001, 0.05, 0.0005, 0.006, "Size of each."),
+          R("speed", "Speed", 1, 8, 1, 2, "Falls per loop (whole number)."), R("wind", "Wind", -1, 1, 0.01, 0.15, "Slant."),
+          R("stretch", "Stretch", 0, 1, 0.01, 1, "1 = long rain streaks, 0 = round snow flakes."), R("tw", "Twinkle", 0, 1, 0.01, 0, "Brightness flicker (snow sparkle)."),
+          R("layers", "Depth layers", 1, 4, 1, 3, "Near and far drops."), R("seed", "Seed", 0, 99, 1, 1, "Another layout.")],
+        code: c => `vg_fall(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("speed")},${c.p("wind")}), vec4(${c.p("seed")},${c.p("stretch")},${c.p("tw")},${c.p("layers")}))` },
+      vg_bubbles: { title: "Bubbles (rising)", cat: "gen", anim: true, kw: "bubbles rising underwater foam soap poison potion bulles mousse",
+        desc: "Hollow bubbles with a bright rim and a highlight that rise and wobble: underwater, potions, poison, boiling. Speed is a whole number so it loops.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Count", 1, 64, 1, 16, "Number of bubbles."), R("size", "Size", 0.005, 0.15, 0.001, 0.04, "Size of the bubbles."),
+          R("speed", "Speed", 1, 6, 1, 1, "Rises per loop (whole number)."), R("wob", "Wobble", 0, 2, 0.01, 0.6, "Side to side wobble."),
+          R("rim", "Rim width", 0.02, 0.6, 0.005, 0.18, "Thickness of the bright edge."), R("hl", "Highlight", 0, 1.5, 0.01, 0.9, "Bright spot on each bubble."),
+          R("spread", "Spread", 0.1, 1, 0.01, 0.7, "Width of the area."), R("seed", "Seed", 0, 99, 1, 2, "Another layout.")],
+        code: c => `vg_bubbles(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("speed")},${c.p("wob")}), vec4(${c.p("seed")},${c.p("rim")},${c.p("hl")},${c.p("spread")}))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const out = (ramp) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp });
+  FP.slashArc = () => ({ name: "Sword slash arc 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 30, quality: 2,
+    nodes: [{ id: 1, type: "vg_slash", x: 0, y: 0, preview: true, p: { rad: 0.7, th: 0.2, arc: 200, start: 160, sweep: 0.35, tail: 0.8, streaks: 2, sdet: 4, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#2f6bff"], [0.8, "#9fd8ff"], [1, "#ffffff"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.rainLoop = () => ({ name: "Rain 4×4 (loop, tiles)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [{ id: 1, type: "vg_fall", x: 0, y: 0, preview: true, p: { n: 60, size: 0.006, speed: 2, wind: 0.15, stretch: 1, tw: 0, layers: 3, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [1, "#cfe3ff"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.poisonBubbles = () => ({ name: "Poison bubbles 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_bubbles", x: 0, y: 0, preview: true, p: { n: 16, size: 0.04, speed: 1, wob: 0.6, rim: 0.18, hl: 0.9, spread: 0.7, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.5, "#4fd13a"], [1, "#eaffd0"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
