@@ -1054,3 +1054,74 @@ vec2 vg_shock(vec2 uv, vec4 A, vec4 B, vec4 C){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 15 (v54): Flood Fill to Random Grayscale, Ambient Occlusion (from height) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+  (AF.fxGlsl = AF.fxGlsl || []).push(`
+/* flood fill: every island of the mask takes the id (pixel coords) of its first pixel; propagation only walks through the mask */
+vec4 ff_init(sampler2D s, vec2 uv, float thr){ ivec2 sz=textureSize(s,0); float m=texture(s,uv).r;
+  vec2 px=floor(uv*vec2(sz)); return m>thr ? vec4(px,1.,0.) : vec4(-1.,-1.,0.,0.); }
+vec4 ff_step(sampler2D s, vec2 uv, float tile){ ivec2 sz=textureSize(s,0); ivec2 p=ivec2(uv*vec2(sz)); vec4 c=texelFetch(s,p,0);
+  if(c.b<0.5) return c; vec2 best=c.xy; int st=int(uArg.x+0.5);
+  for(int d=0;d<4;d++){ ivec2 dir = d==0?ivec2(1,0):d==1?ivec2(-1,0):d==2?ivec2(0,1):ivec2(0,-1);
+    for(int k=1;k<=16;k++){ if(k>st) break; ivec2 q=p+dir*k;
+      if(tile>0.5) q=(q%sz+sz)%sz; else if(q.x<0||q.y<0||q.x>=sz.x||q.y>=sz.y) break;
+      vec4 o=texelFetch(s,q,0); if(o.b<0.5) break;
+      if(o.y<best.y||(o.y==best.y&&o.x<best.x)) best=o.xy; } }
+  return vec4(best,1.,0.); }
+float ff_out(sampler2D s, vec2 uv, vec4 P){ ivec2 sz=textureSize(s,0); vec4 c=texelFetch(s,ivec2(uv*vec2(sz)),0);
+  if(c.b<0.5) return 0.; float h=fract(sin(dot(c.xy,vec2(12.9898,78.233))+P.z*17.13)*43758.5453);
+  return mix(P.x,P.y,h); }
+/* ambient occlusion from a height map: A = radius (uv), depth, strength, samples */
+float st_ao(sampler2D s, vec2 uv, vec4 A, float tile){
+  float h0=fxS(s,uv,tile).r, occ=0., n=0.; int N=int(A.w);
+  for(int i=0;i<24;i++){ if(i>=N) break; float a=(float(i)+0.5)/float(N)*6.2831853;
+    vec2 d=vec2(cos(a),sin(a));
+    for(int j=1;j<=4;j++){ float r=A.x*float(j)/4.; float hs=fxS(s,uv+d*r,tile).r;
+      occ+=clamp((hs-h0)*A.y/(float(j)/4.),0.,1.)*(1.-float(j-1)*0.15); n+=1.; } }
+  return clamp(1.-occ/max(n,1.)*A.z*2.,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, C, FXIN, FX_TILE } = H;
+    return {
+      st_flood: { title: "Flood Fill to Random Grayscale", cat: "fx", kw: "flood fill random grayscale island cell id per shape cracks tiles substance remplissage aléatoire",
+        desc: "Gives every separate island of a mask its own random gray, like Substance's Flood Fill → Random Grayscale. Feed it the cells between cracks, tiles, stones or splashes, then use the result to vary height, color or timing per piece. Islands are pieces of the mask (above Threshold) that touch each other.",
+        inputs: [FXIN || { n: "x", t: "f", label: "In" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("thr", "Threshold", 0.01, 0.99, 0.01, 0.5, "What counts as inside an island."),
+          R("size", "Max island size", 16, 1024, 1, 160, "The biggest island, in pixels of a 512 px frame. Bigger = slower. If a big island shows several grays, raise it.", { softMax: 512 }),
+          R("lo", "Min", 0, 1, 0.01, 0.1, "Darkest random value."), R("hi", "Max", 0, 1, 0.01, 1, "Brightest random value."),
+          R("seed", "Seed", 0, 99, 1, 0, "Another random draw."), FX_TILE],
+        fx: c => {
+          const A = c.input("x"), sz = R => Math.min(R.base, 1024);
+          const I = c.stage([A], `outC = ff_init(${c.tx(A)}, vUv, ${c.p("thr")});`, { size: sz, fmt: "float" });
+          const J = c.stage([I], `outC = ff_step(${c.tx(I)}, vUv, ${c.p("tile")});`, { size: sz, fmt: "float", iters: R => {
+            const px = Math.max(16, (+c.val("size") || 160) / 512 * sz(R)), rounds = Math.min(40, Math.ceil(px * 1.5 / 31) + 1), out = [];
+            for (let r = 0; r < rounds; r++) for (const s of [16, 8, 4, 2, 1]) out.push([s, 0, 0, 0]); return out; } });
+          return c.out([J], `ff_out(${c.tx(J)}, vUv, vec4(${c.p("lo")},${c.p("hi")},${c.p("seed")},0.))`);
+        } },
+      st_ao: { title: "Ambient Occlusion", cat: "fx", kw: "ambient occlusion ao cavity height shadow crevice occlusion ambiante creux",
+        desc: "Darkens the creases and the foot of every bump of a height map, like a baked AO. Multiply it on your color, or pack it in a channel of an ORM texture.",
+        inputs: [FXIN || { n: "x", t: "f", label: "Height" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("radius", "Radius", 1, 128, 0.5, 16, "How far it looks for higher ground, in pixels of a 512 px frame.", { softMax: 64 }),
+          R("depth", "Height depth", 0.1, 20, 0.1, 4, "How tall the height map is. Higher = deeper shadows."),
+          R("amt", "Strength", 0, 2, 0.01, 1, "Darkness of the occlusion."),
+          R("n", "Samples", 4, 24, 1, 12, "Directions tested. More = smoother."), FX_TILE],
+        fx: c => { const A = c.input("x");
+          return c.out([A], `st_ao(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("depth")}, ${c.p("amt")}, ${c.p("n")}), ${c.p("tile")})`); } }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  TP.floodStones = () => ({ name: "Stones: Flood Fill (random gray per stone) × AO", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "ax_cells", x: -280, y: 0, preview: true, p: { kind: "edge", freq: 6, jit: 1 } },
+      { id: 7, type: "smooth", x: 0, y: 0, preview: true, p: { edge: 0.12, soft: 0.01 } },
+      { id: 2, type: "st_flood", x: 280, y: 0, preview: true, p: { thr: 0.5, size: 200, lo: 0.25, hi: 1, seed: 0, tile: true } },
+      { id: 3, type: "st_ao", x: 280, y: 320, preview: true, p: { radius: 24, depth: 1.2, amt: 0.9, n: 12, tile: true } },
+      { id: 4, type: "mul", x: 820, y: 0, preview: true, p: {} },
+      { id: 5, type: "output", x: 1080, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 7, ti: "x" }, { from: 7, fo: "out", to: 2, ti: "x" }, { from: 1, fo: "out", to: 3, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+})();
