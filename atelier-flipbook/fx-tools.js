@@ -773,3 +773,93 @@ float fbs_chan(vec4 c, float ch){ if(ch>0.5&&ch<1.5) return c.a; if(ch>1.5&&ch<2
   });
   AF.colorNodeTypes = Object.assign(AF.colorNodeTypes || {}, { fbs_sample: 1 });   // its Color output is a color sheet, not packed masks
 })();
+
+/* ---- block 11 (v49): one-node VFX generators — Stylized Flame, Smoke Puff, Sparkles ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* flame: A = width, height, taper, turbulence ; B = detail (whole number), speed (whole number = seamless loop), softness, seed ; C = base y, sway, 0, 0 */
+vec2 vg_flame(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float F=max(floor(B.x+0.5),1.), y=(uv.y-C.x)/max(A.y,1e-3), x=uv.x-0.5;
+  if(y<-0.3||y>1.4) return vec2(0.);
+  float n=fbm(vec3(x*F*2., (uv.y-uT*floor(B.y+0.5))*F, 0.3), vec3(1e4, F, 1e4), 3., B.w);
+  float sway=C.y*sin(TAU*(uT+y*0.5))*y; x+=sway+n*A.w*y;
+  float r=A.x*pow(clamp(1.-y,0.,1.),A.z)*smoothstep(-0.3,0.15,y), d=abs(x)/max(r,1e-4);
+  float body=1.-smoothstep(1.-B.z,1.+1e-3,d+max(n,0.)*A.w*1.5);
+  float core=body*(1.-smoothstep(0.,0.9,d))*(1.-smoothstep(0.2,0.95,y));
+  return vec2(clamp(body*(0.3+0.4*(1.-y))+core*0.4,0.,1.), core); }
+/* smoke puff over the life: A = start size, end size, detail, turbulence ; B = fade start, ease out, seed, swirl ; C = rise, 0, 0, 0 */
+float vg_smoke(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float t=clamp(uT,0.,1.), e=1.-pow(1.-t,1.+B.y*3.), r=mix(A.x,A.y,e);
+  vec2 p=uv-vec2(0.5,0.5+C.x*e); float F=max(A.z,1.);
+  vec2 w=vec2(fbm(vec3(p*F,t*B.w+0.1),vec3(1e4),3.,B.z), fbm(vec3(p*F+7.3,t*B.w+0.7),vec3(1e4),3.,B.z));
+  float d=length(p+w*A.w*r*1.5)/max(r,1e-4);
+  float dens=1.-smoothstep(0.35,1.,d); float det=0.55+0.9*fbm(vec3(p*F*2.+w*1.5,t*0.6),vec3(1e4),4.,B.z+3.);
+  float fade=1.-smoothstep(B.x,1.,t);
+  return clamp(dens*det*fade,0.,1.); }
+/* sparkles: A = count, size, twinkle speed (whole = loops), sharpness ; B = seed, glow, ray length, area */
+float vg_sparkles(vec2 uv, vec4 A, vec4 B){
+  float v=0., n=clamp(floor(A.x+0.5),1.,64.);
+  for(int i=0;i<64;i++){ if(float(i)>=n) break; vec4 h=hpart(i,B.x,53u);
+    vec2 c=0.5+(h.xy-0.5)*B.w; float s=A.y*(0.5+h.z), ph=h.w;
+    float tw=pow(max(sin(TAU*(uT*floor(A.z+0.5)+ph)),0.),A.w);
+    vec2 q=(uv-c)/max(s,1e-4); float ray=exp(-abs(q.y)*8.)*max(1.-abs(q.x)/B.z,0.)+exp(-abs(q.x)*8.)*max(1.-abs(q.y)/B.z,0.);
+    float core=exp(-dot(q,q)*6.)+B.y*exp(-dot(q,q)*0.8)*0.4;
+    v+=(ray*0.8+core)*tw; }
+  return clamp(v,0.,1.5); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_flame: { title: "Stylized Flame", cat: "gen", anim: true, kw: "flame fire candle torch burn stylized toon feu flamme bougie torche",
+        desc: "A whole stylized flame in one node: a teardrop body that licks upward with noise, sways, and a bright core (second output). Detail and Speed are whole numbers so the flipbook loops perfectly. Color it on the Output ramp, or split the core with Colorize.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Flame" }, { n: "core", t: "f", label: "Core" }],
+        params: [R("w", "Width", 0.02, 0.5, 0.005, 0.16, "Half-width at the base."), R("h", "Height", 0.1, 1.2, 0.01, 0.7, "Height of the flame."),
+          R("taper", "Taper", 0.2, 3, 0.05, 0.9, "How fast it narrows toward the tip."), R("turb", "Turbulence", 0, 1, 0.01, 0.35, "How much the noise tears the edges."),
+          R("det", "Detail", 1, 12, 1, 4, "Size of the licks (whole number)."), R("speed", "Speed", 0, 8, 1, 2, "How many times the noise rises per loop (whole number)."),
+          R("soft", "Softness", 0, 0.9, 0.01, 0.15, "Edge softness. 0 = toon cut."), R("base", "Base", 0, 0.5, 0.005, 0.12, "Height of the base in the frame."),
+          R("sway", "Sway", 0, 0.2, 0.005, 0.03, "Gentle left / right sway."), R("seed", "Seed", 0, 99, 1, 1, "Another flame.")],
+        code: c => { const e = `vg_flame(vUv, vec4(${c.p("w")},${c.p("h")},${c.p("taper")},${c.p("turb")}), vec4(${c.p("det")},${c.p("speed")},${c.p("soft")},${c.p("seed")}), vec4(${c.p("base")},${c.p("sway")},0.,0.))`;
+          return { out: `${e}.x`, core: `${e}.y` }; } },
+      vg_smoke: { title: "Smoke Puff", cat: "gen", anim: true, kw: "smoke puff cloud dust poof explosion dissipate fumée nuage poussière",
+        desc: "A puff of smoke over the life of the flipbook: it grows (Start → End size), swirls, rises and fades out. Made for One-shot flipbooks: dust hits, poofs, explosion smoke. Plug it into Lighting for volume, or into 6-Way Lightmaps.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("r0", "Start size", 0.01, 0.5, 0.005, 0.12, "Radius at the start."), R("r1", "End size", 0.05, 0.6, 0.005, 0.38, "Radius at the end."),
+          R("det", "Detail", 1, 16, 0.5, 4, "Size of the billows."), R("turb", "Turbulence", 0, 1.5, 0.01, 0.5, "How much the outline is torn."),
+          R("fade", "Fade from", 0, 1, 0.01, 0.45, "When it starts to vanish (part of the life)."), R("ease", "Burst", 0, 1, 0.01, 0.6, "0 = grows evenly, 1 = fast burst that slows down."),
+          R("swirl", "Swirl", 0, 4, 0.05, 1, "How much the noise moves over the life."), R("rise", "Rise", -0.3, 0.5, 0.005, 0.1, "How far it drifts upward."),
+          R("seed", "Seed", 0, 99, 1, 2, "Another puff.")],
+        code: c => `vg_smoke(vUv, vec4(${c.p("r0")},${c.p("r1")},${c.p("det")},${c.p("turb")}), vec4(${c.p("fade")},${c.p("ease")},${c.p("seed")},${c.p("swirl")}), vec4(${c.p("rise")},0.,0.,0.))` },
+      vg_sparkles: { title: "Sparkles", cat: "gen", anim: true, kw: "sparkles glitter twinkle stars glint magic shine paillettes étincelles scintillement",
+        desc: "Scattered four-point glints that twinkle over the animation (whole-number speed = seamless loop): magic dust, treasure shine, fairy trails.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Count", 1, 64, 1, 18, "Number of glints."), R("size", "Size", 0.005, 0.2, 0.001, 0.035, "Size of the glints."),
+          R("speed", "Twinkle speed", 0, 8, 1, 2, "Twinkles per loop (whole number)."), R("sharp", "Sharpness", 1, 16, 0.5, 4, "Higher = short flashes, lower = soft pulsing."),
+          R("rays", "Ray length", 1, 12, 0.1, 5, "Length of the four rays compared with the core."), R("glow", "Glow", 0, 2, 0.01, 0.6, "Soft halo around each glint."),
+          R("area", "Area", 0.1, 1, 0.01, 0.8, "Part of the frame they are scattered in."), R("seed", "Seed", 0, 99, 1, 4, "Another layout.")],
+        code: c => `vg_sparkles(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("speed")},${c.p("sharp")}), vec4(${c.p("seed")},${c.p("glow")},${c.p("rays")},${c.p("area")}))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.torchFlame = () => ({ name: "Torch flame 4×4 (Stylized Flame)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_flame", x: 0, y: 0, preview: true, p: { w: 0.16, h: 0.72, taper: 0.9, turb: 0.35, det: 4, speed: 2, soft: 0.12, base: 0.1, sway: 0.03, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0.05, hi: 0.95, gamma: 1, poster: 3, edge: 0.03, alphaMode: "color", acut: 0.1, ramp: [[0, "#4a0a02"], [0.35, "#d1380c"], [0.7, "#ff9a2a"], [1, "#fff4c8"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.dustPoof = () => ({ name: "Dust poof 4×4 (Smoke Puff + Lighting)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_smoke", x: 0, y: 0, preview: true, p: { r0: 0.1, r1: 0.4, det: 4, turb: 0.55, fade: 0.4, ease: 0.7, swirl: 1, rise: 0.06, seed: 2 } },
+      { id: 2, type: "st_light", x: 280, y: 0, preview: true, p: { az: 120, el: 40, bump: 12, mode: "1", amb: 0.25, mask: true } },
+      { id: 3, type: "output", x: 560, y: 0, preview: true, p: { lo: 0.02, hi: 0.85, gamma: 1, poster: 0, edge: 0.03, alphaMode: "color", acut: 0, ramp: [[0, "#3b3026"], [0.6, "#9c8a72"], [1, "#efe4d0"]] } },
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }, { from: 1, fo: "out", to: 3, ti: "alpha" }] });
+  FP.magicSparkles = () => ({ name: "Magic sparkles 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_sparkles", x: 0, y: 0, preview: true, p: { n: 18, size: 0.035, speed: 2, sharp: 4, rays: 5, glow: 0.6, area: 0.8, seed: 4 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#6a3cff"], [0.75, "#ffd27a"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
