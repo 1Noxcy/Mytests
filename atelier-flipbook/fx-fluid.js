@@ -11,9 +11,8 @@
   const SIM_KEYS = ["src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed"];
 
   /* ---------- the solver (runs in a worker) ---------- */
-  const workerSrc = `
-self.onmessage = e => {
-  const o = e.data, N = o.res, F = o.frames, S = 2, NN = N * N;
+  function solver(o, post) {
+  const N = o.res, F = o.frames, S = 2, NN = N * N;
   let u = new Float32Array(NN), v = new Float32Array(NN), d = new Float32Array(NN), T = new Float32Array(NN);
   let u0 = new Float32Array(NN), v0 = new Float32Array(NN), d0 = new Float32Array(NN), T0 = new Float32Array(NN);
   const p = new Float32Array(NN), div = new Float32Array(NN), w = new Float32Array(NN);
@@ -73,17 +72,21 @@ self.onmessage = e => {
     edges(d); edges(T);
     if ((st + 1) % S === 0) { const f = (st + 1) / S - 1, base = f * NN * 2;
       for (let k = 0; k < NN; k++) { out[base + k * 2] = Math.min(255, d[k] * 255); out[base + k * 2 + 1] = Math.min(255, T[k] * 255); }
-      self.postMessage({ progress: (f + 1) / F }); }
+      post({ progress: (f + 1) / F }); }
   }
-  self.postMessage({ done: true, data: out }, [out.buffer]);
-};`;
+  post({ done: true, data: out }, [out.buffer]);
+  }
+  const workerSrc = "const solver = " + solver.toString() + ";\nself.onmessage = e => solver(e.data, (m, tr) => self.postMessage(m, tr || []));";
   let workerUrl = null;
   function simulate(o, onProgress) {
     return new Promise((res, rej) => {
-      if (!workerUrl) workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
-      const w = new Worker(workerUrl);
-      w.onmessage = e => { if (e.data.progress != null && onProgress) onProgress(e.data.progress); if (e.data.done) { w.terminate(); res(e.data.data); } };
-      w.onerror = e => { w.terminate(); rej(new Error(e.message || "simulation failed")); };
+      const inline = () => setTimeout(() => { try { let r = null; solver(o, m => { if (m.done) r = m.data; }); res(r); } catch (e) { rej(e); } }, 30);   // no worker allowed: run it here (the page pauses a moment)
+      let w;
+      try { if (!workerUrl) workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" })); w = new Worker(workerUrl); }
+      catch (e) { inline(); return; }
+      let alive = false;
+      w.onmessage = e => { alive = true; if (e.data.progress != null && onProgress) onProgress(e.data.progress); if (e.data.done) { w.terminate(); res(e.data.data); } };
+      w.onerror = e => { w.terminate(); if (!alive) inline(); else rej(new Error(e.message || "simulation failed")); };
       w.postMessage(o);
     });
   }
