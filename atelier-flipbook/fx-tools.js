@@ -734,3 +734,42 @@ vec2 rr_uv(vec2 uv, float n, float rad, float sc){ vec2 p=uv-0.5; float r=length
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 10 (v47): Flipbook Sample — read an existing flipbook sheet (EmberGen, Houdini, a stock pack) and replay it ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* A = columns, rows, frames used (0 = all), first frame ; B = plays per loop, blend, has image, hold ; returns the straight RGBA of the frame at uT */
+vec4 fbs_cell(sampler2D s, vec2 uv, float i, vec2 g){ i=floor(i+0.5); float c=mod(i,g.x), r=floor(i/g.x);
+  vec2 p=(vec2(c, g.y-1.-r)+clamp(uv,0.0005,0.9995))/g; return textureLod(s,p,0.); }
+vec4 fbs_sample(sampler2D s, vec2 uv, vec4 A, vec4 B){
+  if(B.z<0.5) return vec4(0.); vec2 g=max(floor(A.xy+0.5),1.); float tot=g.x*g.y, n=A.z>0.5 ? min(floor(A.z+0.5),tot) : tot;
+  if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))) return vec4(0.);
+  float fp=uT*n*max(B.x,0.)+A.w, i0, i1, k;
+  if(B.w>0.5){ fp=min(fp,n-1.); i0=floor(fp); i1=min(i0+1.,n-1.); } else { fp=mod(fp,n); i0=floor(fp); i1=mod(i0+1.,n); }
+  k = B.y>0.5 ? fract(fp) : 0.;
+  return mix(fbs_cell(s,uv,i0,g), fbs_cell(s,uv,i1,g), k); }
+float fbs_chan(vec4 c, float ch){ if(ch>0.5&&ch<1.5) return c.a; if(ch>1.5&&ch<2.5) return c.r; if(ch>2.5&&ch<3.5) return c.g; if(ch>3.5) return c.b; return dot(c.rgb,vec3(0.2126,0.7152,0.0722))*c.a; }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S, C, UVIN } = H;
+    return {
+      fbs_sample: { title: "Flipbook Sample (import a sheet)", cat: "gen", usesImage: true, kw: "flipbook sample import sheet spritesheet subuv embergen houdini retime replay existing atlas planche importer",
+        desc: "Reads a flipbook sheet you already have (EmberGen, Houdini, a stock pack) and replays it over the animation: retime it (more or fewer frames, faster or slower), recolor it, add glow or erosion, make motion vectors for it… Set its columns and rows like Sub Image Size in Niagara. Color gives the original RGBA (plug it into Packed RGBA for a color sheet).",
+        inputs: [UVIN || { n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "f", label: "Value" }, { n: "color", t: "c4", label: "Color" }],
+        params: [{ t: "file", tip: "Pick the sheet (PNG with alpha, or JPG). It stays inside your project file." },
+          R("cols", "Columns", 1, 32, 1, 8, "Number of frames across the sheet (Sub Image Size X)."), R("rows", "Rows", 1, 32, 1, 8, "Number of frames down the sheet (Sub Image Size Y)."),
+          R("frames", "Frames used", 0, 1024, 1, 0, "How many frames of the sheet are used (sheets with empty cells at the end). 0 = all.", { softMax: 256 }),
+          R("start", "First frame", 0, 1023, 1, 0, "Offset: the frame shown at the start.", { softMax: 255 }),
+          R("plays", "Plays per loop", 0, 8, 0.05, 1, "How many times the source sheet plays during your animation. 1 = exactly once (retime to your grid), 2 = twice as fast, 0.5 = half of it."),
+          C("blend", "Blend frames", true, "Cross-fades between source frames (smooth retime when your grid has more frames than the source)."),
+          C("hold", "Hold last frame", false, "One-shot sources: stop on the last frame instead of looping."),
+          S("chan", "Value from", [["lum", "Luminance × alpha"], ["a", "Alpha"], ["r", "Red"], ["g", "Green"], ["b", "Blue"]], "lum", "Which part of the sheet becomes the grayscale Value output.")],
+        code: c => { const e = `fbs_sample(uImg${c.id}, ${c.in("uv")}, vec4(${c.p("cols")},${c.p("rows")},${c.p("frames")},${c.p("start")}), vec4(${c.p("plays")},${c.p("blend")},${c.hasImg ? "1." : "0."},${c.p("hold")}))`;
+          return { out: `fbs_chan(${e}, ${c.p("chan")})`, color: e }; } }
+    };
+  });
+  AF.colorNodeTypes = Object.assign(AF.colorNodeTypes || {}, { fbs_sample: 1 });   // its Color output is a color sheet, not packed masks
+})();

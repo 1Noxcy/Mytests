@@ -1091,7 +1091,7 @@ function genSource(targetId, mode) {
     }
     else if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
     else {
-      if (n.type === "image") u.samplers.add(id);
+      if (n.type === "image" || d.usesImage) u.samplers.add(id);   // usesImage: a module node that reads its own uploaded image (uImg<id>)
       res = d.code({ id, hasImg: !!n.img, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
     const vars = {};
