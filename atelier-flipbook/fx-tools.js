@@ -1125,3 +1125,101 @@ float st_ao(sampler2D s, vec2 uv, vec4 A, float tile){
     ],
     links: [{ from: 1, fo: "out", to: 7, ti: "x" }, { from: 7, fo: "out", to: 2, ti: "x" }, { from: 1, fo: "out", to: 3, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
+
+/* ---- block 16 (v56): Magic Circle, Embers, Rising Aura ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+float mc_ring(float r, float R, float w){ return 1.-smoothstep(w*0.5, w*0.5+0.004, abs(r-R)); }
+/* magic circle: A = rings, glyphs, spin (whole = loops), line width ; B = seed, star points, inner radius, glyph size */
+float vg_magic(vec2 uv, vec4 A, vec4 B){
+  vec2 p=(uv-0.5)*2.; float r=length(p), a=atan(p.y,p.x), w=A.w, v=0.;
+  float sp=floor(A.z+0.5)*TAU*uT;
+  v=max(v, mc_ring(r,0.92,w*1.6)); v=max(v, mc_ring(r,0.8,w));
+  float nr=max(floor(A.x+0.5),0.);
+  for(int i=0;i<4;i++){ if(float(i)>=nr) break; v=max(v, mc_ring(r, B.z+ (0.62-B.z)*float(i)/max(nr-1.,1.), w)); }
+  /* glyph band between 0.8 and 0.92, turning */
+  float G=max(floor(A.y+0.5),3.), ag=a+sp/G, cell=floor(ag/TAU*G), fa=fract(ag/TAU*G)-0.5;
+  vec4 h=hpart(int(mod(cell,G)), B.x, 71u); vec2 q=vec2(fa*TAU/G*0.86, r-0.86)/max(B.w,1e-3);
+  float g=0.;
+  if(h.x<0.33) g=1.-smoothstep(0.08,0.12,abs(q.x))*1.; else if(h.x<0.66) g=mc_ring(length(q),0.32,0.12); else g=1.-smoothstep(0.05,0.1,min(abs(q.x-q.y*0.6),abs(q.x+q.y*0.6)));
+  g*=step(abs(q.y),0.45)*step(abs(q.x),0.45);
+  v=max(v, g*step(abs(r-0.86),0.06));
+  /* star polygon, turning the other way */
+  float n=max(floor(B.y+0.5),3.), as=a-sp/n*0.5, k=TAU/n;
+  float sd=1e9; for(int i=0;i<12;i++){ if(float(i)>=n) break; float a0=float(i)*k+as*0., a1=a0+k*floor((n-1.)/2.);
+    vec2 P0=0.8*vec2(cos(a0-sp/n*0.5),sin(a0-sp/n*0.5)), P1=0.8*vec2(cos(a1-sp/n*0.5),sin(a1-sp/n*0.5));
+    vec2 pa=p-P0, ba=P1-P0; float t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); sd=min(sd,length(pa-ba*t)); }
+  v=max(v, 1.-smoothstep(w*0.5, w*0.5+0.004, sd));
+  return clamp(v,0.,1.); }
+/* embers rising: A = count, size, rise (whole = loops), drift ; B = seed, flicker, spread, fade height */
+float vg_embers(vec2 uv, vec4 A, vec4 B){
+  float v=0., n=clamp(floor(A.x+0.5),1.,96.), rs=max(floor(A.z+0.5),1.);
+  for(int i=0;i<96;i++){ if(float(i)>=n) break; vec4 h=hpart(i,B.x,37u);
+    float t=fract(uT*max(floor(rs*(0.5+h.w)+0.5),1.)+h.y);
+    float y=t*1.1-0.05, x=0.5+(h.x-0.5)*B.z+sin(t*TAU*(1.+h.z*2.)+h.w*TAU)*A.w*0.1;
+    float s=A.y*(0.5+h.z)*(1.-t*0.6);
+    float fl=1.-B.y*0.5*(1.+sin(TAU*(uT*7.+h.w*13.)));
+    float fade=(1.-smoothstep(B.w*0.6,B.w,y))*smoothstep(0.,0.08,t);
+    vec2 d=(uv-vec2(x,y))/max(s,1e-4); d.y*=0.7;
+    v+=(exp(-dot(d,d)*3.)*1.4+exp(-dot(d,d)*0.6)*0.25)*fl*fade; }
+  return clamp(v,0.,1.5); }
+/* rising aura: A = streak count (whole), width, speed (whole = loops), height ; B = seed, base glow, softness, 0 */
+float vg_aura(vec2 uv, vec4 A, vec4 B){
+  float N=max(floor(A.x+0.5),1.), x=uv.x*N, id=floor(x), fx=fract(x)-0.5, v=0.;
+  for(int k=-1;k<=1;k++){ float c=id+float(k); vec4 h=hpart(int(mod(c,N)+N), B.x, 19u);
+    float lx=fx-float(k)-(h.x-0.5)*0.6, ww=A.y*(0.5+h.y)*N*0.5;
+    float y=fract(uv.y/max(A.w,0.05)*0.5 - uT*floor(A.z+0.5)*(h.z>0.5?2.:1.) + h.w);
+    float s=smoothstep(0.,0.15,y)*(1.-smoothstep(0.2,0.55,y))*(0.5+0.5*h.y);
+    v=max(v, (1.-smoothstep(ww*(1.-B.z), ww+1e-3, abs(lx)))*s); }
+  float hmask=1.-smoothstep(A.w*0.5, A.w, uv.y);
+  float base=B.y*exp(-uv.y*uv.y*40.)*(1.-smoothstep(0.35,0.5,abs(uv.x-0.5)));
+  return clamp(v*hmask+base,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_magic: { title: "Magic Circle", cat: "gen", anim: true, kw: "magic circle rune glyph summoning seal pentagram sigil cercle magique runes invocation",
+        desc: "A summoning circle in one node: outer rings, a band of glyphs that turns, inner rings and a star polygon that turns the other way. Spin is a whole number so it loops. Great as a ground decal or behind a spell.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("rings", "Inner rings", 0, 4, 1, 2, "Extra rings inside the star."), R("glyphs", "Glyphs", 3, 48, 1, 18, "Number of glyphs in the band."),
+          R("spin", "Spin", -4, 4, 1, 1, "Turns per loop (whole number). 0 = still."), R("w", "Line width", 0.002, 0.06, 0.001, 0.012, "Thickness of every line."),
+          R("star", "Star points", 3, 12, 1, 6, "Points of the star polygon."), R("inner", "Inner radius", 0.05, 0.6, 0.005, 0.2, "Radius of the smallest inner ring."),
+          R("gs", "Glyph size", 0.02, 0.2, 0.001, 0.06, "Size of the glyphs."), R("seed", "Seed", 0, 99, 1, 3, "Other glyphs.")],
+        code: c => `vg_magic(vUv, vec4(${c.p("rings")},${c.p("glyphs")},${c.p("spin")},${c.p("w")}), vec4(${c.p("seed")},${c.p("star")},${c.p("inner")},${c.p("gs")}))` },
+      vg_embers: { title: "Embers (rising)", cat: "gen", anim: true, kw: "embers sparks rising fire cinders ash float braises étincelles cendres",
+        desc: "Glowing embers that float up, sway, flicker and fade near the top: the bed of a campfire, burning ground, ash in the air. Rise is a whole number so it loops.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Count", 1, 96, 1, 30, "Number of embers."), R("size", "Size", 0.003, 0.08, 0.001, 0.028, "Size of the embers."),
+          R("rise", "Rise speed", 1, 6, 1, 1, "Trips up per loop (whole number)."), R("drift", "Sway", 0, 1, 0.01, 0.35, "Side to side wobble."),
+          R("spread", "Spread", 0.05, 1, 0.01, 0.6, "Width of the area they rise from."), R("flick", "Flicker", 0, 1, 0.01, 0.5, "Brightness flicker."),
+          R("fade", "Fade height", 0.2, 1.2, 0.01, 0.9, "Height where they burn out."), R("seed", "Seed", 0, 99, 1, 1, "Another layout.")],
+        code: c => `vg_embers(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("rise")},${c.p("drift")}), vec4(${c.p("seed")},${c.p("flick")},${c.p("spread")},${c.p("fade")}))` },
+      vg_aura: { title: "Rising Aura", cat: "gen", anim: true, kw: "aura rising heal buff power up streaks light pillar soin aura montée",
+        desc: "Vertical streaks of light that rise from the bottom and fade, with a glow at the base: heal, buff, power-up, level-up. Wrap it on a cylinder mesh or use it as a sprite. Speed is a whole number so it loops.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Streaks", 1, 32, 1, 10, "Number of columns of streaks across."), R("w", "Width", 0.01, 0.5, 0.005, 0.05, "Width of the streaks."),
+          R("speed", "Speed", 1, 6, 1, 1, "Rises per loop (whole number)."), R("h", "Height", 0.2, 1.2, 0.01, 0.9, "How high they go."),
+          R("soft", "Softness", 0, 1, 0.01, 0.6, "Edge softness of the streaks."), R("base", "Base glow", 0, 1.5, 0.01, 0.6, "Glow along the bottom."),
+          R("seed", "Seed", 0, 99, 1, 2, "Another layout.")],
+        code: c => `vg_aura(vUv, vec4(${c.p("n")},${c.p("w")},${c.p("speed")},${c.p("h")}), vec4(${c.p("seed")},${c.p("base")},${c.p("soft")},0.))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const out = (ramp, extra) => Object.assign({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp }, extra || {});
+  FP.magicCircle = () => ({ name: "Magic circle 4×4 (loop, decal)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_magic", x: 0, y: 0, preview: true, p: { rings: 2, glyphs: 18, spin: 1, w: 0.012, star: 6, inner: 0.2, gs: 0.06, seed: 3 } },
+      { id: 2, type: "st_glow", x: 280, y: 0, preview: true, p: { thr: 0.2, radius: 10, amt: 1.2, core: 1 } },
+      { id: 3, type: "output", x: 560, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#ff6a1a"], [0.8, "#ffd36b"], [1, "#ffffff"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
+  FP.campEmbers = () => ({ name: "Embers rising 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_embers", x: 0, y: 0, preview: true, p: { n: 30, size: 0.028, rise: 1, drift: 0.35, spread: 0.6, flick: 0.5, fade: 0.9, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#c2300a"], [0.8, "#ffae3d"], [1, "#fff3c8"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.healAura = () => ({ name: "Heal aura 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [{ id: 1, type: "vg_aura", x: 0, y: 0, preview: true, p: { n: 10, w: 0.05, speed: 1, h: 0.9, soft: 0.6, base: 0.6, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#1f9e5a"], [0.85, "#9dffb8"], [1, "#ffffff"]]) }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
