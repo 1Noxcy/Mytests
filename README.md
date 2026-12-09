@@ -2,7 +2,7 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 31** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 65** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
 
 ## Nouveautés v46 à v65 (9 décembre 2026)
 
