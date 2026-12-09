@@ -75,6 +75,8 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .node { position: absolute; background: rgba(24,27,38,.97); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 14px 30px -14px rgba(0,0,0,.9); }
 .node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 14px 30px -14px rgba(0,0,0,.9); }
 .node.err { border-color: var(--danger); }
+.node.rr { width: 26px; height: 26px; border-radius: 50%; background: rgba(36,40,56,.98); cursor: grab; }
+.node.rr .pin { top: 5px; } .node.rr .pin::after { inset: -2px; } .node.rr::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--pc, #5fe0c4); opacity: .55; pointer-events: none; }
 .nhead { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 8px 0 11px; border-radius: 13px 13px 0 0; font-weight: 800; font-size: 12px; cursor: grab;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cat) 34%, transparent), color-mix(in srgb, var(--cat) 8%, transparent)); border-bottom: 1px solid var(--line); }
 .nhead .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); flex: none; }
@@ -702,6 +704,9 @@ const DEFS = {
 };
 const AF = window.AF || (window.AF = {});
 const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP, FXIN, FX_Q, FX_TILE };
+DEFS.reroute = { title: "Reroute", cat: "math", kw: "reroute dot knot relay wire redirect point de relais",
+  desc: "A dot that only bends a wire, to keep a big graph tidy (Unreal's reroute node). Double-click a wire to add one. It passes any type straight through.",
+  inputs: [{ n: "x", t: "f", label: "" }], outputs: [{ n: "out", t: "f", label: "" }], params: [], code: c => c.in("x") };
 Object.values(DEFS).forEach(d => { d.domain = "texture"; });
 for (const [list, domain] of [[AF.textureNodeFactories || [], "texture"], [AF.meshNodeFactories || [], "mesh"]])
   list.forEach(f => { try { Object.entries(f(HELPERS)).forEach(([k, d]) => { DEFS[k] = Object.assign({ params: [], inputs: [], outputs: [], kw: "", desc: "" }, d, { domain }); }); } catch (e) { console.error("Extension nodes failed to load", e); } });
@@ -1048,7 +1053,7 @@ function uniformsAt(t) {
   return animBuf;
 }
 function linkTo(id, pin) { return P.links.find(l => l.to === id && l.ti === pin); }
-function outType(n, o) { return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; }
+function outType(n, o) { if (n.type === "reroute") { const l = linkTo(n.id, "x"), a = l && node(l.from); return a ? outType(a, l.fo) : "f"; } return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; }
 const conv = (e, from, to) => from === to ? e : (to === "v" ? `vec2(${e})` : `(${e}).x`);
 
 /* Génère le code pour un node cible. mode : "preview" (node seul) ou "final" (sortie colorée)
@@ -1097,6 +1102,7 @@ function genSource(targetId, mode) {
     if (stack.has(id)) throw new Error("loop in the graph");
     stack.add(id);
     const n = node(id), d = DEFS[n.type];
+    if (n.type === "reroute") { const l = linkTo(id, "x"), v = { out: l && node(l.from) ? emit(u, l.from)[l.fo] : "0." }; stack.delete(id); u.done.set(id, v); return v; }   // passes any type through
     let res;
     const byl = n.bypass && n.type !== "output" ? (d.inputs.filter(i => i.t !== "v").concat(d.inputs.filter(i => i.t === "v"))).map(i => linkTo(id, i.n)).find(l => l && node(l.from)) : null;
     if (n.bypass && n.type !== "output") {   // bypass (Ctrl+B): the first linked input goes straight through, a generator outputs 0
@@ -1569,9 +1575,10 @@ function insertOnWire(id, l) {
 /* ======================= Éditeur de nodes ======================= */
 const graph = $("graph"), world = $("world"), wiresSvg = $("wires"), nodesEl = $("nodes");
 const nodeEls = new Map();
-const NODE_W = n => n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
+const NODE_W = n => n.type === "reroute" ? 26 : n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
 const ROWS = n => Math.max(DEFS[n.type].inputs.length, DEFS[n.type].outputs.length, 1);
 const pinPos = (n, side, name) => {
+  if (n.type === "reroute") return { x: n.x + (side === "in" ? 0 : 26), y: n.y + 12 };
   const d = DEFS[n.type], list = side === "in" ? d.inputs : d.outputs;
   const i = Math.max(0, list.findIndex(x => x.n === name));
   return { x: n.x + (side === "in" ? 0 : NODE_W(n)), y: n.y + 28 + 6 + i * 22 + 11 };
@@ -1580,13 +1587,15 @@ const PIN_COLOR = Object.assign({ f: "#5fe0c4", v: "#f2b35a", m: "#ff9fd0", c: "
 const compat = (a, b) => a === b || ((a === "f" || a === "v") && (b === "f" || b === "v"));
 function fmt(v) { return Math.abs(v) >= 10 ? v.toFixed(0) : (+v).toFixed(2).replace(/\.?0+$/, "") || "0"; }
 
-const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
+const nodeSig = n => (n.type === "reroute" ? "rr:" + outType(n, "out") + "|" + (linkTo(n.id, "x") ? 1 : 0) : "") + n.type + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
 const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].title;
 function nodeChip(n) { return n.type === "output" && texOutputs().length > 1 ? outSuffix(n) : ""; }
 function buildNodeEl(n) {
   const d = DEFS[n.type], el = document.createElement("div");
   el.className = "node"; el.dataset.id = n.id; el.dataset.sig = nodeSig(n);
   el.style.cssText = `width:${NODE_W(n)}px;--cat:${CATS[d.cat].color}`;
+  if (n.type === "reroute") { const t = outType(n, "out"); el.classList.add("rr"); el.style.setProperty("--pc", PIN_COLOR[t] || PIN_COLOR.f); el.title = "Reroute (drag to move, Delete to remove)";
+    el.innerHTML = `<span class="pin in ${t}" data-side="in" data-pin="x"></span><span class="pin out ${t}" data-side="out" data-pin="out"></span>`; return el; }
   const multi = n.type === "output" && texOutputs().length > 1, shown = multi && outputNode() === n;
   if (multi) el.classList.toggle("out-off", !shown);
   if (n.bypass) el.classList.add("byp");
@@ -1735,7 +1744,7 @@ function dependsOn(a, b) { // a dépend de b ?
 function connect(from, fo, to, ti) {
   if (from === to || dependsOn(from, to)) { toast("Not possible: this link would create a loop."); return false; }
   const tin = (DEFS[node(to).type].inputs.find(i => i.n === ti) || {}).t, tout = outType(node(from), fo);
-  if (!compat(tout, tin)) { toast("These pins don't fit together: mesh, curve and texture pins can't be mixed."); return false; }
+  if (node(to).type !== "reroute" && !compat(tout, tin)) { toast("These pins don't fit together: mesh, curve and texture pins can't be mixed."); return false; }
   P.links = P.links.filter(l => !(l.to === to && l.ti === ti));
   P.links.push({ from, fo, to, ti }); return true;
 }
@@ -1962,7 +1971,13 @@ graph.addEventListener("pointerup", e => {
 graph.addEventListener("dblclick", e => {
   const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // le graphe capture la souris : on retrouve l'élément sous le curseur
   const fh = t.closest && !t.closest(".node") && t.closest(".gframe .fh"); if (fh && !t.closest("[data-fact]")) { editFrameTitle(fh.parentNode.dataset.id); return; }
+  const lk = t.closest && !t.closest(".node") && t.closest("g.lk");
+  if (lk && P.kind !== "mesh") { const l = P.links[+lk.dataset.i]; if (l && node(l.from) && node(l.to)) {   // double-click a wire: add a reroute dot there (Unreal habit)
+      const w = toWorld(e.clientX, e.clientY); beginEdit(); const r = addNode("reroute", w.x - 13, w.y - 12); r.preview = false;
+      P.links = P.links.filter(x => x !== l); P.links.push({ from: l.from, fo: l.fo, to: r.id, ti: "x" }, { from: r.id, fo: "out", to: l.to, ti: l.ti });
+      sel.clear(); structChanged(); renderDrawer(); return; } }
   const el = t.closest && t.closest(".node"); if (!el || t.closest(".pin") || t.closest("[data-act]")) return;
+  if (node(+el.dataset.id) && node(+el.dataset.id).type === "reroute") return;
   setPreview(+el.dataset.id);
 });
 graph.addEventListener("wheel", e => {
@@ -2398,7 +2413,7 @@ function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentEl
 function renderDrawerBody() {
   const dr = $("drawer"); animRows = []; animRowsKey = "";
   if (sel.size !== 1) { dr.hidden = true; return; }
-  const n = node([...sel][0]); if (!n) { dr.hidden = true; return; }
+  const n = node([...sel][0]); if (!n || n.type === "reroute") { dr.hidden = true; return; }
   const d = DEFS[n.type]; dr.hidden = false;
   dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = nodeTitle(n); $("dDesc").textContent = d.desc;
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
@@ -2695,6 +2710,7 @@ function showHelp() {
   <kbd>Mouse wheel</kbd><span>Zoom toward the cursor</span>
   <kbd>Drag a pin</kbd><span>Create a link. No need to aim perfectly: the nearest pin lights up and receives it. Dropping on empty space opens the search and connects the new node</span>
   <kbd>Alt + click wire</kbd><span>Delete this wire</span>
+  <kbd>Double-click wire</kbd><span>Add a reroute dot (drag it to bend the wire)</span>
   <kbd>Alt + click pin</kbd><span>Break every link of this pin</span>
   <kbd>Ctrl + drag pin</kbd><span>Move an existing link</span>
   <kbd>Drag on empty space</kbd><span>Box selection (Ctrl or Shift to add)</span>
