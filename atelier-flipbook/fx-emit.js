@@ -62,7 +62,51 @@
     const nb = bar.querySelector("[data-n]"); if (nb) nb.textContent = `${parts.length} particles · life ${life.toFixed(2)} s`;
   }
   const ro = new ResizeObserver(place); ro.observe(stage); ro.observe(pv);
-  function setOn(v) { on = v; cv.hidden = !v; bar.hidden = !v; btn.classList.toggle("on", v); parts = []; acc = 0; last = 0; if (v) { place(); requestAnimationFrame(frame); } }
+  function setOn(v) { on = v; cv.hidden = !v; bar.hidden = !v; btn.classList.toggle("on", v); parts = []; acc = 0; last = 0; if (v) { if (AF.subuvView && AF.subuvView.on) AF.subuvView.setOn(false); place(); requestAnimationFrame(frame); } }
   btn.onclick = () => setOn(!on);
   AF.emitter = { setOn, get on() { return on; }, settings: S, count: () => parts.length };
+})();
+
+/* ---- "Blend" view: the flipbook played with Sub UV blending (cross-fade between frames, like Niagara's Sub UV Blending Enabled), with a speed control ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  const sec = document.querySelector('section.view[aria-label="Combined result"]'); if (!sec) return;
+  const stage = sec.querySelector(".stage"), pv = sec.querySelector("#pv"); if (!stage || !pv) return;
+  let tools = stage.querySelector(".stools"); if (!tools) { tools = document.createElement("div"); tools.className = "stools"; stage.appendChild(tools); }
+  const btn = document.createElement("button"); btn.className = "pill"; btn.textContent = "Blend"; btn.style.cursor = "pointer";
+  btn.dataset.tip = "Plays the flipbook with Sub UV blending, like Niagara with Sub UV Blending Enabled: each frame cross-fades into the next. See whether your frame count is enough, at normal speed or slowed down. Display only.";
+  tools.appendChild(btn);
+  const cv = document.createElement("canvas"); cv.className = "emcv"; cv.hidden = true; const g = cv.getContext("2d");
+  const bar = document.createElement("div"); bar.className = "embar min"; bar.hidden = true;
+  bar.innerHTML = `<div class="emrow"><span><b style="color:var(--fg)">Sub UV</b> <span data-n></span></span><select data-k="mode" aria-label="Blending"><option value="blend">Blending on</option><option value="off">Blending off</option><option value="ab">Side by side</option></select><select data-k="speed" aria-label="Speed"><option value="1">Speed 1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option></select></div>`;
+  stage.appendChild(cv); stage.appendChild(bar);
+  const S = { mode: "blend", speed: 1 };
+  bar.querySelectorAll("select").forEach(s => { s.onchange = () => { S[s.dataset.k] = s.dataset.k === "speed" ? +s.value : s.value; }; s.addEventListener("keydown", e => e.stopPropagation()); });
+  let on = false, clock = 0, last = 0;
+  const place = () => { if (!on) return; const s = stage.getBoundingClientRect(), r = pv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    Object.assign(cv.style, { left: r.left - s.left + "px", top: r.top - s.top + "px", width: r.width + "px", height: r.height + "px" });
+    const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } };
+  function cell(src, i, cols, cw, ch, x, y, w, h, a) { g.globalAlpha = a; try { g.drawImage(src, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch, x, y, w, h); } catch (e) {} }
+  function frame(now) {
+    if (!on) return; requestAnimationFrame(frame);
+    const app = AF.app; if (!app || !app.getTextureSheet) return;
+    const dt = last ? (now - last) / 1000 : 0; last = now;
+    const sh = app.getTextureSheet(), src = sh && sh.canvas; if (!src || !src.width) return;
+    const cols = sh.cols || 1, rows = sh.rows || 1, n = Math.max(1, sh.frames || cols * rows), fps = Math.max(1, sh.fps || 30), loop = app.P.mode === "loop";
+    clock += dt * fps * S.speed; let f = loop ? clock % n : Math.min(clock % (n + fps * 0.5), n - 1);   // one-shot: holds the last frame half a second, then restarts
+    const i0 = Math.floor(f), i1 = loop ? (i0 + 1) % n : Math.min(i0 + 1, n - 1), k = f - i0, cw = src.width / cols, ch = src.height / rows, W = cv.width, H = cv.height;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#07080c"; g.fillRect(0, 0, W, H);
+    const draw = (blend, x, w) => { const s = Math.min(w, H), oy = (H - s) / 2, ox = x + (w - s) / 2;
+      if (!blend) { cell(src, i0, cols, cw, ch, ox, oy, s, s, 1); return; }
+      cell(src, i0, cols, cw, ch, ox, oy, s, s, 1); cell(src, i1, cols, cw, ch, ox, oy, s, s, k); };   // cross-fade like the Particle SubUV node with Blend ticked
+    if (S.mode === "ab") { draw(false, 0, W / 2); draw(true, W / 2, W / 2); g.globalAlpha = 1; g.fillStyle = "rgba(255,255,255,.6)"; g.font = `${Math.round(11 * (W / cv.clientWidth || 1))}px system-ui`; const sc = W / cv.clientWidth || 1; g.fillText("off", 8 * sc, H - 52 * sc); g.fillText("blending", W / 2 + 8 * sc, H - 52 * sc); g.fillRect(W / 2 - 0.5 * sc, 0, sc, H); }
+    else draw(S.mode === "blend", 0, W);
+    g.globalAlpha = 1;
+    const nb = bar.querySelector("[data-n]"); if (nb) nb.textContent = `frame ${i0 + 1} / ${n}`;
+  }
+  const ro = new ResizeObserver(place); ro.observe(stage); ro.observe(pv);
+  function setOn(v) { on = v; cv.hidden = !v; bar.hidden = !v; btn.classList.toggle("on", v); last = 0; if (v) { if (AF.emitter && AF.emitter.on) AF.emitter.setOn(false); place(); requestAnimationFrame(frame); } }
+  btn.onclick = () => setOn(!on);
+  AF.subuvView = { setOn, get on() { return on; }, settings: S };
 })();
