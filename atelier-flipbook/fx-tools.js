@@ -632,3 +632,73 @@ vec4 sw_bbfe(sampler2D h, sampler2D em, vec2 uv, vec4 P, float tile){ vec3 n=sw_
     links: [{ from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
       { from: 5, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 6, ti: "x" }, { from: 6, fo: "rlta", to: 7, ti: "rgba" }, { from: 6, fo: "bbfe", to: 8, ti: "rgba" }] });
 })();
+
+/* ---- block 8 (v42): Cracks (radial ground cracks) and Radial Repeat ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* one crack from the origin of p along angle a0: wobbly, tapering. W = thick, taper, wobble (rad), detail ; returns coverage */
+float ck_seg(vec2 p, float a0, float len, vec4 W, float seed, float k, float soft){
+  float r=length(p); if(r>len+W.x) return 0.;
+  float t=clamp(r/max(len,1e-4),0.,1.);
+  float aw=a0+W.z*(pnoise(vec3(r*W.w,k*3.17,0.5),vec3(1e4),seed)+0.5*pnoise(vec3(r*W.w*2.7,k*1.3,2.5),vec3(1e4),seed));
+  vec2 dir=vec2(cos(aw),sin(aw)); if(dot(p,dir)<0.) return 0.;
+  float d=abs(dir.x*p.y-dir.y*p.x), w=max(W.x*pow(max(1.-t,0.),W.y),1e-4);
+  return (1.-smoothstep(w*(1.-soft),w+1e-4,d))*step(r,len); }
+/* A = count, length, thick, taper ; B = wobble, detail, branches, branch length ; C = crater, seed, soft, growth */
+float ck_cracks(vec2 uv, vec4 A, vec4 B, vec4 C){
+  vec2 p=uv-0.5; float v=0., n=clamp(floor(A.x+0.5),1.,16.), len=A.y*clamp(C.w,0.,1.);
+  vec4 W=vec4(A.z,A.w,B.x,B.y);
+  for(int i=0;i<16;i++){ if(float(i)>=n) break;
+    vec4 h=hpart(i,C.y,17u); float a0=(float(i)+0.5*h.x)/n*TAU, li=len*(0.65+0.35*h.y);
+    v=max(v,ck_seg(p,a0,li,W,C.y,float(i),C.z));
+    for(int j=0;j<3;j++){ if(float(j)>=B.z) break;
+      vec4 g=hpart(i*3+j,C.y,29u); float rb=li*(0.25+0.5*g.x);
+      float aw=a0+W.z*(pnoise(vec3(rb*W.w,float(i)*3.17,0.5),vec3(1e4),C.y)+0.5*pnoise(vec3(rb*W.w*2.7,float(i)*1.3,2.5),vec3(1e4),C.y));
+      vec2 o=rb*vec2(cos(aw),sin(aw)); float tb=1.-rb/max(li,1e-4);
+      vec4 Wb=vec4(W.x*pow(max(tb,0.),W.y)*0.8,W.y,W.z,W.w);
+      v=max(v,ck_seg(p-o,aw+(g.y<0.5?-1.:1.)*(0.35+0.5*g.z),li*B.w*tb,Wb,C.y,float(i*3+j)+40.,C.z)); } }
+  if(C.x>0.){ float r=length(p); v=max(v,1.-smoothstep(C.x*(1.-C.z*0.5),C.x+1e-4,r+0.012*pnoise(vec3(atan(p.y,p.x)*3.,0.,0.),vec3(1e4),C.y))); }
+  return v; }
+vec2 rr_uv(vec2 uv, float n, float rad, float sc){ vec2 p=uv-0.5; float r=length(p), a=atan(p.y,p.x), s=TAU/max(floor(n+0.5),1.);
+  float af=mod(a+s*0.5,s)-s*0.5; vec2 q=vec2(r*cos(af),r*sin(af)); return 0.5+vec2(q.y,q.x-rad)/max(sc,1e-3); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      ck_cracks: { title: "Cracks (Ground Impact)", cat: "gen", kw: "cracks crack fracture ground impact break shatter decal split fissure sol impact",
+        desc: "Radial cracks from the center, like the ground after an impact: wobbly, tapering lines with side branches and an optional crater. Animate Growth (◇) to make them spread. Great as a decal or an erosion mask.",
+        inputs: [{ n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("count", "Cracks", 1, 16, 1, 7, "Number of main cracks."), R("len", "Length", 0.05, 0.75, 0.005, 0.42, "How far the cracks reach. 0.5 = the edge of the frame."),
+          R("thick", "Thickness", 0.001, 0.06, 0.001, 0.012, "Width at the center."), R("taper", "Taper", 0, 3, 0.05, 1, "How quickly the cracks get thinner toward their end."),
+          R("wob", "Wobble", 0, 1.5, 0.01, 0.35, "How much the cracks zigzag."), R("det", "Detail", 1, 60, 0.5, 14, "Size of the zigzags: higher = smaller, more jagged steps."),
+          R("br", "Branches", 0, 3, 1, 2, "Side branches per crack."), R("blen", "Branch length", 0.05, 1, 0.01, 0.4, "Length of the branches compared with their crack."),
+          R("crater", "Crater", 0, 0.25, 0.005, 0.04, "A broken hole in the center. 0 = none."), R("grow", "Growth", 0, 1, 0.01, 1, "How far the cracks have spread: animate it from 0 to 1 for an impact."),
+          R("soft", "Edge softness", 0, 1, 0.01, 0.3, "Softens the edges of the lines."), R("seed", "Seed", 0, 99, 1, 3, "Another pattern.")],
+        code: c => `ck_cracks(${c.in("uv")}, vec4(${c.p("count")},${c.p("len")},${c.p("thick")},${c.p("taper")}), vec4(${c.p("wob")},${c.p("det")},${c.p("br")},${c.p("blen")}), vec4(${c.p("crater")},${c.p("seed")},${c.p("soft")},${c.p("grow")}))` },
+      rr_repeat: { title: "Radial Repeat", cat: "coord", kw: "radial repeat array circular copies around petals shuriken flower magic circle symmetry rotate copies",
+        desc: "Repeats whatever is plugged after it around the center, like a circular array: put it before a shape to get petals, blades, a shuriken or the runes of a magic circle. The shape's top points outward.",
+        inputs: [{ n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "v", label: "UV" }],
+        params: [R("n", "Copies", 1, 32, 1, 6, "Number of copies around the circle."), R("rad", "Radius", -0.5, 0.5, 0.005, 0.22, "Distance of the copies from the center."),
+          R("sc", "Copy scale", 0.1, 4, 0.01, 1, "Size of each copy (1 = unchanged).")],
+        code: c => `rr_uv(${c.in("uv")}, ${c.p("n")}, ${c.p("rad")}, ${c.p("sc")})` }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  TP.groundCracks = () => ({ name: "Ground impact cracks (decal)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "ck_cracks", x: 0, y: 0, preview: true, p: { count: 8, len: 0.44, thick: 0.014, taper: 1, wob: 0.4, det: 14, br: 2, blen: 0.45, crater: 0.06, grow: 1, soft: 0.3, seed: 3 } },
+      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  TP.shuriken = () => ({ name: "Petals (Radial Repeat)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "rr_repeat", x: 0, y: 0, preview: true, p: { n: 6, rad: 0.24, sc: 1 } },
+      { id: 2, type: "shape", x: 260, y: 0, preview: true, p: { shape: "drop", size: 0.085, soft: 0.006, inner: 0.35, tip: 2.6 } },
+      { id: 3, type: "output", x: 520, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
+})();
