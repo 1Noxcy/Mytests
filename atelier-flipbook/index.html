@@ -455,7 +455,14 @@ const RAMPS = {
   poison: [[0,"#0c1a03"],[0.45,"#3f9e12"],[0.8,"#b6f53b"],[1,"#f4ffd6"]],
   arcane: [[0,"#12052b"],[0.4,"#6a24d6"],[0.75,"#e07bff"],[1,"#fff0ff"]],
   gray: [[0,"#000000"],[1,"#ffffff"]],
-  smoke: [[0,"#2b2f38"],[0.6,"#8d94a3"],[1,"#e6e9ef"]]
+  smoke: [[0,"#2b2f38"],[0.6,"#8d94a3"],[1,"#e6e9ef"]],
+  lava: [[0,"#0b0605"],[0.25,"#4a0d04"],[0.55,"#e0400c"],[0.8,"#ffb028"],[1,"#fff4c0"]],
+  electric: [[0,"#02061a"],[0.35,"#1d3dff"],[0.7,"#56e1ff"],[1,"#ffffff"]],
+  heal: [[0,"#03140a"],[0.4,"#1f9e5a"],[0.75,"#c8f56b"],[1,"#fffbe0"]],
+  holy: [[0,"#1a1204"],[0.4,"#b08514"],[0.75,"#ffe08a"],[1,"#ffffff"]],
+  blood: [[0,"#120102"],[0.4,"#5c0509"],[0.75,"#b3121b"],[1,"#ff6b6b"]],
+  shadow: [[0,"#000000"],[0.45,"#1c0b33"],[0.8,"#5b2a96"],[1,"#c9a8ff"]],
+  water: [[0,"#01101c"],[0.4,"#0b5a8a"],[0.75,"#45c3e8"],[1,"#e8fbff"]]
 };
 const R = (k, label, min, max, step, def, tip, extra) => Object.assign({ k, t: "range", label, min, max, step, def, tip }, extra || {});
 const S = (k, label, opts, def, tip, extra) => Object.assign({ k, t: "select", label, opts, def, tip }, extra || {});
@@ -2433,7 +2440,9 @@ function rampEditor(n) {
   const dl = document.createElement("button"); dl.className = "btn"; dl.textContent = "⇩ 256×1";
   dl.dataset.tip = "Save this ramp as a 256×1 PNG strip, for gradient mapping in an Unreal material (export the flipbook in grayscale, then sample this strip with the gray value as U; set the texture to Clamp).";
   dl.onclick = async () => offer(fileBase().replace(/(_\d+x\d+)?$/, "") + "_Ramp.png", await rampPNG(stops));
-  act.appendChild(add); act.appendChild(dl); act.appendChild(pr); wrap.appendChild(act);
+  const rev = document.createElement("button"); rev.className = "btn"; rev.textContent = "⇄"; rev.dataset.tip = "Reverse the ramp (dark ↔ bright).";
+  rev.onclick = () => { beginEdit(); n.p.ramp = stops.map(s => [Math.round((1 - s[0]) * 1000) / 1000, s[1]]).sort((a, b) => a[0] - b[0]); paramChanged(true, n.id); };
+  act.appendChild(add); act.appendChild(rev); act.appendChild(dl); act.appendChild(pr); wrap.appendChild(act);
   return wrap;
 }
 function section(title, open, rows) {
