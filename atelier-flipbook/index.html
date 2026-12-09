@@ -2698,15 +2698,16 @@ function openVariations() {
   if (!n || !ranges.length) return toast("Select one node with sliders, then Shift+V to explore variations of it.");
   const orig = JSON.parse(JSON.stringify(n.p)); let amt = 0.25, busy = 0, takes = [];
   const m = document.createElement("div"); m.className = "modal";
-  m.innerHTML = `<div class="box lib vars" role="dialog" aria-label="Variations"><div class="lhead"><b>Variations · ${escH(DEFS[n.type].title)}</b><span style="flex:1"></span><label>Amount <input type="range" min="0.05" max="0.8" step="0.05" value="${amt}" aria-label="How far the variations go"></label><button class="btn" data-sh>Shuffle</button></div>
+  m.innerHTML = `<div class="box lib vars" role="dialog" aria-label="Variations"><div class="lhead"><b>Variations · ${escH(DEFS[n.type].title)}</b><span style="flex:1"></span><label data-tip="Leaves whole-number sliders (counts, rows, points…) as they are, so only the look changes, not the layout."><input type="checkbox" data-keep checked> Keep counts</label><label>Amount <input type="range" min="0.05" max="0.8" step="0.05" value="${amt}" aria-label="How far the variations go"></label><button class="btn" data-sh>Shuffle</button></div>
     <div class="lgrid"></div><div class="lfoot"><span class="hint">Each card is a new seed with this node's sliders nudged. Click one to keep it (Ctrl+Z brings the old one back). Card 1 is the current setting.</span><button class="btn" data-x>Close</button></div></div>`;
-  const grid = m.querySelector(".lgrid"), amtIn = m.querySelector("input[type=range]");
+  const grid = m.querySelector(".lgrid"), amtIn = m.querySelector("input[type=range]"), keepIn = m.querySelector("[data-keep]");
   const snapPv = () => { const c = document.createElement("canvas"); c.width = c.height = 200; const g = c.getContext("2d"), src = sh.width ? sh : pv;   // the whole sheet: every frame of a one-shot shows
     const k = Math.min(200 / src.width, 200 / src.height), w = src.width * k, h = src.height * k; g.drawImage(src, (200 - w) / 2, (200 - h) / 2, w, h); return c.toDataURL("image/webp", 0.85); };
   const waitReady = () => new Promise(r => { const t0 = performance.now(); const w = () => { const ok = !mainPending && cellVer.length && cellVer.every(v => v === version); if ((ok && performance.now() - t0 > 350) || performance.now() - t0 > 6000) r(); else setTimeout(w, 90); }; setTimeout(w, 120); });
   const make = () => { const v = JSON.parse(JSON.stringify(orig));
     ranges.forEach(pf => { const lo = pf.min, hi = pf.max, st = pf.step || 0.01;
       if (/^seed$/i.test(pf.k)) { v[pf.k] = Math.floor(lo + Math.random() * (hi - lo + 1)); return; }
+      if (keepIn.checked && st >= 1) return;   // counts stay: only the look changes
       const cur = +(v[pf.k] != null ? v[pf.k] : pf.def); let x = cur + (Math.random() * 2 - 1) * amt * (hi - lo);
       x = Math.min(hi, Math.max(lo, x)); v[pf.k] = +(Math.round(x / st) * st).toFixed(4); });
     return v; };
@@ -2718,7 +2719,7 @@ function openVariations() {
       const th = grid.querySelector(`[data-i="${i}"] .lth`); if (th) { try { th.innerHTML = `<img alt="" src="${snapPv()}">`; } catch (e) {} } }
     n.p = JSON.parse(JSON.stringify(orig)); paramChanged(false, n.id); };
   const close = () => { if (!m.isConnected) return; busy++; m.remove(); n.p = JSON.parse(JSON.stringify(orig)); paramChanged(true, n.id); };
-  amtIn.oninput = () => { amt = +amtIn.value; }; amtIn.onchange = () => run();
+  amtIn.oninput = () => { amt = +amtIn.value; }; amtIn.onchange = () => run(); keepIn.onchange = () => run();
   m.querySelector("[data-sh]").onclick = () => run(); m.querySelector("[data-x]").onclick = close;
   m.onclick = e => { if (e.target === m) close(); }; m.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") close(); };
   document.body.appendChild(m); m.querySelector("[data-sh]").focus(); run();

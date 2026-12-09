@@ -2,9 +2,9 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 81** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 82** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
 
-## Nouveautés v66 à v81 (9 décembre 2026)
+## Nouveautés v66 à v82 (9 décembre 2026)
 
 - **Nouveaux générateurs** (`fx-tools.js`) :
   - Speed Lines (anime), Dust Ring (atterrissage), Impact Star (coup façon anime).
@@ -16,7 +16,7 @@ Ce dépôt contient la **version 81** (9 décembre 2026), copiée octet pour oct
 - **Textures** : set complet « Frozen lake floor » (BaseColor, N, R, H dans un seul graphe), normal maps tileables (dalles, rayures de glace, ondes de pluie), lave, caustiques, cercle magique, dalles usées.
 - **Meshes** : cône tordu pour la tornade, pilier d'aura, dôme de bouclier, anneau d'énergie.
 - **Ergonomie** :
-  - Variations (Maj+V) : 8 versions du nœud sélectionné côte à côte, un clic pour garder.
+  - Variations (Maj+V) : 8 versions du nœud sélectionné côte à côte, un clic pour garder. « Keep counts » garde les nombres entiers (rangées, pointes…) pour ne changer que le rendu.
   - Nouveau seed (Maj+R), nœuds récents en haut de la recherche (Tab).
   - Library : favoris (★), catégories Anime & UI et Surfaces.
   - Ref : bouton Snap pour comparer avec le rendu actuel. Sept nouveaux dégradés et un bouton pour inverser une rampe.
