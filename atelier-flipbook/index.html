@@ -242,6 +242,17 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .modal .box { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 18px; max-width: 620px; width: 100%; display: grid; gap: 10px; max-height: 90%; overflow: auto; }
 .mypre input, .mprow input { background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%; }
 .mprow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.modal .box.lib { max-width: 1040px; height: min(86vh, 820px); grid-template-rows: auto auto 1fr auto; }
+.lib .lhead { display: flex; gap: 10px; align-items: center; } .lib .lhead input { flex: 1; min-width: 0; background: rgba(255,255,255,.04); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; color: inherit; font: inherit; } .lib .lhead input:focus { outline: none; border-color: #5fe0c4; }
+.lib .chips { display: flex; flex-wrap: wrap; gap: 6px; } .lib .chip { border: 1px solid var(--line-2); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.lib .chip[aria-pressed="true"] { background: var(--accent, #a78bfa); color: #14111f; border-color: transparent; font-weight: 600; }
+.lib .lgrid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; padding: 2px; }
+.lib .lcard { display: grid; gap: 6px; text-align: left; background: rgba(255,255,255,.02); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px; cursor: pointer; color: inherit; font: inherit; }
+.lib .lcard:hover, .lib .lcard:focus-visible { border-color: #5fe0c4; background: rgba(95,224,196,.06); outline: none; }
+.lib .lth { aspect-ratio: 1; border-radius: 8px; background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; color: var(--dim); font-size: 26px; font-weight: 700; letter-spacing: .04em; }
+.lib .lth img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; background: none; }
+.lib .lname { font-size: 12px; line-height: 1.25; } .lib .ltag { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.lib .lfoot { display: flex; gap: 8px; align-items: center; } .lib .lfoot .hint { margin-right: auto; }
 .modal img { width: 100%; height: auto; border-radius: var(--r-md); background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 16px 16px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
 .keys kbd { font-family: var(--mono); font-size: 11px; background: var(--panel-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
@@ -328,7 +339,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
       <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook, so you can switch back and forth.">Texture</button>
       <button role="tab" data-tab="mesh" data-tip="Mesh: build meshes from primitives and curves, set the UVs, export for Unreal. Has its own graph.">Mesh</button>
     </div>
-    <div class="tb-group" data-tip="Load a ready-made example graph for this tab. Your current graph is replaced (Ctrl+Z brings it back)."><span class="tb-label opt">Preset</span><select id="preset" aria-label="Preset"></select></div>
+    <div class="tb-group" data-tip="Load a ready-made example graph for this tab. Your current graph is replaced (Ctrl+Z brings it back)."><span class="tb-label opt">Preset</span><select id="preset" aria-label="Preset"></select><button class="btn icon" id="libBtn" aria-label="Library" data-tip="Library: every example of this tab as a card with a preview, with search and categories (Shift+L).">▦</button></div>
     <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
     <div class="tb-group" id="cellGroup" data-tip="Size of one frame while you work. Bigger looks sharper but renders slower. The final export size is chosen separately in Export."><span class="tb-label">Frame</span>
       <select id="cell" aria-label="Frame size"><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select></div>
@@ -2074,6 +2085,7 @@ window.addEventListener("keydown", e => {
   else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && !ctrl) { straighten(); }
   else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
+  else if (k === "l" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openLibrary(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
     const r = graph.getBoundingClientRect();
@@ -2564,6 +2576,73 @@ function myPresetDialog(manage) { const m = document.createElement("div"); m.cla
     m.querySelectorAll(".mprow input").forEach(inp => { inp.onkeydown = e => e.stopPropagation(); inp.onchange = () => { const a = myPresets(), p = a[+inp.dataset.i]; if (p) { p.name = inp.value.trim().slice(0, 60) || p.name; myPresetsSave(a); syncTop(); } }; });
     m.querySelector("[data-x]").onclick = () => m.remove(); };
   m.onclick = e => { if (e.target === m) m.remove(); }; draw(); document.body.appendChild(m); }
+
+/* Library (Shift+L): the examples of the current tab as cards with a preview, a search box and categories (IlluGen-style browser).
+   Previews are captured from the Combined result the first time each example is shown, and kept in this browser. */
+const LIBKEY = "atelier-flipbook-libthumbs-v1";
+const LIBCATS = [["all", "All"], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam/i],
+  ["energy", "Energy", /energy|lightning|laser|beam|electric|plasma|bolt|\barc\b|helix|comet|trail/i], ["magic", "Magic", /magic|spark|portal|vortex|orb|rune|swirl|glyph|petal|shuriken|heal|aura|star|arcane/i],
+  ["impact", "Impacts", /impact|slash|crack|hit|ground|shock|burst|blast|decal|crescent|spin/i], ["water", "Water & ice", /water|caustic|splash|liquid|drop|ripple|ice|frost|blood|wave/i],
+  ["mine", "My presets"]];
+let libThumbs = null;
+const libLoad = () => { if (!libThumbs) { try { libThumbs = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) { libThumbs = {}; } } return libThumbs; };
+const libSave = () => { try { localStorage.setItem(LIBKEY, JSON.stringify(libThumbs || {})); } catch (e) { /* full: keep the ones we have */ } };
+function libItems() {
+  const k = tabKind(), texP = AF.texturePresets || {}, out = [];
+  if (k === "mesh") Object.keys(AF.meshPresets).forEach(x => out.push({ key: "mesh:" + x, name: AF.meshPresets[x]().name }));
+  else if (k === "image") { Object.keys(texP).forEach(x => out.push({ key: "tex:" + x, name: texP[x]().name })); out.push({ key: "texture", name: PRESETS.texture().name }); }
+  else Object.keys(PRESETS).filter(x => x !== "texture").forEach(x => out.push({ key: x, name: PRESETS[x]().name }));
+  myPresets().forEach((p, i) => { if (p.kind === k) out.push({ key: "my:" + i, name: p.name, mine: true }); });
+  out.forEach(it => { const c = LIBCATS.find(c => c[2] && c[2].test(it.name + " " + it.key)); it.cat = it.mine ? "mine" : c ? c[0] : "other"; });
+  return out;
+}
+let libPending = null;   // key of the example just loaded from the Library: its preview is captured once it has rendered
+function libCaptureSoon(key) {
+  if (P.kind === "mesh" || /^my:/.test(key)) return;
+  libPending = key; const t0 = performance.now();
+  const tick = () => { if (libPending !== key) return;
+    const ready = !mainPending && cellVer.length && cellVer.every(v => v === version);
+    if ((ready && performance.now() - t0 > 900) || performance.now() - t0 > 7000) { libPending = null;
+      try { const c = document.createElement("canvas"); c.width = c.height = 128; c.getContext("2d").drawImage(pv, 0, 0, 128, 128);
+        libLoad()[key] = c.toDataURL("image/webp", 0.8); libSave(); } catch (e) {}
+      return; }
+    setTimeout(tick, 150); };
+  setTimeout(tick, 150);
+}
+function libLoadKey(key) { const s = $("preset"); s.value = key; if (s.value !== key) { const o = document.createElement("option"); o.value = key; s.appendChild(o); s.value = key; } s.dispatchEvent(new Event("change")); }
+function openLibrary() {
+  if (document.querySelector(".modal .lib")) return;
+  const m = document.createElement("div"); m.className = "modal"; let cat = "all", q = "";
+  m.innerHTML = `<div class="box lib" role="dialog" aria-label="Library"><div class="lhead"><b>Library · ${tabKind() === "mesh" ? "Mesh" : tabKind() === "image" ? "Texture" : "Flipbook"}</b><input type="search" id="libQ" placeholder="Search: fire, smoke, ring, tileable…" aria-label="Search the examples" autocomplete="off"></div>
+    <div class="chips"></div><div class="lgrid"></div>
+    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews appear once an example has been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
+  const grid = m.querySelector(".lgrid"), chips = m.querySelector(".chips"), qi = m.querySelector("#libQ");
+  const draw = () => { const all = libItems(), th = libLoad();
+    const used = new Set(all.map(i => i.cat));
+    chips.innerHTML = LIBCATS.filter(c => c[0] === "all" || used.has(c[0])).concat(used.has("other") ? [["other", "Other"]] : []).map(c => `<button class="chip" data-c="${c[0]}" aria-pressed="${c[0] === cat}">${c[1]}</button>`).join("");
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = all.filter(i => (cat === "all" || i.cat === cat) && words.every(w => (i.name + " " + i.key + " " + ((LIBCATS.find(c => c[0] === i.cat) || [0, ""])[1])).toLowerCase().includes(w)));
+    grid.innerHTML = list.length ? list.map(i => { const t = th[i.key], ini = escH(i.name.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase());
+      return `<button class="lcard" data-k="${escH(i.key)}"><span class="lth">${t ? `<img alt="" src="${t}">` : ini}</span><span class="lname">${escH(i.name)}</span><span class="ltag">${escH((LIBCATS.find(c => c[0] === i.cat) || [0, "Other"])[1])}</span></button>`; }).join("")
+      : `<p class="hint">Nothing matches “${escH(q)}”.</p>`;
+    chips.querySelectorAll(".chip").forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
+    grid.querySelectorAll(".lcard").forEach(b => b.onclick = () => { m.remove(); libLoadKey(b.dataset.k); });
+  };
+  qi.oninput = () => { q = qi.value; draw(); };
+  qi.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") m.remove(); if (e.key === "Enter") { const b = grid.querySelector(".lcard"); if (b) b.click(); } };
+  m.onkeydown = e => { if (e.key === "Escape") m.remove(); };
+  m.querySelector("[data-x]").onclick = () => m.remove();
+  const gen = m.querySelector("[data-gen]");
+  if (gen) gen.onclick = async () => {
+    const todo = libItems().filter(i => !i.mine && !libLoad()[i.key]); if (!todo.length) { toast("Every example already has a preview."); return; }
+    const keep = snap(), histLen = hist.length; gen.disabled = true;
+    for (let i = 0; i < todo.length; i++) { gen.textContent = `Preview ${i + 1} / ${todo.length}…`;
+      libLoadKey(todo[i].key); await new Promise(r => { const w = () => libPending === todo[i].key ? setTimeout(w, 120) : r(); setTimeout(w, 200); }); draw(); }
+    restore(keep); hist.length = Math.min(hist.length, histLen); redo.length = 0; gen.textContent = "Make all previews"; gen.disabled = false; toast("Previews ready. Your graph is back.");
+  };
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  draw(); document.body.appendChild(m); requestAnimationFrame(() => qi.focus());
+}
 function loadMyPreset(i) { const p = myPresets()[i]; if (!p) return;
   if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
   loadProject(Object.assign(JSON.parse(JSON.stringify(p.data)), { other: P.other, name: p.name }), "Preset loaded: " + p.name); }
@@ -2581,7 +2660,7 @@ function syncTop() {
     : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name])), ...myPresetItems()], "");
   $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.vary ? "vary" : P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
 function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX) && P.cell > 64) P.cell /= 2; }
-$("preset").onchange = e => { const k = e.target.value; if (!k) return;
+$("preset").onchange = e => { const k = e.target.value; if (!k) return; if (!k.startsWith("my:")) libCaptureSoon(k);
   if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
   if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
@@ -2602,6 +2681,7 @@ sh.addEventListener("click", e => { const r = sh.getBoundingClientRect(); const 
 $("undo").onclick = undo;
 $("fitBtn").onclick = () => fitAll(false);
 $("mapBtn").onclick = () => toggleMinimap();
+$("libBtn").onclick = () => openLibrary();
 $("addNodeBtn").onclick = () => { const r = graph.getBoundingClientRect(), free = r.width - ($("drawer").hidden ? 0 : 330);
   openSearch(r.left + free / 2 - 140, r.top + 70, null); searchState.at = toWorld(r.left + free / 2 - 90 * view.z, r.top + r.height / 2 - 60 * view.z); };   // the new node lands in the middle of the view, not under the menu
 $("helpBtn").onclick = showHelp;
@@ -2625,6 +2705,7 @@ function showHelp() {
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
+  <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
   <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
   <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
