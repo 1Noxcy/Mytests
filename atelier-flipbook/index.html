@@ -319,7 +319,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
     <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
     <div class="tb-group" id="cellGroup" data-tip="Size of one frame while you work. Bigger looks sharper but renders slower. The final export size is chosen separately in Export."><span class="tb-label">Frame</span>
       <select id="cell" aria-label="Frame size"><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select></div>
-    <div class="tb-group" id="modeGroup" data-tip="Loop: the last frame joins the first one (fire, smoke, auras). One-shot: plays once from start to end (explosions, impacts)."><span class="tb-label opt">Mode</span><select id="mode" aria-label="Animation mode"><option value="loop">Loop</option><option value="oneshot">One-shot</option></select></div>
+    <div class="tb-group" id="modeGroup" data-tip="Loop: the last frame joins the first one (fire, smoke, auras). One-shot: plays once from start to end (explosions, impacts). Variations: every frame is the same moment with a different random seed (8 different sparks, rocks or splats in one sheet), for Niagara's random Sub UV."><span class="tb-label opt">Mode</span><select id="mode" aria-label="Animation mode"><option value="loop">Loop</option><option value="oneshot">One-shot</option><option value="vary">Variations</option></select></div>
     <div class="tb-group" id="qualityGroup" data-tip="Anti-aliasing. Each frame is rendered 2× or 4× bigger, then shrunk down, so edges stay smooth instead of jagged. Costs more GPU time, not more file size."><span class="tb-label opt">Smoothing</span><select id="quality" aria-label="Smoothing"><option value="1">Off 1×</option><option value="2">Smooth 2×</option><option value="4">Very smooth 4×</option></select><span class="busy" id="busy" title="Rendering…" aria-hidden="true"></span></div>
     <div class="spacer"></div>
     <div class="tb-actions">
@@ -697,7 +697,7 @@ let view = { x: 40, y: 40, z: 0.8 };
 function normalize(d) {
   const pick = (v, ok, def) => ok.includes(+v) ? +v : def, GRIDS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16];
   d.cols = pick(d.cols, GRIDS, 8); d.rows = pick(d.rows, GRIDS, 8); d.cell = pick(d.cell, [64, 128, 256, 512, 1024, 2048], 512); d.quality = pick(d.quality, [1, 2, 4], 2);
-  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.fps = Math.max(1, Math.min(120, +d.fps || 30));
+  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.vary = !!d.vary;   // vary: every frame = a new random seed (variation sheet) d.fps = Math.max(1, Math.min(120, +d.fps || 30));
   d.stillT = Number.isFinite(+d.stillT) ? Math.max(0, Math.min(1, +d.stillT)) : 0.5; d.name = String(d.name || "Flipbook").slice(0, 60);
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
@@ -1303,7 +1303,7 @@ const frameCount = () => GC() * GR();
 const nFrames = () => P.kind === "mesh" ? P.meshFrames : frameCount();   // frames of the current timeline
 const animLoop = () => P.kind === "mesh" ? P.meshLoop : P.mode === "loop";
 const frameT = f => { if (P.kind === "mesh") { const n = P.meshFrames; return P.meshLoop ? f / n : (n > 1 ? f / (n - 1) : 0); }
-  if (isImg()) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
+  if (isImg() || P.vary) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
 const sheetDims = () => ({ W: GC() * P.cell, H: GR() * P.cell });
 let INTERNAL_MAX = 2048;
 const effSS = q => Math.max(1, Math.min(q, Math.floor(INTERNAL_MAX / P.cell)));
@@ -1370,7 +1370,7 @@ function renderCell(f, c) {
   const { H } = sheetDims(), cell = P.cell, ss = effSS(P.quality || 2), big = cell * ss; lastSS = ss;
   ensureHi(big);
   gl.bindVertexArray(M.vao); gl.disable(gl.BLEND);
-  const t = frameT(f), data = uniformsAt(t), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
+  const t = frameT(f), data = varySeeds(uniformsAt(t), f), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
   gl.bindFramebuffer(gl.FRAMEBUFFER, tH.fb); gl.viewport(0, 0, big, big);
   bindCommon(M, c.prog, t, data, c.built.samplers);
   if (phys) bindFx(M, c.prog, c.built.reads, phys, 1 + c.built.samplers.length, null);
@@ -1383,6 +1383,15 @@ function renderCell(f, c) {
   if (progD.locs.uSeam) { gl.uniform3f(progD.locs.uSeam, P.seam === "blend" ? 1 : 0, P.seamW, P.seamStyle === "soft" ? 0 : 1); gl.uniform1i(progD.locs.uBig, big); }
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   cellVer[f] = version;
+}
+/* Variations mode: frame f gets every Seed setting + 7f (one random variation per frame) */
+let varyBuf = null;
+function varySeeds(data, f) {
+  if (!P.vary || isImg() || P.kind !== "texture" || !f) return data;
+  if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
+  varyBuf.set(data);
+  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += f * 7; } });
+  return varyBuf;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
 function pumpSheet(budget) {
@@ -2264,7 +2273,7 @@ function renderDrawerBody() {
     box.appendChild(section("Final levels", true, rows.filter((_, i) => i < 5).concat([hintEl("Bring the two thresholds close together for a <b>sharp</b> edge. <b>Edge fade</b> keeps each frame empty along its border so frames don't bleed into each other with mipmaps.")])));
     box.appendChild(section("Color and alpha", true, rows.slice(5).concat([fieldRow({ t: "ramp", tip: "The color ramp (gradient map): dark values take the left color, bright values the right one. Click a dot to change a color." }, n.p, n, onChange), hintEl("<b>Hard alpha</b>: opaque cut-out (toon look). <b>Grayscale</b>: you color it later in Unreal. Plug the <b>Alpha</b> input to drive transparency separately.")])));
     const pj = [fieldRow({ k: "name", t: "text", label: "Name", tip: "Project name. It is also used for the exported file name." }, P, null, () => schedulePersist())];
-    if (isImg()) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
+    if (isImg() || P.vary) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
     const seamCb = () => { version++; markDown(null); schedulePersist(); renderDrawer(); };
     pj.push(fieldRow({ k: "seam", t: "select", label: "Seamless", opts: [["off", "Off"], ["wrap", "Tileable graph"], ["blend", "Blend edges"]], tip: "Makes every frame tile without a visible seam (the right edge continues on the left, the top on the bottom). Tileable graph: filters and particles wrap around the edges and Edge fade is turned off: perfect for graphs made of Noise, Voronoi, Grid… (true seamless, nothing blended). Blend edges: works with anything (shapes, splashes, rotations): the borders are cross-faded with the frame shifted by half, like Photoshop's Offset trick. Flipbook: each frame tiles on itself (never onto its neighbour), great for animated noise used as distortion, panning masks or erosion in Niagara. For sprite flipbooks (fire, impacts) keep Off." }, P, null, seamCb));
     if (P.seam === "blend") pj.push(fieldRow({ k: "seamStyle", t: "select", label: "Blend style", opts: [["sharp", "Sharp (height blend)"], ["soft", "Soft (cross-fade)"]], tip: "Sharp: inside the blend zone the brighter part wins, like a height blend in an Unreal material: shapes and drops stay crisp, no see-through ghosts. Soft: a plain cross-fade, smoother on noise and clouds but shapes look doubled." }, P, null, seamCb));
@@ -2413,14 +2422,14 @@ function syncTop() {
   fillSelect($("preset"), [["", "Load an example…"], ...(mesh ? Object.keys(AF.meshPresets).map(k => ["mesh:" + k, AF.meshPresets[k]().name])
     : isImg() ? [...Object.keys(texP).map(k => ["tex:" + k, texP[k]().name]), ["texture", PRESETS.texture().name]]
     : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name]))], "");
-  $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
+  $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.vary ? "vary" : P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
 function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX) && P.cell > 64) P.cell /= 2; }
 $("preset").onchange = e => { const k = e.target.value; if (!k) return;
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
   if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
-$("mode").onchange = e => { beginEdit(); P.mode = e.target.value; paramChanged(true); };
+$("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };
 $("quality").onchange = e => { P.quality = +e.target.value; version++; schedulePersist(); if (effSS(P.quality) < P.quality) toast(`Smoothing limited to ${effSS(P.quality)}× for ${P.cell} px frames.`); };
 $("meshFrames").onchange = e => { beginEdit(); P.meshFrames = Math.max(2, Math.min(240, Math.round(+e.target.value) || 32)); e.target.value = P.meshFrames; frame = Math.min(frame, P.meshFrames - 1); version++; schedulePersist(); updateInfo(); renderDrawer(); };
 $("meshLoop").onchange = e => { beginEdit(); P.meshLoop = e.target.checked; version++; schedulePersist(); renderDrawer(); };

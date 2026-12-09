@@ -334,3 +334,95 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
+
+/* ---- v32: More Shapes (slash crescent, polygon, cross, spiral, heart) + Lighting (bakes light on a height: lit smoke, embossed shapes) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+float ms_poly(vec2 p, float r, float n){ float an=3.14159265/n; float a=atan(p.x,p.y); float bn=mod(a+an,2.*an)-an; return length(p)*cos(bn)-r*cos(an); }
+float ms_heart(vec2 p){ p.x=abs(p.x); p.y+=0.6; if(p.y+p.x>1.) return sqrt(dot(p-vec2(0.25,0.75),p-vec2(0.25,0.75)))-sqrt(2.)/4.;
+  return sqrt(min(dot(p-vec2(0.,1.),p-vec2(0.,1.)),dot(p-0.5*max(p.x+p.y,0.),p-0.5*max(p.x+p.y,0.))))*sign(p.x-p.y); }
+/* A = kind, size, thick, soft ; B = inner, sides, span (deg), taper ; C = turns, round, 0, 0 ; T = transform */
+float ms_shape(vec2 uv, vec4 A, vec4 B, vec4 C, vec4 T){
+  vec2 q=xform(uv,T); float k=A.x, r=A.y, th=max(A.z,1e-4), d;
+  if(k<0.5){   // slash / crescent: an arc of a ring, thick in the middle and pointed at both ends
+    float span=radians(clamp(B.z,1.,359.)); float a=atan(q.y,q.x); float t=a/span+0.5; float rr=length(q);
+    float w=th*(B.w>0. ? pow(max(sin(3.14159265*clamp(t,0.,1.)),0.),B.w) : 1.);
+    d = (t>=0.&&t<=1.) ? abs(rr-r)-w*0.5 : min(length(q-r*vec2(cos(span*0.5),sin(span*0.5))), length(q-r*vec2(cos(-span*0.5),sin(-span*0.5))))+1e-3;
+  } else if(k<1.5){ d=ms_poly(q,r*(1.-C.y),max(floor(B.y+0.5),3.))-r*C.y; }
+  else if(k<2.5){ vec2 p=abs(q); if(p.y>p.x) p=p.yx; vec2 b=vec2(r,th*0.5); d=length(max(p-b,0.))+min(max(p.x-b.x,p.y-b.y),0.)-C.y*th*0.5; }
+  else if(k<3.5){ float rr=length(q), a=atan(q.y,q.x)/6.2831853+0.5; float turns=max(C.x,0.25); float sp=r/turns;
+    float u=rr/sp-a; float f=abs(fract(u)-0.5)*sp; d=max(f-th*0.5, rr-r); }
+  else { d=ms_heart(q/max(r,1e-3)*1.25)*max(r,1e-3)/1.25; }
+  return fillSD(d, r, A.w, B.x); }
+`);
+  (AF.fxGlsl = AF.fxGlsl || []).push(`
+/* lighting: P = azimuth (deg), elevation (deg), bump strength, mode (0 lambert, 1 half-lambert) ; Q = ambient, mask by height, 0, 0 */
+float st_light(sampler2D h, vec2 uv, vec4 P, vec4 Q, float tile){ vec2 e=1.5/vec2(textureSize(h,0)); vec2 g=st_grad(h,uv,e,tile)/(2.*e.x)*P.z/512.;
+  vec3 n=normalize(vec3(-g,1.)); float az=radians(P.x), el=radians(P.y); vec3 L=vec3(cos(el)*cos(az),cos(el)*sin(az),sin(el));
+  float d=dot(n,L); d = P.w<0.5 ? max(d,0.) : pow(d*0.5+0.5,2.); float v=Q.x+(1.-Q.x)*d; float hv=fxS(h,uv,tile).r; return Q.y>0.5 ? v*clamp(hv*4.,0.,1.) : v; }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S, C, XFORM, FX_TILE } = H;
+    const K = p => p.kind;
+    return {
+      ms_shape: { title: "More Shapes", cat: "gen", kw: "slash crescent arc moon polygon triangle hexagon cross plus spiral heart shape forme croissant lune spirale coeur",
+        desc: "Extra shapes for VFX: Slash (a crescent arc, thick in the middle and pointed at the ends: sword slashes, claw marks, moons), Polygon (triangle, hexagon…), Cross, Spiral and Heart.",
+        inputs: [{ n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("kind", "Shape", [["slash", "Slash (crescent)"], ["poly", "Polygon"], ["cross", "Cross"], ["spiral", "Spiral"], ["heart", "Heart"]], "slash", "Which shape to draw."),
+          R("size", "Size", 0, 0.8, 0.005, 0.32, "Radius of the shape. 0.5 touches the edges of the frame."),
+          R("thick", "Thickness", 0.002, 0.4, 0.002, 0.08, "Width of the slash, the cross arms or the spiral line.", { when: p => K(p) === "slash" || K(p) === "cross" || K(p) === "spiral" }),
+          R("span", "Arc°", 10, 350, 1, 150, "How far the slash goes around, in degrees.", { when: p => K(p) === "slash" }),
+          R("taper", "Pointed ends", 0, 3, 0.05, 1, "0 = same width everywhere, 1 = pointed ends like a blade, higher = thinner tips.", { when: p => K(p) === "slash" }),
+          R("sides", "Sides", 3, 12, 1, 6, "Number of sides. 3 = triangle, 6 = hexagon.", { when: p => K(p) === "poly" }),
+          R("round", "Round corners", 0, 0.9, 0.01, 0, "Rounds the corners.", { when: p => K(p) === "poly" || K(p) === "cross" }),
+          R("turns", "Turns", 0.25, 12, 0.25, 3, "Number of turns of the spiral.", { when: p => K(p) === "spiral" }),
+          R("soft", "Edge blur", 0, 0.3, 0.002, 0.004, "Softens the outline."),
+          R("inner", "Inner gradient", 0, 2, 0.01, 0, "Fades the shape from its center line to its edge. 0 = flat fill."), ...XFORM],
+        code: c => `ms_shape(${c.in("uv")}, vec4(${c.p("kind")},${c.p("size")},${c.p("thick")},${c.p("soft")}), vec4(${c.p("inner")},${c.p("sides")},${c.p("span")},${c.p("taper")}), vec4(${c.p("turns")},${c.p("round")},0.,0.), vec4(${c.p("offX")},${c.p("offY")},${c.p("scale")},${c.p("rot")}))` },
+      st_light: { title: "Lighting", cat: "fx", kw: "light lighting shade shading emboss bevel lit smoke normal bake lambert relief éclairage ombre",
+        desc: "Bakes a light onto a height (a noise, a blurred shape): plug a smoke puff to get lit, volume-looking smoke, or a mask to get an embossed relief. The light comes from Direction at a given Elevation. Half-Lambert gives the soft wrap-around light used for stylized smoke.",
+        inputs: [{ n: "x", t: "f", label: "Height" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("az", "Direction°", -180, 180, 1, 120, "Where the light comes from, in degrees. 90 = from the top, 0 = from the right."),
+          R("el", "Elevation°", 0, 90, 1, 35, "How high the light is. Low = long, dramatic shading; 90 = straight from the front."),
+          R("bump", "Bump strength", 0, 64, 0.5, 12, "How strong the relief looks.", { softMax: 32 }),
+          S("mode", "Light", [["0", "Lambert (hard)"], ["1", "Half-Lambert (soft, stylized)"]], "1", "Lambert: realistic, black on the shadow side. Half-Lambert: wraps around, soft shadows (Valve's trick, great for cartoon smoke)."),
+          R("amb", "Ambient", 0, 1, 0.01, 0.15, "Minimum brightness of the shadow side."),
+          C("mask", "Keep the shape", true, "Multiplies the result by the height, so empty areas stay black (for smoke puffs and shapes). Off for full-frame textures."), FX_TILE],
+        fx: c => {
+          const A = c.input("x");
+          return c.out([A], `st_light(${c.tx(A)}, vUv, vec4(${c.p("az")},${c.p("el")},${c.p("bump")},${c.p("mode")}), vec4(${c.p("amb")},${c.p("mask")},0.,0.), ${c.p("tile")})`);
+        } }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  TP.swordSlash = () => ({ name: "Sword slash (More Shapes)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "ms_shape", x: 0, y: 0, preview: true, p: { kind: "slash", size: 0.34, thick: 0.12, span: 160, taper: 1.2, soft: 0.01, inner: 0.9, rot: 20 } },
+      { id: 2, type: "noise", x: 0, y: 320, preview: true, p: { kind: "ridged", freq: 6, oct: 3, evolve: 0, seed: 9 } },
+      { id: 3, type: "dblur", x: 260, y: 320, preview: true, p: { len: 40, angle: 110, oneSide: false } },
+      { id: 4, type: "mul", x: 520, y: 120, preview: true, p: {} },
+      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0.03, hi: 0.8, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 2, fo: "out", to: 3, ti: "x" }, { from: 1, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+  TP.litSmoke = () => ({ name: "Lit smoke puff (Lighting)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.3, soft: 0.12, inner: 1 } },
+      { id: 2, type: "noise", x: 0, y: 320, preview: true, p: { kind: "cells", freq: 5, oct: 1, evolve: 0, seed: 6 } },
+      { id: 3, type: "mul", x: 260, y: 120, preview: true, p: {} },
+      { id: 4, type: "gblur", x: 520, y: 120, preview: true, p: { radius: 3 } },
+      { id: 5, type: "st_light", x: 780, y: 120, preview: true, p: { az: 120, el: 35, bump: 14, mode: "1", amb: 0.15, mask: true } },
+      { id: 6, type: "output", x: 1040, y: 120, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.sparkVariations = () => ({ name: "Lightning variations 4×2 (Variations mode)", cols: 4, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, fps: 12, quality: 2,
+    nodes: [
+      { id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.5, ay: 0.9, bx: 0.5, by: 0.1, amp: 0.15, freq: 4, rough: 0.6, thick: 0.012, glowW: 0.03, glowA: 0.5, branches: 3, blen: 0.4, seed: 1, flick: 0, taper: true } },
+      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.03, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
