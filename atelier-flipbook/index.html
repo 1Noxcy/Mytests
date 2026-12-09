@@ -98,6 +98,9 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .nhead .ochip { font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--fg); background: rgba(0,0,0,.28); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .nhead .oshown { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--mint); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; }
 .node.out-off { opacity: .78; }
+.node.byp { opacity: .62; } .node.byp .nhead { background-image: repeating-linear-gradient(135deg, rgba(242,179,90,.16) 0 6px, transparent 6px 12px); }
+.bypbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(242,179,90,.45); color: #f2b35a; font-size: 12px; }
+.obyp { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f2b35a; border: 1px solid rgba(242,179,90,.5); border-radius: 999px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
 .node.out-off .nhead { filter: saturate(.5); }
 .wires .lk.ins .vis { stroke-opacity: 1; stroke-width: 5; stroke-dasharray: 7 5; }
 .gframe { position: absolute; border: 1.5px solid color-mix(in srgb, var(--fc) 50%, transparent); background: color-mix(in srgb, var(--fc) 6%, transparent); border-radius: 16px; pointer-events: none; }
@@ -229,6 +232,8 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .modal { position: fixed; inset: 0; background: rgba(5,6,10,.7); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 60; padding: 16px; }
 .modal.working { backdrop-filter: none; background: rgba(5,6,10,.86); }   /* export rendering: no full-screen blur competing with the export for the GPU */
 .modal .box { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 18px; max-width: 620px; width: 100%; display: grid; gap: 10px; max-height: 90%; overflow: auto; }
+.mypre input, .mprow input { background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%; }
+.mprow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
 .modal img { width: 100%; height: auto; border-radius: var(--r-md); background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 16px 16px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
 .keys kbd { font-family: var(--mono); font-size: 11px; background: var(--panel-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
@@ -730,7 +735,7 @@ function cleanParams(type, raw) {
 }
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
-    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
+    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
   const ids = new Set(g.nodes.map(n => n.id));
   g.links = (g.links || []).filter(l => ids.has(l.from) && ids.has(l.to));
   return g;
@@ -1068,7 +1073,13 @@ function genSource(targetId, mode) {
     stack.add(id);
     const n = node(id), d = DEFS[n.type];
     let res;
-    if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
+    const byl = n.bypass && n.type !== "output" ? (d.inputs.filter(i => i.t !== "v").concat(d.inputs.filter(i => i.t === "v"))).map(i => linkTo(id, i.n)).find(l => l && node(l.from)) : null;
+    if (n.bypass && n.type !== "output") {   // bypass (Ctrl+B): the first linked input goes straight through, a generator outputs 0
+      res = {}; const v = byl ? emit(u, byl.from)[byl.fo] : null, t = byl ? outType(node(byl.from), byl.fo) : "f";
+      const bc = (e, a, b) => a === b ? e : b === "c4" ? (a === "v" ? `vec4(${e},0.,1.)` : `vec4(vec3(${e}),1.)`) : a === "c4" ? (b === "v" ? `(${e}).xy` : `(${e}).x`) : conv(e, a, b);
+      d.outputs.forEach(o => res[o.n] = bc(v || "0.", v ? t : "f", o.t));
+    }
+    else if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
     else {
       if (n.type === "image") u.samplers.add(id);
       res = d.code({ id, hasImg: !!n.img, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
@@ -1542,7 +1553,7 @@ const PIN_COLOR = Object.assign({ f: "#5fe0c4", v: "#f2b35a", m: "#ff9fd0", c: "
 const compat = (a, b) => a === b || ((a === "f" || a === "v") && (b === "f" || b === "v"));
 function fmt(v) { return Math.abs(v) >= 10 ? v.toFixed(0) : (+v).toFixed(2).replace(/\.?0+$/, "") || "0"; }
 
-const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0) + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
+const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
 const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].title;
 function nodeChip(n) { return n.type === "output" && texOutputs().length > 1 ? outSuffix(n) : ""; }
 function buildNodeEl(n) {
@@ -1551,8 +1562,9 @@ function buildNodeEl(n) {
   el.style.cssText = `width:${NODE_W(n)}px;--cat:${CATS[d.cat].color}`;
   const multi = n.type === "output" && texOutputs().length > 1, shown = multi && outputNode() === n;
   if (multi) el.classList.toggle("out-off", !shown);
+  if (n.bypass) el.classList.add("byp");
   const chip = nodeChip(n).replace(/[<>&"]/g, ""), extra = multi ? `<span class="ochip" title="Exported as …_${chip}.png">${chip}</span>${shown ? `<span class="oshown" title="This output is the one shown in the result views">Shown</span>` : ""}` : "";
-  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${nodeTitle(n)}</span>${extra}${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
+  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${nodeTitle(n)}</span>${extra}${n.bypass ? `<span class="obyp" title="Bypassed: the input goes straight through (Ctrl+B to turn back on)">Bypassed</span>` : ""}${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
   for (let i = 0; i < rows; i++) {
     const inp = d.inputs[i], out = d.outputs[i];
     h += `<div class="nrow">`;
@@ -1916,6 +1928,11 @@ function spawnFromSearch(t) {
   }
   sel = new Set([n.id]); if (t === "output") P.activeOut = n.id; structChanged();
 }
+function bypassSel() {   // Houdini-style bypass: compare with / without a node without unplugging it
+  if (P.kind === "mesh") { toast("Bypass works in the Flipbook and Texture graphs."); return; }
+  const ns = [...sel].map(node).filter(n => n && n.type !== "output"); if (!ns.length) return;
+  beginEdit(); const on = !ns.every(n => n.bypass); ns.forEach(n => { if (on) n.bypass = true; else delete n.bypass; });
+  structChanged(); toast(on ? `Bypassed (${ns.length}): the input goes straight through` : "Back on"); }
 function openNodeMenu(cx, cy, id) {
   if (!sel.has(id)) { sel = new Set([id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderDrawer(); }
   const wrap = graph.parentElement.getBoundingClientRect(), m = $("cmenu"), n = node(id);
@@ -1923,6 +1940,7 @@ function openNodeMenu(cx, cy, id) {
     ["Break all links", "Alt+click", () => { beginEdit(); P.links = P.links.filter(l => l.from !== id && l.to !== id); structChanged(); }],
     [n.preview ? "Hide preview" : "Show preview", "", () => { beginEdit(); n.preview = !n.preview; renderNodes(); }],
     ["Put in a frame", "C", () => frameSel()],
+    ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -1959,6 +1977,7 @@ window.addEventListener("keydown", e => {
   else if (ctrl && k === "x") { e.preventDefault(); copySel(true); }
   else if (ctrl && k === "v") { e.preventDefault(); paste(toWorld(mouse.x, mouse.y)); }
   else if (ctrl && (k === "d" || k === "w")) { e.preventDefault(); duplicateSel(); }
+  else if (ctrl && k === "b") { e.preventDefault(); bypassSel(); }
   else if (ctrl && k === "a") { e.preventDefault(); sel = new Set(P.nodes.map(n => n.id)); nodeEls.forEach(el => el.classList.add("sel")); renderWires(); renderDrawer(); }
   else if (k === "home") { e.preventDefault(); fitAll(false); }
   else if (k === "f" && !ctrl) { if (sel.size) fitAll(true); }
@@ -2244,7 +2263,10 @@ function rampEditor(n) {
   Object.entries(RAMPS).forEach(([k, r]) => { const b = document.createElement("button"); b.title = k[0].toUpperCase() + k.slice(1) + " ramp"; b.setAttribute("aria-label", k + " ramp");
     b.style.background = "linear-gradient(90deg," + r.map(s => `${s[1]} ${s[0] * 100}%`).join(",") + ")";
     b.onclick = () => { beginEdit(); n.p.ramp = r.map(s => s.slice()); paramChanged(true, n.id); }; pr.appendChild(b); });
-  act.appendChild(add); act.appendChild(pr); wrap.appendChild(act);
+  const dl = document.createElement("button"); dl.className = "btn"; dl.textContent = "⇩ 256×1";
+  dl.dataset.tip = "Save this ramp as a 256×1 PNG strip, for gradient mapping in an Unreal material (export the flipbook in grayscale, then sample this strip with the gray value as U; set the texture to Clamp).";
+  dl.onclick = async () => offer(fileBase().replace(/(_\d+x\d+)?$/, "") + "_Ramp.png", await rampPNG(stops));
+  act.appendChild(add); act.appendChild(dl); act.appendChild(pr); wrap.appendChild(act);
   return wrap;
 }
 function section(title, open, rows) {
@@ -2261,6 +2283,7 @@ function renderDrawerBody() {
   const d = DEFS[n.type]; dr.hidden = false;
   dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = nodeTitle(n); $("dDesc").textContent = d.desc;
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
+  if (n.bypass) { const bn = document.createElement("div"); bn.className = "bypbar"; bn.innerHTML = `<span>Bypassed: the first input goes straight through.</span><button class="btn">Turn back on</button>`; bn.querySelector("button").onclick = () => bypassSel(); box.appendChild(bn); }
   const onChange = (f, rebuild) => { paramChanged(rebuild, n.id); if (rebuild) return; refreshPinLabels(n); };
   const rows = d.params.filter(f => f.t !== "ramp" && f.k !== "oname" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
   if (n.type === "output") {
@@ -2409,7 +2432,34 @@ function updateInfo() {
 }
 
 /* ======================= Barre du haut ======================= */
-function fillSelect(s, items, val) { s.innerHTML = items.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); if (val != null) s.value = val; }
+function fillSelect(s, items, val) { s.innerHTML = items.map(([v, t, dis]) => `<option value="${escH(v)}"${dis ? " disabled" : ""}>${escH(t)}</option>`).join(""); if (val != null) s.value = val; }
+/* ---- My presets: the current graph saved in this browser, per tab (Substance-style user library) ---- */
+const MYKEY = "atelier-flipbook-mypresets-v1";
+const tabKind = () => P.kind === "mesh" ? "mesh" : isImg() ? "image" : "flipbook";
+function myPresets() { try { const a = JSON.parse(localStorage.getItem(MYKEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function myPresetsSave(a) { try { localStorage.setItem(MYKEY, JSON.stringify(a)); return true; } catch (e) { toast("Browser storage is full: delete a preset or remove imported images first."); return false; } }
+function myPresetItems() { const k = tabKind(), mine = myPresets().map((p, i) => [p, i]).filter(([p]) => p.kind === k);
+  return [["", "──── My presets ────", 1], ...mine.map(([p, i]) => ["my:" + i, "★ " + p.name]), ["my:save", "＋ Save current graph as a preset…"], ...(mine.length ? [["my:manage", "Manage my presets…"]] : [])]; }
+function myPresetDialog(manage) { const m = document.createElement("div"); m.className = "modal";
+  const draw = () => { const k = tabKind(), all = myPresets();
+    m.innerHTML = `<div class="box mypre"><b>${manage ? "My presets" : "Save as my preset"}</b><p class="hint">${manage ? "Presets live in this browser, per tab. Rename or delete them here; Save (top bar) still gives you a .json file to keep." : "Saves the graph of this tab (nodes, settings, grid, output options) in this browser. It then shows in the preset menu under ★ My presets."}</p>
+    ${manage ? all.map((p, i) => p.kind !== k ? "" : `<div class="mprow"><input data-i="${i}" value="${escH(p.name)}" aria-label="Preset name"><span class="hint">${new Date(p.at || 0).toLocaleDateString()}</span><button class="btn" data-del="${i}">Delete</button></div>`).join("")
+      : `<input id="myName" value="${escH(P.name && !/^(Empty|New)/.test(P.name) ? P.name : "My " + (k === "image" ? "texture" : k))}" aria-label="Preset name">`}
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>${manage ? "Done" : "Cancel"}</button>${manage ? "" : `<button class="btn primary" data-ok>Save preset</button>`}</div></div>`;
+    const ok = m.querySelector("[data-ok]"), nm = m.querySelector("#myName");
+    if (nm) { requestAnimationFrame(() => { nm.focus(); nm.select(); }); nm.onkeydown = e => { if (e.key === "Enter") ok.click(); if (e.key === "Escape") m.remove(); e.stopPropagation(); }; }
+    if (ok) ok.onclick = () => { const name = nm.value.trim().slice(0, 60) || "My preset", a = myPresets();
+      const data = k === "mesh" ? { nodes: P.nodes, links: P.links } : Object.assign({}, P, { other: undefined, frames: P.frames });
+      const rec = { kind: k, name, at: Date.now(), data: JSON.parse(JSON.stringify(data)) }, j = a.findIndex(p => p.kind === k && p.name === name);
+      if (j >= 0) a[j] = rec; else a.push(rec);
+      if (myPresetsSave(a)) { m.remove(); syncTop(); toast((j >= 0 ? "Preset updated: " : "Preset saved: ") + name); } };
+    m.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const a = myPresets(); a.splice(+b.dataset.del, 1); myPresetsSave(a); syncTop(); if (!a.some(p => p.kind === k)) m.remove(); else draw(); });
+    m.querySelectorAll(".mprow input").forEach(inp => { inp.onkeydown = e => e.stopPropagation(); inp.onchange = () => { const a = myPresets(), p = a[+inp.dataset.i]; if (p) { p.name = inp.value.trim().slice(0, 60) || p.name; myPresetsSave(a); syncTop(); } }; });
+    m.querySelector("[data-x]").onclick = () => m.remove(); };
+  m.onclick = e => { if (e.target === m) m.remove(); }; draw(); document.body.appendChild(m); }
+function loadMyPreset(i) { const p = myPresets()[i]; if (!p) return;
+  if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
+  loadProject(Object.assign(JSON.parse(JSON.stringify(p.data)), { other: P.other, name: p.name }), "Preset loaded: " + p.name); }
 Object.entries(AF.flipbookPresets || {}).forEach(([k, f]) => { if (!PRESETS[k]) PRESETS[k] = () => Object.assign({ cols: 8, rows: 8, cell: 512, mode: "loop", fps: 30, quality: 2 }, f()); });   // presets from modules (Flipbook tab)
 fillSelect($("preset"), [["", "Load an example…"], ...Object.keys(PRESETS).map(k => [k, PRESETS[k]().name])], "");
 const GRID = [1,2,3,4,5,6,7,8,10,12,16].map(n => [String(n), String(n)]);
@@ -2421,10 +2471,11 @@ function syncTop() {
   const texP = AF.texturePresets || {};
   fillSelect($("preset"), [["", "Load an example…"], ...(mesh ? Object.keys(AF.meshPresets).map(k => ["mesh:" + k, AF.meshPresets[k]().name])
     : isImg() ? [...Object.keys(texP).map(k => ["tex:" + k, texP[k]().name]), ["texture", PRESETS.texture().name]]
-    : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name]))], "");
+    : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name])), ...myPresetItems()], "");
   $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.vary ? "vary" : P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
 function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX) && P.cell > 64) P.cell /= 2; }
 $("preset").onchange = e => { const k = e.target.value; if (!k) return;
+  if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
   if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
@@ -2467,6 +2518,7 @@ function showHelp() {
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
+  <kbd>Ctrl+B</kbd><span>Bypass the selected nodes: their first input goes straight through, to compare with and without them (again to turn back on)</span>
   <kbd>C</kbd><span>Put the selection in a frame (drag its title bar to move everything inside, double-click it to rename)</span>
   <kbd>Drop a node on a wire</kbd><span>A node with no links is inserted on the wire it is dropped on</span>
   <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)${P.kind === "texture" ? ". On an output: show that output (a graph can have several, like a mask and its normal map)" : ""}</span>
@@ -2512,6 +2564,7 @@ document.addEventListener("scroll", hideTip, true);
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 function chunk(type, data) { const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer); dv.setUint32(0, data.length); for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i); out.set(data, 8); dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length))); return out; }
+function rampPNG(stops) { const d = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const c = rampAt(stops, i / 255); d.set([c[0], c[1], c[2], 255], i * 4); } return encodePNG(256, 1, d, false); }
 async function encodePNG(w, h, rgba, bottomUp) {
   const stride = w * 4 + 1, raw = new Uint8Array(stride * h);
   for (let y = 0; y < h; y++) { const sy = bottomUp ? h - 1 - y : y; raw.set(rgba.subarray(sy * w * 4, (sy + 1) * w * 4), y * stride + 1); }
@@ -2700,6 +2753,10 @@ AF.app = {
       const blob = await exportAt(c.cell, c.quality, {}, o.id);
       res.push({ name: c.name + "_" + outSuffix(o) + ".png", blob, ue: { kind: o.p.alphaMode === "normal" ? "normal" : o.p.alphaMode === "gray" ? "gray" : "color" } }); }
     return res; } });
+(AF.exportExtras = AF.exportExtras || []).push({ id: "ramp", label: "Color ramp strip (256×1)", on: () => false,
+  tip: "Also saves the Output's color ramp as a 256×1 PNG (…_Ramp.png). For gradient mapping in Unreal: export the flipbook with the gray ramp, then color it in the material by sampling this strip (U = gray value, Clamp). One flipbook, many color variants.",
+  when: () => P.kind !== "mesh" && !!outputNode() && outputNode().p.alphaMode !== "normal",
+  files: async c => [{ name: c.name + "_Ramp.png", blob: await rampPNG(outputNode().p.ramp), ue: { kind: "color" } }] });
 try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e) { console.error("mesh view", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart();
