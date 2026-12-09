@@ -99,6 +99,12 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .nhead .oshown { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--mint); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; }
 .node.out-off { opacity: .78; }
 .node.byp { opacity: .62; } .node.byp .nhead { background-image: repeating-linear-gradient(135deg, rgba(242,179,90,.16) 0 6px, transparent 6px 12px); }
+.quick { position: absolute; top: 58px; left: 12px; width: 330px; max-height: calc(100% - 130px); overflow: auto; background: rgba(23,26,37,.95); border: 1px solid var(--line-2); border-radius: 16px; z-index: 6; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9); }
+.quick .qh { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.quick .qh b { color: #5fe0c4; } .quick .qh .fb { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
+.quick .qb { padding: 0 4px 8px; display: grid; gap: 4px; } .quick .row { grid-template-columns: 112px minmax(0,1fr) 56px; }
+.quick .row label { line-height: 1.15; white-space: normal; } .quick .qn { display: block; font-size: 9.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.exposed label.scrub { color: #5fe0c4; }
 .bypbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(242,179,90,.45); color: #f2b35a; font-size: 12px; }
 .obyp { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f2b35a; border: 1px solid rgba(242,179,90,.5); border-radius: 999px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
 .node.out-off .nhead { filter: saturate(.5); }
@@ -346,6 +352,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
       <button class="btn" id="fitBtn" data-tip="Frame the whole graph (Home). F frames the selection.">Frame all</button>
       <button class="btn" id="helpBtn" data-tip="Every mouse and keyboard shortcut.">Shortcuts</button>
     </div>
+    <div class="quick" id="quick" hidden aria-label="Quick controls"></div>
     <div class="gzoom" id="gzoom"></div>
     <div class="ghint" id="ghint">Right-click: search a node · Drag from a pin: connect · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan</div>
     <div class="search card" id="search" hidden><input type="text" id="searchIn" placeholder="Search a node…" aria-label="Search a node" autocomplete="off"><div class="ctx" id="searchCtx"></div><ul id="searchList"></ul><div class="foot"><span><kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pick</span><span><kbd class="kb">Enter</kbd> add</span><span><kbd class="kb">Esc</kbd> close</span><span>Hover a node for its description</span></div></div>
@@ -737,7 +744,8 @@ function cleanParams(type, raw) {
 }
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
-    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
+    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
+      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
   const ids = new Set(g.nodes.map(n => n.id));
   g.links = (g.links || []).filter(l => ids.has(l.from) && ids.has(l.to));
   return g;
@@ -1674,7 +1682,31 @@ function structChanged(touched) {
   allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
 }
-function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); }
+function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
+/* ---- Quick controls: settings pinned from any node (right-click a setting's name), like Substance's exposed graph parameters ---- */
+let quickQ = 0;
+function queueQuick() { if (quickQ) return; quickQ = requestAnimationFrame(() => { quickQ = 0; renderQuick(); }); }
+function exposedList() { const r = []; P.nodes.forEach(n => (n.expose || []).forEach(k => { const f = DEFS[n.type].params.find(pf => pf.k === k); if (f) r.push([n, f]); })); return r; }
+function toggleExpose(n, k) { beginEdit(); const a = n.expose || (n.expose = []), i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); if (!a.length) delete n.expose;
+  schedulePersist(); toast(i >= 0 ? "Removed from Quick controls" : "Pinned to Quick controls (top left of the graph)"); renderDrawer(); }
+function renderQuick() {
+  const box = $("quick"); if (!box) return; const list = P.kind === "mesh" ? [] : exposedList();
+  box.hidden = !list.length; if (!list.length) { box.innerHTML = ""; return; }
+  if (box.contains(document.activeElement) || box.querySelector("[data-hold]")) return;   // never rebuild under the user's hand
+  const open = box.dataset.closed !== "1";
+  box.innerHTML = `<div class="qh"><b>Quick controls</b><span class="hint">${list.length}</span><button class="fb" aria-label="${open ? "Collapse" : "Expand"}" title="${open ? "Collapse" : "Expand"}">${open ? "▾" : "▸"}</button></div>`;
+  box.querySelector(".qh button").onclick = () => { box.dataset.closed = open ? "1" : "0"; renderQuick(); };
+  if (!open) return;
+  const body = document.createElement("div"); body.className = "qb";
+  list.forEach(([n, f]) => {
+    const g = Object.assign({}, f, { label: (typeof f.label === "function" ? f.label(n.p) : f.label) });
+    const row = fieldRow(g, n.p, n, (ff, rebuild) => { paramChanged(false, n.id); if (sel.has(n.id) && sel.size === 1) requestAnimationFrame(renderDrawerBody); if (rebuild) queueQuick(); });
+    row.querySelectorAll("[id]").forEach(el => el.id = "q" + el.id); row.querySelectorAll("label[for]").forEach(el => el.htmlFor = "q" + el.htmlFor);
+    const lb = row.querySelector("label"); if (lb) { const qn = document.createElement("span"); qn.className = "qn"; qn.textContent = nodeTitle(n); lb.prepend(qn); lb.addEventListener("dblclick", () => { sel = new Set([n.id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderDrawer(); fitAll(true); }); }
+    row.title = "Double-click the name to select the node. Right-click it to unpin.";
+    body.appendChild(row); });
+  box.appendChild(body);
+}
 function schedulePersist() { clearTimeout(persistT); persistT = setTimeout(persist, 300); }
 window.addEventListener("pagehide", () => { clearTimeout(persistT); try { persist(); } catch (e) {} });   // closing the tab within 300 ms of an edit no longer loses it
 const coarse = window.matchMedia("(pointer: coarse)");
@@ -2204,6 +2236,9 @@ function buildRow(f, obj, n, onChange) {
     });
     /* drag the label left / right to scrub the value (Shift = fine), like Unreal and Substance; past the slider's range when needed */
     const lab = row.querySelector("label.scrub");
+    if (n && n.p === obj && P.kind !== "mesh" && DEFS[n.type] && DEFS[n.type].params.includes(f) || (n && n.p === obj && P.kind !== "mesh" && (n.expose || []).includes(f.k))) {   // right-click the name: pin it to Quick controls
+      lab.addEventListener("contextmenu", e => { e.preventDefault(); toggleExpose(n, f.k); });
+      if ((n.expose || []).includes(f.k)) row.classList.add("exposed"); }
     lab.addEventListener("pointerdown", e => {
       if (e.button !== 0) return; const x0 = e.clientX, v0 = isAnim() ? animVal(n, f.k, f) : +obj[f.k]; let moved = false;
       const per = (sf.max - sf.min) / 160;
@@ -2280,7 +2315,7 @@ function section(title, open, rows) {
   rows.forEach(r => body.appendChild(r)); d.appendChild(body); return d;
 }
 function hintEl(html) { const h = document.createElement("div"); h.className = "hint"; h.innerHTML = html; return h; }
-function renderDrawer() { renderDrawerBody(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
+function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
 function renderDrawerBody() {
   const dr = $("drawer"); animRows = []; animRowsKey = "";
   if (sel.size !== 1) { dr.hidden = true; return; }
@@ -2523,6 +2558,7 @@ function showHelp() {
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
+  <kbd>Right-click a setting's name</kbd><span>Pin it to Quick controls (top left of the graph): your key settings from every node in one place, like Substance's exposed parameters</span>
   <kbd>Ctrl+B</kbd><span>Bypass the selected nodes: their first input goes straight through, to compare with and without them (again to turn back on)</span>
   <kbd>C</kbd><span>Put the selection in a frame (drag its title bar to move everything inside, double-click it to rename)</span>
   <kbd>Drop a node on a wire</kbd><span>A node with no links is inserted on the wire it is dropped on</span>
