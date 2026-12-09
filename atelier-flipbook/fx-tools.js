@@ -1223,3 +1223,54 @@ float vg_aura(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#1f9e5a"], [0.85, "#9dffb8"], [1, "#ffffff"]]) }],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 17 (v57): Dissolve (burn edge) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* dissolve: A = progress, edge width, softness, noise scale ; B = direction (0 none, 1 up, 2 down, 3 out, 4 in), direction weight, seed, use map (0/1) ; m = map value */
+vec2 vg_dissolve(vec2 uv, float x, float m, vec4 A, vec4 B){
+  float n = B.w>0.5 ? m : clamp(fbm(vec3(uv*A.w, 0.5), vec3(A.w, A.w, 1e4), 5., B.z)*2.2+0.5, 0., 1.);
+  int dm=int(B.x+0.5); float dt = dm==1 ? uv.y : dm==2 ? 1.-uv.y : dm==3 ? 1.-clamp(length(uv-0.5)*1.41,0.,1.) : dm==4 ? clamp(length(uv-0.5)*1.41,0.,1.) : n;
+  float d = mix(n, dt, dm==0 ? 0. : B.y);
+  float th = A.x*(1.+A.y+A.z*2.)-A.y-A.z;
+  float vis = smoothstep(th-A.z, th+A.z+1e-4, d);
+  float edge = vis*(1.-smoothstep(th+A.z, th+A.z+A.y+1e-4, d));
+  return vec2(x*vis, x*edge); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      vg_dissolve: { title: "Dissolve (Burn Edge)", cat: "fx", anim: true, kw: "dissolve burn edge disintegrate fade erode paper ash vanish dissoudre brûler désintégrer",
+        desc: "Eats a mask away with noise, with a glowing burning edge on a second output: disintegration, burning paper, teleport, a spell fading out. Progress follows the life of the flipbook (animate it with ◆ or keep Over the life). Plug your own noise in Map to control the pattern.",
+        inputs: [{ n: "x", t: "f", label: "Mask", def: 1 }, { n: "map", t: "f", label: "Map (optional)" }],
+        outputs: [{ n: "out", t: "f", label: "Mask" }, { n: "edge", t: "f", label: "Edge" }],
+        params: [S("mode", "Progress", [["life", "Over the life"], ["manual", "Manual"]], "life", "Over the life: 0 at the first frame, fully gone at the last. Manual: use the Amount slider (animate it with ◆)."),
+          R("amt", "Amount", 0, 1, 0.005, 0.5, "How much is eaten away (Manual)."),
+          R("edge", "Edge width", 0, 0.3, 0.002, 0.06, "Width of the burning edge."), R("soft", "Softness", 0, 0.2, 0.002, 0.01, "Soft cut. 0 = crisp."),
+          R("scale", "Noise scale", 1, 32, 1, 5, "Size of the noise (whole number keeps it tileable)."),
+          S("dir", "Direction", [["0", "None (noise only)"], ["1", "Bottom → top"], ["2", "Top → bottom"], ["3", "Outside → in"], ["4", "Center → out"]], "0", "Makes it eat from one side."),
+          R("dw", "Direction weight", 0, 1, 0.01, 0.6, "How much the direction wins over the noise."), R("seed", "Seed", 0, 99, 1, 4, "Another noise.")],
+        code: c => {
+          const map = c.in("map"), useMap = map !== "0.";
+          const prog = `(${c.p("mode")}<0.5?clamp(uT,0.,1.):${c.p("amt")})`;
+          const e = `vg_dissolve(vUv, ${c.in("x")}, ${useMap ? map : "0."}, vec4(${prog},${c.p("edge")},${c.p("soft")},${c.p("scale")}), vec4(${c.p("dir")},${c.p("dw")},${c.p("seed")},${useMap ? "1." : "0."}))`;
+          return { out: `${e}.x`, edge: `${e}.y` };
+        } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.burnAway = () => ({ name: "Burn away 4×4 (Dissolve, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.4, soft: 0.02, inner: 0 } },
+      { id: 2, type: "vg_dissolve", x: 260, y: 0, preview: true, p: { mode: "life", amt: 0.5, edge: 0.07, soft: 0.01, scale: 5, dir: "1", dw: 0.45, seed: 4 } },
+      { id: 3, type: "st_glow", x: 520, y: 160, preview: true, p: { thr: 0.1, radius: 8, amt: 1.4, core: 1 } },
+      { id: 4, type: "add", x: 780, y: 0, preview: true, p: {} },
+      { id: 5, type: "mul", x: 520, y: -120, preview: true, p: {} },
+      { id: 7, type: "constant", x: 260, y: -200, preview: false, p: { value: 0.3 } },
+      { id: 6, type: "output", x: 1040, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.2, "#3a2a26"], [0.35, "#6b5a50"], [0.6, "#ff5a10"], [0.85, "#ffc14a"], [1, "#fff6dc"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 5, ti: "a" }, { from: 7, fo: "out", to: 5, ti: "b" }, { from: 2, fo: "edge", to: 3, ti: "x" }, { from: 5, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 6, ti: "value" }] });
+})();
