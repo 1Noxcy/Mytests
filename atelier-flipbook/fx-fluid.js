@@ -8,7 +8,7 @@
   const AF = window.AF = window.AF || {};
   if (!AF.registerTextureNodes) return;
 
-  const SIM_KEYS = ["src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed"];
+  const SIM_KEYS = ["loop", "src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed"];
 
   /* ---------- the solver (runs in a worker) ---------- */
   function solver(o, post) {
@@ -26,13 +26,14 @@
     return (f[k] * (1 - tx) + f[k + 1] * tx) * (1 - ty) + (f[k + N] * (1 - tx) + f[k + N + 1] * tx) * ty; };
   const advect = (dst, src, dt) => { for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); dst[k] = samp(src, x - u[k] * dt, y - v[k] * dt); } };
   const edges = f => { for (let i = 0; i < N; i++) { f[I(i, 0)] = 0; f[I(i, N - 1)] = 0; f[I(0, i)] = 0; f[I(N - 1, i)] = 0; } };
-  const out = new Uint8ClampedArray(F * NN * 2);
+  const WARM = o.loop ? Math.round(F * 0.75) : 0, K = o.loop ? Math.max(2, F >> 2) : 0, REC = F + K;   // Loop: run a while first, record K more frames, cross-fade them into the start
+  const out = new Uint8ClampedArray(REC * NN * 2);
   const dt = o.speed * N / 128 / S, srcR = o.rad * N, cx = N * 0.5, cy = o.src === 2 ? N * 0.5 : o.src === 1 ? N * 0.08 : N * 0.16;
-  const steps = F * S;
+  const steps = (WARM + REC) * S;
   for (let st = 0; st < steps; st++) {
-    const t = st / steps, kf = Math.min(3, Math.floor(t * 4));
+    const t = o.loop ? 0 : st / steps, kf = o.loop ? (Math.floor(st / S / 8) & 3) : Math.min(3, Math.floor(t * 4));
     /* sources */
-    if (t < o.inject) {
+    if (o.loop || t < o.inject) {
       const fl = 0.7 + 0.3 * Math.sin(st * 0.7 + o.seed);
       if (o.mask) { for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y), mm = o.mask[k]; if (mm <= 0.01) continue;   // source drawn by the graph
           const m = mm * fl * (0.6 + 0.4 * noise(x / N, y / N, kf)); d[k] += o.rate * m * dt; T[k] += o.rate * m * dt; v[k] += 0.8 * m * dt * o.rate; } }
@@ -72,11 +73,13 @@
     const kd = Math.max(0, 1 - o.diss * 0.02 * dt), kt = Math.max(0, 1 - o.cool * 0.06 * dt);
     for (let k = 0; k < NN; k++) { d[k] *= kd; T[k] *= kt; }
     edges(d); edges(T);
-    if ((st + 1) % S === 0) { const f = (st + 1) / S - 1, base = f * NN * 2;
+    if ((st + 1) % S === 0 && (st + 1) / S > WARM) { const f = (st + 1) / S - 1 - WARM, base = f * NN * 2;
       for (let k = 0; k < NN; k++) { out[base + k * 2] = Math.min(255, d[k] * 255); out[base + k * 2 + 1] = Math.min(255, T[k] * 255); }
-      post({ progress: (f + 1) / F }); }
+      post({ progress: (f + 1) / REC }); }
   }
-  post({ done: true, data: out }, [out.buffer]);
+  if (K) for (let i = 0; i < K; i++) { const a = i / K, b0 = i * NN * 2, b1 = (F + i) * NN * 2; for (let k = 0; k < NN * 2; k++) out[b0 + k] = out[b0 + k] * a + out[b1 + k] * (1 - a); }
+  const res = K ? out.slice(0, F * NN * 2) : out;
+  post({ done: true, data: res }, [res.buffer]);
   }
   const workerSrc = "const solver = " + solver.toString() + ";\nself.onmessage = e => solver(e.data, (m, tr) => self.postMessage(m, tr || []));";
   let workerUrl = null;
@@ -109,6 +112,7 @@
         desc: "A real smoke simulation (plug any mask in Source shape to emit from it: a logo, a ring, a crack…; its node preview is used), like a tiny EmberGen: hot gas rises (buoyancy), curls (vorticity), gets pushed by turbulence and wind, cools and fades. It runs once in the background when you change a Sim setting, then replays over the animation. Density = the smoke, Heat = the temperature (put a fire ramp on it). One-shot effects: puffs, explosions, chimneys.",
         inputs: [UVIN || { n: "uv", t: "v", label: "UV" }, { n: "src", t: "f", label: "Source shape (optional)" }], outputs: [{ n: "out", t: "f", label: "Density" }, { n: "heat", t: "f", label: "Heat" }],
         params: [
+          H.C("loop", "Loop (endless)", false, "Emits all the time and makes the last frame flow into the first: chimneys, torches, campfire smoke in Loop mode."),
           S("src", "Source", [["0", "Puff (bottom)"], ["1", "Ground (wide)"], ["2", "Burst (center)"]], "0", "Where the gas comes from. Burst pushes it outward, like an explosion."),
           R("rad", "Source size", 0.03, 0.4, 0.005, 0.1, "Radius of the source."),
           R("inject", "Emit for", 0.02, 1, 0.01, 0.35, "Part of the life during which gas is added. 1 = all the time (a chimney)."),
@@ -126,7 +130,7 @@
           R("seed", "Seed", 0, 99, 1, 1, "Another simulation."),
           Object.assign({ t: "text", k: "simSig", label: "", def: "" }, HIDE),
           R("simCols", "Sheet columns", 1, 16, 1, 1, "", HIDE), R("simRows", "Sheet rows", 1, 16, 1, 1, "", HIDE), R("simF", "Sheet frames", 1, 256, 1, 1, "", HIDE)],
-        code: c => { const e = `fbs_sample(uImg${c.id}, ${c.in("uv")}, vec4(${c.p("simCols")},${c.p("simRows")},${c.p("simF")},0.), vec4(1.,1.,${c.hasImg ? "1." : "0."},1.))`;
+        code: c => { const e = `fbs_sample(uImg${c.id}, ${c.in("uv")}, vec4(${c.p("simCols")},${c.p("simRows")},${c.p("simF")},0.), vec4(1.,1.,${c.hasImg ? "1." : "0."},1.-${c.p("loop")}))`;
           return { out: `(${e}).r`, heat: `(${e}).g` }; } }
     };
   });
@@ -151,7 +155,7 @@
     }, 150);
   }
   async function run(n, sig) {
-    const A = AF.app, o = {}; SIM_KEYS.forEach(k => o[k] = +n.p[k]); o.src = +n.p.src || 0; o.res = +n.p.res || 96; o.frames = +n.p.frames || 32;
+    const A = AF.app, o = {}; SIM_KEYS.forEach(k => o[k] = +n.p[k]); o.loop = !!n.p.loop; o.src = +n.p.src || 0; o.res = +n.p.res || 96; o.frames = +n.p.frames || 32;
     const mc = maskCanvas(n); if (mc) { const N = o.res, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"); g.drawImage(mc, 0, 0, N, N);
       const px = g.getImageData(0, 0, N, N).data, m = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) m[x + (N - 1 - y) * N] = px[(y * N + x) * 4] / 255 * px[(y * N + x) * 4 + 3] / 255; o.mask = m; }
     running = n.id; const t0 = performance.now(); let last = 0;
@@ -190,6 +194,12 @@
 })();
 (function () {
   const FP = (window.AF || {}).flipbookPresets; if (!FP) return;
+  FP.fluidTorchLoop = () => ({ name: "Fluid sim: torch fire (Loop, endless)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_fluid", x: 0, y: 0, preview: true, p: { loop: true, src: "0", rad: 0.13, inject: 1, rate: 1.5, buoy: 1.5, weight: 0.05, vort: 0.8, turb: 1, wind: 0, diss: 1, cool: 1.4, res: "96", frames: "32", speed: 1.2, seed: 5 } },
+      { id: 2, type: "output", x: 320, y: 0, preview: true, p: { lo: 0, hi: 0.7, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#2a1d18"], [0.3, "#7a2a10"], [0.55, "#e8520f"], [0.8, "#ffc04a"], [1, "#fff8e0"]] } }
+    ],
+    links: [{ from: 1, fo: "heat", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
   FP.fluidRingFire = () => ({ name: "Fluid sim: fire from a ring (Source shape)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
     nodes: [
       { id: 3, type: "shape", x: -300, y: 120, preview: true, p: { shape: "ring", size: 0.28, soft: 0.02, thick: 0.03 } },
