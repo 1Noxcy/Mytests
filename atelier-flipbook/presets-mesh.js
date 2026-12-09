@@ -10,6 +10,16 @@
   const L = (from, to, ti) => ({ from, fo: "out", to, ti: ti || "mesh" });
   const X = i => i * 280;   // column spacing of the graph layout
 
+  /* ---- Animated (export it as a VAT: Export > Export VAT) ---- */
+  P.butterfly = () => ({ name: "Butterfly wings flapping (VAT)", nodes: [
+      N(1, "mplane", X(0), 40, { w: 40, h: 30, sx: 4, sy: 4, orient: "up" }),
+      N(2, "mxform", X(1), 40, { tx: 20 }),
+      Object.assign(N(3, "mxform", X(2), 40, { rz: 0 }), { anim: { rz: { mode: "osc", a: -55, b: 55, cycles: 2, phase: 0, ease: "smooth", keys: [] } } }),
+      N(4, "mxform", X(3), 220, { sx: -1 }),
+      N(5, "mmerge", X(4), 40),
+      out(6, X(5), 40)],
+    links: [L(1, 2), L(2, 3), L(3, 4), L(3, 5, "a"), L(4, 5, "b"), L(5, 6)] });
+
   /* ---- Shields / volumes ---- */
   P.dome = () => ({ name: "Half Dome (shield / impact)", nodes: [
       N(1, "msphere", X(0), 40, { r: 100, seg: 48, rings: 12, cut: 0 }),
