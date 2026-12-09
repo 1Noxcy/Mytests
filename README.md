@@ -4,6 +4,15 @@
 
 Ce dépôt contient la **version 31** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
 
+## Nouveautés v46 à v65 (9 décembre 2026)
+
+- **Simulation de fluide** (`fx-fluid.js`) : nœud Fluid Sim (Smoke / Fire), une vraie simulation 2D (poussée du chaud, tourbillons, pression) calculée dans un worker puis rejouée. Sorties Density et Heat, source dessinée par le graphe, mode boucle infinie.
+- **Générateurs en un nœud** : Stylized Flame, Smoke Puff, Sparkles, Caustics, Vortex, Fireball, Beam / Trail Strip, Shockwave Ring, Magic Circle, Embers, Rising Aura, Slash Arc, Rain / Snow, Bubbles, Shield Impact (Hex), Clock Wipe (Cooldown), Dissolve (Burn Edge).
+- **Outils façon Substance** : Make It Tile, Flood Fill to Random Grayscale, Ambient Occlusion.
+- **Ergonomie** : Library des exemples avec aperçus (Maj+L), minimap (Maj+M), Reroute (double-clic sur un fil), chercher dans le graphe (Ctrl+F), aligner les nœuds (Maj+W/A/S/D), vue Blend (Sub UV blending).
+- **Partage** : aperçu GIF animé dans la fenêtre Export.
+- Vérifié dans Chromium : 88 presets et 100 types de nœuds compilent sans erreur. Pas encore testé dans Unreal : VAT, 6-way, script Python.
+
 ## Nouveautés v32 à v45 (9 décembre 2026)
 
 - **Nouveaux nœuds** (`fx-tools.js`) :
@@ -92,6 +101,7 @@ En local, l'export de fichiers passe par le navigateur ; certaines fonctions pr�
 | `fx-erosion.js`, `fx-curves.js`, `fx-splash.js` | Node Erosion, courbes « valeur dans le temps », node Splash |
 | `fx-tools.js` | Outils façon Substance / IlluGen (v30 à v43) : Slope Blur, Curl Flow, Tile Sampler, Lightning, Curve, Echo, Glow, Colorize, 6-Way, Cracks… |
 | `fx-ref.js`, `fx-emit.js` | Image de référence et aperçu Emitter dans la vue du résultat |
+| `fx-fluid.js` | Nœud Fluid Sim (simulation de fumée et de feu) |
 | `docs/captures/` | Captures de l'outil v28 (accueil, flamme, glace RGBA, normal map de glace) |
 
 ## Fonctionnalités principales
