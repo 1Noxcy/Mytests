@@ -2096,7 +2096,7 @@ function openNodeMenu(cx, cy, id) {
     ...(sel.size > 1 ? [["Align top", "Shift+W", () => alignSel("top")], ["Align left", "Shift+A", () => alignSel("left")], ["Spread horizontally", "", () => alignSel("hspread")], ["Spread vertically", "", () => alignSel("vspread")]] : []),
     ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
     ...(P.kind !== "mesh" && DEFS[n.type].params.some(pf => pf.t === "range") ? [["Explore variations…", "Shift+V", () => { sel = new Set([id]); openVariations(); }]] : []),
-    ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
+    ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "Shift+R", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -2144,6 +2144,7 @@ window.addEventListener("keydown", e => {
   else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
   else if (k === "l" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openLibrary(); }
   else if (k === "v" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openVariations(); }
+  else if (k === "r" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); reseedSel(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
     const r = graph.getBoundingClientRect();
@@ -2669,6 +2670,13 @@ function libCaptureSoon(key) {
     setTimeout(tick, 150); };
   setTimeout(tick, 150);
 }
+/* Shift+R: a new random seed on every selected node that has one (or on the whole graph when nothing is selected) */
+function reseedSel() {
+  const ns = (sel.size ? [...sel].map(node) : P.nodes).filter(n => n && DEFS[n.type] && DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)));
+  if (!ns.length) return toast("No seed to change here.");
+  beginEdit(); ns.forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); }));
+  ns.forEach(m => markDown(m.id)); paramChanged(true); toast(`New seed on ${ns.length} node${ns.length > 1 ? "s" : ""} (Ctrl+Z to undo).`);
+}
 /* Variations explorer (Shift+V, IlluGen-style): 8 random takes on the selected node (new seed + its sliders nudged), rendered side by side; click one to keep it */
 function openVariations() {
   if (document.querySelector(".modal .lib")) return;
@@ -2803,6 +2811,7 @@ function showHelp() {
   <kbd>Ctrl + F</kbd><span>Find a node or a frame in the graph (Enter: next match)</span>
   <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
   <kbd>Shift + V</kbd><span>Variations: 8 random takes on the selected node, click one to keep it</span>
+  <kbd>Shift + R</kbd><span>New random seed on the selected nodes (or on the whole graph)</span>
   <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
   <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>

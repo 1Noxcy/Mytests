@@ -1707,3 +1707,21 @@ float st_scratch(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 800, y: 100, preview: true, p: OUT("black", [[0, "#0d2a44"], [0.4, "#5aa9d6"], [1, "#f4fbff"]]) }],
     links: [{ from: 3, fo: "out", to: 4, ti: "a" }, { from: 6, fo: "out", to: 4, ti: "b" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" }, { from: 5, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 24 (v74): ready-to-use normal map presets from the new generators ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
+  const NRM = s => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: s, ngreen: "dx", ntile: true, ramp: [[0, "#000000"], [1, "#ffffff"]] });
+  FP.rainRipplesNormal = () => ({ name: "Rain ripples normal map 4×4 (puddles, loop, tileable)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_ripple", x: 0, y: 0, preview: true, p: { n: 8, rad: 0.3, w: 0.05, waves: 2, str: 1, seed: 5 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: NRM(10) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  TP.paversNormal = () => ({ name: "Stone pavers normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [{ id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: NRM(8) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  TP.iceScratchNormal = () => ({ name: "Ice scratches normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [{ id: 1, type: "st_scratch", x: 0, y: 0, preview: true, p: { n: 80, len: 0.6, w: 0.0015, ang: 10, spread: 25, ivar: 0.7, soft: 0.5, seed: 9 } },
+      { id: 3, type: "oneminus", x: 280, y: 0, preview: true, p: {} },
+      { id: 2, type: "output", x: 540, y: 0, preview: true, p: NRM(3) }], links: [{ from: 1, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
+})();
