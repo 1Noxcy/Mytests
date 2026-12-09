@@ -383,6 +383,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="fx-erosion.js"></script>
 <script src="fx-curves.js"></script>
 <script src="fx-splash.js"></script>
+<script src="fx-tools.js"></script>
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
 <script src="mesh-view.js"></script>
@@ -670,7 +671,7 @@ const DEFS = {
     code: () => "0." }
 };
 const AF = window.AF || (window.AF = {});
-const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP };
+const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP, FXIN, FX_Q, FX_TILE };
 Object.values(DEFS).forEach(d => { d.domain = "texture"; });
 for (const [list, domain] of [[AF.textureNodeFactories || [], "texture"], [AF.meshNodeFactories || [], "mesh"]])
   list.forEach(f => { try { Object.entries(f(HELPERS)).forEach(([k, d]) => { DEFS[k] = Object.assign({ params: [], inputs: [], outputs: [], kw: "", desc: "" }, d, { domain }); }); } catch (e) { console.error("Extension nodes failed to load", e); } });
@@ -967,13 +968,14 @@ vec3 fxNormal(sampler2D s, vec2 uv, vec4 L, float str, float tile){ vec2 e=1./ve
   vec2 g=vec2((tr+2.*mr+br)-(tl+2.*ml+bl), (tl+2.*tc+tr)-(bl+2.*bc+br))/(8.*e);   // d(height)/d(uv)
   return normalize(vec3(-g*str/512., 1.)); }
 `;
+const FX_GLSL_ALL = FX_GLSL + "\n" + (AF.fxGlsl || []).join("\n");   // + filter helpers from modules (fx-tools.js)
 const FX_PRELUDE = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vUv; out vec4 outC;
 uniform float uT; uniform float uLoop;
 mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
-` + FX_GLSL;
-const PRELUDE = PRELUDE_BASE + "\n" + FX_GLSL + "\n" + (AF.textureGlsl || []).join("\n");
+` + FX_GLSL_ALL;
+const PRELUDE = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n" + (AF.textureGlsl || []).join("\n");
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
 function allocSlots() {

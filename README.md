@@ -2,7 +2,17 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 29** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 30** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v30 (outils de texture façon Substance / IlluGen, fichier `fx-tools.js`)
+
+- **Slope Blur** : étale une texture le long des pentes d'une autre (fumée en volutes, flammes, encre, fissures qui fondent). Modes Blur / Min / Max.
+- **Curl Flow** : la même chose tournée à 90°, qui fait tourbillonner autour des bosses d'un bruit (l'astuce curl noise d'IlluGen).
+- **Tile Sampler** : répartit une forme sur une grille avec position, taille, rotation, valeur et trous aléatoires ; toujours tileable.
+- **Round Corners** : arrondit les coins d'un masque (Edge Rounding d'IlluGen).
+- **Flow Map** : transforme un bruit en flowmap pour Unreal (RG, 0,5 = immobile, vert inversé pour Unreal).
+- **Mirror UV** et **Histogram Scan** (Position + Contrast, comme Substance).
+- 3 exemples Texture : « Wispy smoke (Slope Blur) », « Flowmap (curl noise, tileable) », « Bubbles (Tile Sampler) ».
 
 ## Nouveautés v29 (ergonomie façon Substance Designer / IlluGen)
 
