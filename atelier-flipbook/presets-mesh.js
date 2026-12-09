@@ -140,4 +140,31 @@
       N(5, "mxform", X(3), 80, { ty: 107 }),
       out(6, X(4), 80)],
     links: [L(1, 2), L(2, 4, "a"), L(3, 4, "b"), L(4, 5), L(5, 6)] });
+
+  /* ---- v80: meshes for the newer flipbooks (Tornado, Aura, Shield, Shards) ---- */
+  // open cone, wider at the top, twisted: put the Tornado flipbook or a panning streak texture on it
+  P.whirlwind = () => ({ name: "Whirlwind cone (twisted, for Tornado)", nodes: [
+      N(1, "mcylinder", X(0), 40, { rb: 18, rt: 90, h: 240, seg: 48, hseg: 24, sweep: 360, open: true, pivot: "base" }),
+      N(2, "mtwist", X(1), 40, { angle: 220, axis: "y" }),
+      N(3, "muvfade", X(2), 40, { ch: "1", fin: 0.12, fout: 0.3, fside: 0, curve: "smooth", range: "piece", write: "a", mult: true, inv: false }),
+      out(4, X(3), 40)],
+    links: [L(1, 2), L(2, 3), L(3, 4)] });
+  // straight open cylinder that narrows at the top and wobbles: Rising Aura / Heal flipbooks around a character
+  P.auraPillar = () => ({ name: "Aura pillar (wobbly, for Rising Aura)", nodes: [
+      N(1, "mcylinder", X(0), 40, { rb: 60, rt: 60, h: 180, seg: 48, hseg: 16, sweep: 360, open: true, pivot: "base" }),
+      N(2, "mtaper", X(1), 40, { axis: "y", s0: 1, s1: 0.7, ease: "out" }),
+      N(3, "mnoise", X(2), 40, { amount: 4, scale: 60, oct: 2, seed: 3, evo: 1, mode: "normal" }),
+      N(4, "muvfade", X(3), 40, { ch: "1", fin: 0.05, fout: 0.45, fside: 0, curve: "smooth", range: "piece", write: "a", mult: true, inv: false }),
+      out(5, X(4), 40)],
+    links: [L(1, 2), L(2, 3), L(3, 4), L(4, 5)] });
+  // half sphere for the Shield Impact (Hex) flipbook
+  P.shieldDome = () => ({ name: "Shield dome (half sphere, for Shield Impact)", nodes: [
+      N(1, "msphere", X(0), 40, { r: 120, seg: 48, rings: 24, cut: 0, sweep: 360, inside: false }),
+      out(2, X(1), 40)],
+    links: [L(1, 2)] });
+  // flat energy ring for Plasma Orb trails or Magic Circle rims
+  P.energyRing = () => ({ name: "Energy ring (thin torus, flat)", nodes: [
+      N(1, "mtorus", X(0), 40, { R: 80, r: 3, seg: 96, sides: 8, sweep: 360 }),
+      out(2, X(1), 40)],
+    links: [L(1, 2)] });
 })();
