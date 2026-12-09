@@ -863,3 +863,84 @@ float vg_sparkles(vec2 uv, vec4 A, vec4 B){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 12 (v51): Caustics, Vortex, Fireball ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* caustics: A = scale (whole = tiles), speed (whole = loops), line width, sharpness ; B = warp, seed, layers (1-2), 0 */
+float vg_caustics(vec2 uv, vec4 A, vec4 B){
+  float S=max(floor(A.x+0.5),1.), sp=floor(A.y+0.5), v=0.;
+  for(int l=0;l<2;l++){ if(float(l)>=B.z) break; float fl=float(l), Sl=S;
+    vec2 w=vec2(fbm(vec3(uv*Sl*0.75,uT*sp+fl*0.3),vec3(Sl*0.75,Sl*0.75,max(sp,1.)),3.,B.y+fl), fbm(vec3(uv*Sl*0.75+5.2,uT*sp+fl*0.3+0.5),vec3(Sl*0.75,Sl*0.75,max(sp,1.)),3.,B.y+fl+7.));
+    vec2 F=voronoi(uv*Sl+w*B.x, vec2(Sl), uT*sp+fl*0.5, B.y+fl*13.);
+    float e=1.-smoothstep(0., A.z, F.y-F.x); v+=pow(e,A.w)*(l==0?0.8:0.45); }
+  return clamp(v,0.,1.); }
+/* vortex: A = arms (whole), twist, speed (whole = loops), arm width ; B = inner, outer, noise, seed ; C = softness, 0,0,0 */
+float vg_vortex(vec2 uv, vec4 A, vec4 B, vec4 C){
+  vec2 p=uv-0.5; float r=length(p)*2., a=atan(p.y,p.x);
+  float arms=max(floor(A.x+0.5),1.), n=fbm(vec3(r*4.-uT*floor(A.z+0.5)*2., a/TAU*arms*2., 0.5), vec3(1e4, arms*2., 1e4), 3., B.w);
+  float s=fract((a/TAU)*arms + A.y*log(max(r,1e-3)) + uT*floor(A.z+0.5) + n*B.z);
+  float arm=1.-smoothstep(A.w*0.5, A.w*0.5+C.x+1e-3, abs(s-0.5));
+  float ring=smoothstep(B.x, B.x+C.x*2.+0.02, r)*(1.-smoothstep(B.y-0.25, B.y, r));
+  return clamp(arm*ring*(0.6+0.4*(1.-r)),0.,1.); }
+/* fireball over the life: A = start size, end size, detail, turbulence ; B = cool down, fade from, seed, rise ; out: x = heat (for the ramp), y = alpha */
+vec2 vg_fireball(vec2 uv, vec4 A, vec4 B){
+  float t=clamp(uT,0.,1.), e=1.-pow(1.-t,3.), r=mix(A.x,A.y,e);
+  vec2 p=uv-vec2(0.5,0.5+B.w*t); float F=max(A.z,1.);
+  float n=fbm(vec3(p*F/max(r*2.,0.05),t*1.5),vec3(1e4),4.,B.z), d=length(p)/max(r,1e-4)+n*A.w*0.8;
+  float dens=1.-smoothstep(0.78,1.,d);
+  float heat=dens*clamp(1.15-d*0.65+n*0.4,0.,1.)*(1.-smoothstep(0.,B.x,t)*0.85)+dens*0.1;
+  float alpha=dens*(1.-smoothstep(B.y,1.,t));
+  return vec2(clamp(heat,0.,1.), clamp(alpha,0.,1.)); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_caustics: { title: "Caustics", cat: "gen", anim: true, kw: "caustics water pool light underwater ripple caustiques eau piscine",
+        desc: "Underwater light network that tiles and loops (Scale and Speed are whole numbers). Two layers with different sizes give the classic shimmering pattern. Great on water decals, pools, magic floors.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("scale", "Scale", 1, 16, 1, 3, "Number of cells across (whole number, keeps the tiling)."), R("speed", "Speed", 0, 6, 1, 1, "Movement per loop (whole number)."),
+          R("width", "Line width", 0.02, 0.8, 0.005, 0.32, "Thickness of the bright lines."), R("sharp", "Sharpness", 0.5, 8, 0.1, 1.8, "Higher = thinner, crisper lines."),
+          R("warp", "Warp", 0, 1.5, 0.01, 0.45, "How wobbly the lines are."), R("layers", "Layers", 1, 2, 1, 2, "One or two overlapping networks."), R("seed", "Seed", 0, 99, 1, 3, "Another pattern.")],
+        code: c => `vg_caustics(vUv, vec4(${c.p("scale")},${c.p("speed")},${c.p("width")},${c.p("sharp")}), vec4(${c.p("warp")},${c.p("seed")},${c.p("layers")},0.))` },
+      vg_vortex: { title: "Vortex (Portal Swirl)", cat: "gen", anim: true, kw: "vortex portal swirl spiral whirlpool black hole tornado tourbillon spirale",
+        desc: "Spiral arms that turn around the center and fall in: portals, whirlpools, summoning circles, black holes. Arms and Speed are whole numbers so it loops.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("arms", "Arms", 1, 12, 1, 4, "Number of spiral arms."), R("twist", "Twist", -4, 4, 0.05, 1.2, "How tightly the arms curl. Negative = the other way."),
+          R("speed", "Speed", -6, 6, 1, 1, "Turns per loop (whole number)."), R("aw", "Arm width", 0.05, 1, 0.01, 0.45, "Width of each arm."),
+          R("soft", "Softness", 0, 0.5, 0.005, 0.12, "Edge softness of the arms and the ring."), R("inner", "Inner hole", 0, 0.8, 0.005, 0.12, "Empty center."),
+          R("outer", "Outer edge", 0.3, 1.4, 0.01, 1, "Where it fades out."), R("noise", "Noise", 0, 1, 0.01, 0.25, "Breaks up the arms."), R("seed", "Seed", 0, 99, 1, 1, "Another noise.")],
+        code: c => `vg_vortex(vUv, vec4(${c.p("arms")},${c.p("twist")},${c.p("speed")},${c.p("aw")}), vec4(${c.p("inner")},${c.p("outer")},${c.p("noise")},${c.p("seed")}), vec4(${c.p("soft")},0.,0.,0.))` },
+      vg_fireball: { title: "Fireball (Explosion)", cat: "gen", anim: true, kw: "fireball explosion blast boom fire burst explosion boule de feu",
+        desc: "A one-shot explosion over the life of the flipbook: a burst that swells, cools from hot to dark (Heat, for the Output ramp) and fades (Alpha). Plug Heat in Value and Alpha in Alpha.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Heat" }, { n: "alpha", t: "f", label: "Alpha" }],
+        params: [R("r0", "Start size", 0.01, 0.4, 0.005, 0.08, "Radius at the start."), R("r1", "End size", 0.1, 0.6, 0.005, 0.42, "Radius at the end."),
+          R("det", "Detail", 1, 12, 0.5, 3, "Size of the billows."), R("turb", "Turbulence", 0, 1.5, 0.01, 0.6, "How torn the outline is."),
+          R("cool", "Cool down", 0.1, 1, 0.01, 0.75, "When the fire has turned to smoke (part of the life)."), R("fade", "Fade from", 0, 1, 0.01, 0.55, "When it starts to vanish."),
+          R("rise", "Rise", -0.2, 0.4, 0.005, 0.08, "How far it drifts up."), R("seed", "Seed", 0, 99, 1, 5, "Another explosion.")],
+        code: c => { const e = `vg_fireball(vUv, vec4(${c.p("r0")},${c.p("r1")},${c.p("det")},${c.p("turb")}), vec4(${c.p("cool")},${c.p("fade")},${c.p("seed")},${c.p("rise")}))`; return { out: `${e}.x`, alpha: `${e}.y` }; } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.waterCaustics = () => ({ name: "Water caustics 4×4 (loop, tiles)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 15, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_caustics", x: 0, y: 0, preview: true, p: { scale: 3, speed: 1, width: 0.32, sharp: 1.8, warp: 0.45, layers: 2, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#2a8fb0"], [1, "#e8fbff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.portalVortex = () => ({ name: "Portal vortex 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_vortex", x: 0, y: 0, preview: true, p: { arms: 4, twist: 1.2, speed: 1, aw: 0.45, soft: 0.12, inner: 0.12, outer: 1, noise: 0.25, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.45, "#4b1fb0"], [0.8, "#3fe0c8"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.fireballBlast = () => ({ name: "Fireball explosion 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_fireball", x: 0, y: 0, preview: true, p: { r0: 0.08, r1: 0.42, det: 3, turb: 0.6, cool: 0.75, fade: 0.55, rise: 0.08, seed: 5 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.03, alphaMode: "color", acut: 0, ramp: [[0, "#1a1512"], [0.25, "#4a2a18"], [0.55, "#e0420e"], [0.8, "#ffb03a"], [1, "#fff6d8"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "alpha", to: 2, ti: "alpha" }] });
+})();
