@@ -181,7 +181,7 @@ void main(){
     }
   }
   const W4 = { r: [1, 0, 0, 0], g: [0, 1, 0, 0], b: [0, 0, 1, 0], a: [0, 0, 0, 1], lum: [0.2126, 0.7152, 0.0722, 0], one: [0, 0, 0, 0] };
-  function outMode() { const P = AF.app && AF.app.P; const o = P && P.nodes && P.nodes.find(n => n.type === "output"); return o && o.p ? o.p.alphaMode : "color"; }
+  function outMode() { const P = AF.app && AF.app.P; const o = AF.app && AF.app.outputNode ? AF.app.outputNode() : P && P.nodes && P.nodes.find(n => n.type === "output"); return o && o.p ? o.p.alphaMode : "color"; }
   const autoAlpha = () => { const m = outMode(); return m === "color" ? "a" : m === "normal" ? "one" : "lum"; };   // Color + alpha → A; on black / grayscale → the value itself
   const chOf = (k, auto) => k === "auto" ? auto : k;
   const FR = []; const lin = h => hexRgb(h).map(v => Math.pow(v / 255, 2.2));

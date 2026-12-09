@@ -2,7 +2,16 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 28** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 29** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v29 (ergonomie façon Substance Designer / IlluGen)
+
+- **Bibliothèque rangée** : la recherche de nodes suit l'ordre des catégories ; Splash, Voronoi, Grid, Twirl… sont avec les autres générateurs au lieu de catégories en double en bas de la liste.
+- **Sortie claire** : le node de sortie s'appelle « Flipbook Output » dans l'onglet Flipbook et « Texture Output » dans l'onglet Texture.
+- **Plusieurs sorties par graphe** (comme Substance) : ajoute un autre Output (clic droit → Output), donne-lui un nom (N, M, Layers…). Cliquer sur un Output l'affiche dans les vues ; l'export enregistre le principal + les autres dans un .zip (`T_Nom_Layers.png`, `T_Nom_N.png`). L'exemple « Ice floor layers » sort maintenant le RGBA **et** la normal map.
+- **Cadres** (frames) : sélectionne des nodes et appuie sur **C**. La barre de titre déplace le cadre et son contenu, double-clic pour renommer, pastille pour la couleur, coin pour redimensionner.
+- **Lâcher un node sur un fil** : un node sans lien est inséré sur le fil (le fil s'éclaire pendant le glisser).
+- **Tab** ouvre la recherche de nodes sous la souris (en plus du clic droit).
 
 ![Onglet Flipbook avec l'exemple Flame](docs/captures/onglet-flipbook-flamme.png)
 

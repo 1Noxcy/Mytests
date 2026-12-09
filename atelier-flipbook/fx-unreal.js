@@ -95,7 +95,7 @@
   const mvInfo = () => safe(() => AF.motionvec && typeof AF.motionvec.info === "function" ? (i => i && i.generated !== false ? liveInfo(i) : null)(AF.motionvec.info()) : null);
   const live = i => !!i && i.active !== false;
   const P = () => AF.app && AF.app.P;
-  const outNode = () => { const p = P(); return p && p.nodes ? p.nodes.find(n => n.type === "output") : null; };
+  const outNode = () => { const a = AF.app, p = P(); if (a && a.outputNode) return a.outputNode(); return p && p.nodes ? p.nodes.find(n => n.type === "output") : null; };   // the output shown (a graph can have several)
   const alphaMode = () => { const o = outNode(); return (o && o.p && o.p.alphaMode) || "color"; };
   function detect() {
     const p = P() || {}, img = p.output === "image";
@@ -359,7 +359,7 @@
       async finish(png, o) {
         o = o || {};
         const ctx = Object.assign(extraCtx(), { cell: o.cell || +sz.value, quality: o.quality || +qq.value, png });
-        const nm = ctx.name, kind = ctx.kind, files = [{ name: nm + ".png", blob: png, kind }];
+        const sfx = safe(() => AF.app.outputSuffix()) || "", nm = sfx ? ctx.name + "_" + sfx : ctx.name, kind = ctx.kind, files = [{ name: nm + ".png", blob: png, kind }];
         const ids = chosen(), list = extras().filter(x => ids.includes(x.id));
         for (const x of list) {
           if (o.job && o.job.abort) throw new Error("cancelled");
@@ -370,10 +370,10 @@
           const meta = [];
           for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
           const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
-          files.push({ name: nm + "_Unreal.txt", data: sh.txt }, { name: nm + "_unreal.json", data: sh.json });
+          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json });
         }
         setLast(st.prof.id);
-        const out = files.length > 1 ? { name: nm + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
+        const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
         AF.unreal._last = { name: out.name, files: files.map(f => f.name), blob: out.blob };
         return out;
       }

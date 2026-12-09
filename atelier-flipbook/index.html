@@ -95,6 +95,20 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .node.drop-target { border-color: var(--line-2); box-shadow: 0 0 0 2px rgba(255,255,255,.08), 0 14px 30px -14px rgba(0,0,0,.9); }
 .pin.f { --pc: var(--pin-f); } .pin.v { --pc: var(--pin-v); } .pin.m { --pc: var(--pin-m); } .pin.c { --pc: var(--pin-c); }
 .nprev { display: block; margin: 0 8px 8px; border-radius: 9px; width: calc(100% - 16px); aspect-ratio: 1 / 1; background: #000; }
+.nhead .ochip { font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--fg); background: rgba(0,0,0,.28); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+.nhead .oshown { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--mint); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; }
+.node.out-off { opacity: .78; }
+.node.out-off .nhead { filter: saturate(.5); }
+.wires .lk.ins .vis { stroke-opacity: 1; stroke-width: 5; stroke-dasharray: 7 5; }
+.gframe { position: absolute; border: 1.5px solid color-mix(in srgb, var(--fc) 50%, transparent); background: color-mix(in srgb, var(--fc) 6%, transparent); border-radius: 16px; pointer-events: none; }
+.gframe .fh { pointer-events: auto; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-radius: 14px 14px 0 0; cursor: grab; background: color-mix(in srgb, var(--fc) 18%, transparent); }
+.gframe .ft { flex: 1; min-width: 0; font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; border-radius: 6px; padding: 1px 4px; }
+.gframe .ft[contenteditable=true] { background: var(--field); cursor: text; box-shadow: 0 0 0 1px var(--accent-line); text-overflow: clip; }
+.gframe .fb { background: none; border: 0; color: var(--muted); cursor: pointer; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; padding: 0; font-size: 15px; }
+.gframe .fb:hover { background: rgba(0,0,0,.3); color: var(--fg); }
+.gframe .fb .sw { width: 11px; height: 11px; border-radius: 50%; background: var(--fc); }
+.gframe .fr { pointer-events: auto; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; border-radius: 0 0 14px 0; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--fc) 45%, transparent) 55%); }
+#frames { position: absolute; left: 0; top: 0; }
 .marquee { position: absolute; border: 1px solid var(--accent); background: rgba(154,136,255,.1); border-radius: 4px; pointer-events: none; }
 .gtools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; flex-wrap: wrap; }
 .gtools .btn { background: rgba(29,33,48,.92); backdrop-filter: blur(6px); }
@@ -319,7 +333,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
   <section class="graphwrap card" aria-label="Node editor">
     <div class="graph" id="graph">
-      <div class="world" id="world"><svg class="wires" id="wires"></svg><div id="nodes"></div></div>
+      <div class="world" id="world"><div id="frames"></div><svg class="wires" id="wires"></svg><div id="nodes"></div></div>
     </div>
     <div class="gtools">
       <button class="btn" id="addNodeBtn" data-tip="Search and add a node (same as right-click).">+ Node</button>
@@ -640,7 +654,7 @@ const DEFS = {
       return c.out([S1, M1], `fxDistort(${c.tx(S1)}, ${c.tx(M1)}, vUv, vec4(${c.p("strength")},${c.p("angle")},${c.p("mode")},0.), ${c.p("tile")})`);
     } },
 
-  output: { title: "Flipbook Output", cat: "out", kw: "output result final sortie", desc: "Whatever is plugged in here becomes the flipbook. Set the levels, color ramp and alpha here.",
+  output: { title: "Output", cat: "out", kw: "output result final sortie texture flipbook export map usage normal mask base color", desc: "Whatever is plugged in here is what you export: the flipbook in the Flipbook tab, the texture in the Texture tab. Set the levels, color ramp and alpha here. Like Substance Designer, a graph can have several outputs (e.g. a mask and its normal map): click one to show it, and Export saves them all.",
     inputs: [{ n: "value", t: "f", label: "Value" }, { n: "alpha", t: "f", label: "Alpha (optional)" }, { n: "rgba", t: "c4", label: "Packed RGBA" }], outputs: [],
     params: [R("lo","Low threshold",0,1,0.005,0,"Values below this become fully transparent (or black)."),
       R("hi","High threshold",0,1,0.005,1,"Values above this get the brightest ramp color. Bring both thresholds close for a sharp, stylized edge."),
@@ -651,7 +665,8 @@ const DEFS = {
       R("acut","Hard alpha",0,0.9,0.005,0,"Above 0, the alpha becomes a clean opaque cut-out at this value (toon look), and the ramp colors the inside.",{ when: p => p.alphaMode !== "gray" && p.alphaMode !== "normal" }),
       R("nstr","Normal strength",0,64,0.1,8,"How tall the bumps look: the height of a value of 1, in pixels of a 512 px frame. 4 to 16 is a good start.",{ when: p => p.alphaMode === "normal" }),
       S("ngreen","Green channel",[["dx","DirectX (Y−) · Unreal"],["gl","OpenGL (Y+) · Unity, Blender"]],"dx","Which way green points. Unreal Engine uses DirectX (Y−): keep it for Unreal. If the lighting looks upside down, use the other one (or tick Flip Green Channel in Unreal).",{ when: p => p.alphaMode === "normal" }),
-      C("ntile","Tileable",false,"Computes the slopes across the frame borders, for seamless textures and tileable flipbooks. Output → Seamless turns it on automatically.",{ when: p => p.alphaMode === "normal" }), { t: "ramp" }],
+      C("ntile","Tileable",false,"Computes the slopes across the frame borders, for seamless textures and tileable flipbooks. Output → Seamless turns it on automatically.",{ when: p => p.alphaMode === "normal" }),
+      { k: "oname", t: "text", label: "Output name", def: "", tip: "Name of this output, added at the end of the exported file (T_Ice_Normal.png). Empty = automatic from the mode: N for a normal map, M for a mask, Color otherwise. Only used when the graph has more than one output." }, { t: "ramp" }],
     code: () => "0." }
 };
 const AF = window.AF || (window.AF = {});
@@ -692,6 +707,8 @@ function normalize(d) {
   Object.keys(d.other).forEach(k => { if (d.other[k]) normalizeGraph(d.other[k], k); });
   uid = Math.max(0, ...d.nodes.map(n => n.id), ...Object.values(d.other).flatMap(g => g ? g.nodes.map(n => n.id) : [])) + 1;
   ensureOutput(d, d.kind);
+  d.activeOut = Number.isFinite(+d.activeOut) ? +d.activeOut : null;
+  d.frames = cleanFrames(d.frames); Object.keys(d.other).forEach(k => { if (d.other[k]) d.other[k].frames = cleanFrames(d.other[k].frames); });
   return d;
 }
 /* Every value read from a project file is checked against its field type (protects innerHTML and the shaders) */
@@ -732,9 +749,9 @@ function switchTab(tab) {
   if (kind === P.kind && (kind === "mesh" || (tab === "image") === (P.output === "image"))) return;
   beginEdit();
   if (kind !== P.kind) {
-    P.other[P.kind] = { nodes: P.nodes, links: P.links, view: { ...view } };
+    P.other[P.kind] = { nodes: P.nodes, links: P.links, frames: P.frames || [], view: { ...view } };
     const g = P.other[kind] || defaultGraph(kind);
-    P.nodes = g.nodes; P.links = g.links; delete P.other[kind];
+    P.nodes = g.nodes; P.links = g.links; P.frames = cleanFrames(g.frames); delete P.other[kind];
     P.kind = kind; ensureOutput(P, kind); sel.clear(); previewId = null;
     if (g.view) Object.assign(view, g.view); else requestAnimationFrame(() => fitAll(false));
     applyView();
@@ -1286,7 +1303,26 @@ const sheetDims = () => ({ W: GC() * P.cell, H: GR() * P.cell });
 let INTERNAL_MAX = 2048;
 const effSS = q => Math.max(1, Math.min(q, Math.floor(INTERNAL_MAX / P.cell)));
 let lastSS = 1, outErr = null;
-function outputNode() { return P.kind === "texture" ? P.nodes.find(n => n.type === "output") : null; }
+/* Outputs (Substance Designer style): a texture graph can have several Output nodes. The active one is shown in the result views;
+   Export saves the active one plus the others (as extra files). The node is called "Flipbook Output" or "Texture Output" after the tab. */
+let forcedOut = null;   // export of another output
+const texOutputs = () => P.kind === "texture" ? P.nodes.filter(n => n.type === "output") : [];
+function outputNode() {
+  if (P.kind !== "texture") return null;
+  const outs = texOutputs();
+  return (forcedOut != null && outs.find(n => n.id === forcedOut)) || outs.find(n => n.id === P.activeOut) || outs[0] || null;
+}
+const outTitle = () => (P.output === "image" ? "Texture" : "Flipbook") + " Output";
+function outSuffix(n) {   // unique, file-safe name of an output
+  const outs = texOutputs(), auto = o => o.p.alphaMode === "normal" ? "N" : o.p.alphaMode === "gray" ? "M" : "Color";
+  const clean = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24);
+  const base = o => clean(o.p.oname) || auto(o), mine = base(n), same = outs.filter(o => base(o) === mine);
+  return same.length > 1 ? mine + (same.indexOf(n) + 1) : mine;
+}
+function setActiveOut(id) {
+  const n = node(id); if (!n || n.type !== "output" || P.activeOut === id) return;
+  P.activeOut = id; previewId = null; version++; renderNodes(); updateHint(); schedulePersist();
+}
 /* Planche : rendu progressif, image courante d'abord, toujours au lissage final (pas d'alternance brouillon / final) */
 let version = 0, structVer = 0, cellVer = [], sheetKey = "", frontKey = "", cellsPerTick = 4, mainPending = false;   // mainPending: the sheet's own shaders are still compiling
 const front = document.createElement("canvas"), fctx = front.getContext("2d");
@@ -1294,14 +1330,15 @@ let outCache = { key: "", built: null }, previewId = null;
 const previewTarget = () => (previewId && node(previewId) && node(previewId).type !== "output") ? node(previewId) : null;
 const sheetSig = () => `${GC()}x${GR()}@${P.cell}q${effSS(P.quality || 2)}t${isImg() ? P.stillT : ""}`;
 function outBuilt() {
-  const pn = previewTarget(), out = outputNode(), key = structVer + ":" + (pn ? pn.id : "out");
+  const pn = previewTarget(), out = outputNode(), key = structVer + ":" + (pn ? pn.id : "out" + (out ? out.id : ""));
   if (outCache.key !== key) outCache = { key, built: pn ? genSource(pn.id, "preview") : (out ? genSource(out.id, "final") : null) };
   return outCache.built;
 }
 function setPreview(id) {
   if (P.kind === "mesh") { if (AF.meshView && AF.meshView.setPreview) AF.meshView.setPreview(id); return; }
   const n = id != null ? node(id) : null;
-  const next = n && n.type !== "output" && previewId !== id ? id : null;
+  if (n && n.type === "output") { setActiveOut(id); if (previewId) { previewId = null; version++; updatePreviewUI(); } return; }
+  const next = n && previewId !== id ? id : null;
   if (next === previewId) return;
   previewId = next; version++; updatePreviewUI();
 }
@@ -1358,7 +1395,7 @@ function pumpSheet(budget) {
   return all;
 }
 function flushSheet() {
-  ensureSheet(); const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the Flipbook Output.");
+  ensureSheet(); const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the " + outTitle() + ".");
   syncRamp(M, c.out);
   for (let f = 0; f < frameCount(); f++) if (cellVer[f] !== version) renderCell(f, c);
 }
@@ -1418,6 +1455,7 @@ function pumpThumbs(ts) {
     if (!prog || !progs) continue;
     const phys = runPlan(T, built, progs, t, data, TH);
     if (phys) { tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(0, 0, TH, TH); }
+    if (n.type === "output") syncRamp(T, n);   // several outputs: each one has its own ramp
     tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT);
     bindCommon(T, prog, t, data, built.samplers);
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
@@ -1431,10 +1469,55 @@ function pumpThumbs(ts) {
   if (drawn) gpuMark(T, newProgs > 0);
 }
 
+/* ======================= Frames (Substance Designer / Unreal comment boxes) ======================= */
+const FCOL = ["var(--accent)", "var(--mint)", "var(--c-coord)", "var(--c-blend)", "var(--c-time)", "var(--c-fx)"];
+function cleanFrames(fr) {
+  return (Array.isArray(fr) ? fr : []).filter(f => f && typeof f === "object").slice(0, 200).map((f, i) => ({
+    id: /^[a-z0-9]{1,24}$/i.test(f.id) ? f.id : "f" + i + Math.random().toString(36).slice(2, 7),
+    x: Math.round(+f.x || 0), y: Math.round(+f.y || 0), w: Math.max(160, Math.min(20000, Math.round(+f.w || 400))), h: Math.max(80, Math.min(20000, Math.round(+f.h || 300))),
+    title: String(f.title == null ? "Frame" : f.title).slice(0, 60), color: Math.max(0, Math.min(FCOL.length - 1, Math.round(+f.color || 0))) }));
+}
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderFrames() {
+  if (!P.frames) P.frames = [];
+  $("frames").innerHTML = P.frames.map(f => `<div class="gframe" data-id="${f.id}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px;--fc:${FCOL[f.color]}">
+    <div class="fh" data-tip="Drag to move the frame and every node inside. Double-click the title to rename."><span class="ft">${escH(f.title)}</span><button class="fb" data-fact="col" aria-label="Frame color" title="Change color"><span class="sw"></span></button><button class="fb" data-fact="del" aria-label="Delete frame" title="Delete the frame (its nodes stay)">×</button></div><div class="fr" title="Resize"></div></div>`).join("");
+}
+function frameSel() {
+  const ns = [...sel].map(node).filter(Boolean);
+  if (!ns.length) return toast("Select nodes first, then press C to put them in a frame.");
+  beginEdit();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ns.forEach(n => { const el = nodeEls.get(n.id), h = el ? el.offsetHeight : 120; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + NODE_W(n)); y1 = Math.max(y1, n.y + h); });
+  const pad = 26, f = { id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: x0 - pad, y: y0 - pad - 32, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 + 32, title: "Frame", color: P.frames.length % FCOL.length };
+  P.frames.push(f); renderFrames(); schedulePersist(); editFrameTitle(f.id);
+}
+function editFrameTitle(id) {
+  const t = document.querySelector(`.gframe[data-id="${id}"] .ft`), f = P.frames.find(x => x.id === id); if (!t || !f) return;
+  const before = f.title; t.contentEditable = "true"; t.focus();
+  const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  let done = false;
+  const end = keep => { if (done) return; done = true; t.contentEditable = "false"; const v = t.textContent.trim().slice(0, 60);
+    if (keep && v && v !== before) { beginEdit(); f.title = v; schedulePersist(); } renderFrames(); };
+  t.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); end(true); } else if (e.key === "Escape") { e.preventDefault(); end(false); } });
+  t.addEventListener("blur", () => end(true), { once: true });
+}
+const nodesIn = f => P.nodes.filter(n => n.x >= f.x - 4 && n.y >= f.y - 4 && n.x < f.x + f.w && n.y < f.y + f.h);
+/* Drop a free node on a wire: it is inserted in between (Unreal / Substance behavior) */
+function insertOnWire(id, l) {
+  const n = node(id), d = DEFS[n.type], a = node(l.from), b = node(l.to); if (!a || !b) return false;
+  const tOut = outType(a, l.fo), tIn = (DEFS[b.type].inputs.find(i => i.n === l.ti) || {}).t;
+  const inp = d.inputs.find(i => i.t === tOut) || d.inputs.find(i => compat(i.t, tOut)), out = d.outputs.find(o => o.t === tIn) || d.outputs.find(o => compat(o.t, tIn));
+  if (!inp || !out) { toast("This node can't go on this wire: its pins don't fit."); return false; }
+  P.links = P.links.filter(x => x !== l);
+  P.links.push({ from: l.from, fo: l.fo, to: id, ti: inp.n }, { from: id, fo: out.n, to: l.to, ti: l.ti });
+  structChanged([id]); toast(`${DEFS[n.type].title} inserted on the wire`); return true;
+}
+
 /* ======================= Éditeur de nodes ======================= */
 const graph = $("graph"), world = $("world"), wiresSvg = $("wires"), nodesEl = $("nodes");
 const nodeEls = new Map();
-const NODE_W = n => Math.max(n.type === "output" ? 210 : (n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176), DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
+const NODE_W = n => n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
 const ROWS = n => Math.max(DEFS[n.type].inputs.length, DEFS[n.type].outputs.length, 1);
 const pinPos = (n, side, name) => {
   const d = DEFS[n.type], list = side === "in" ? d.inputs : d.outputs;
@@ -1445,12 +1528,17 @@ const PIN_COLOR = Object.assign({ f: "#5fe0c4", v: "#f2b35a", m: "#ff9fd0", c: "
 const compat = (a, b) => a === b || ((a === "f" || a === "v") && (b === "f" || b === "v"));
 function fmt(v) { return Math.abs(v) >= 10 ? v.toFixed(0) : (+v).toFixed(2).replace(/\.?0+$/, "") || "0"; }
 
-const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0);
+const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0) + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
+const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].title;
+function nodeChip(n) { return n.type === "output" && texOutputs().length > 1 ? outSuffix(n) : ""; }
 function buildNodeEl(n) {
   const d = DEFS[n.type], el = document.createElement("div");
   el.className = "node"; el.dataset.id = n.id; el.dataset.sig = nodeSig(n);
   el.style.cssText = `width:${NODE_W(n)}px;--cat:${CATS[d.cat].color}`;
-  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${d.title}</span>${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
+  const multi = n.type === "output" && texOutputs().length > 1, shown = multi && outputNode() === n;
+  if (multi) el.classList.toggle("out-off", !shown);
+  const chip = nodeChip(n).replace(/[<>&"]/g, ""), extra = multi ? `<span class="ochip" title="Exported as …_${chip}.png">${chip}</span>${shown ? `<span class="oshown" title="This output is the one shown in the result views">Shown</span>` : ""}` : "";
+  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${nodeTitle(n)}</span>${extra}${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
   for (let i = 0; i < rows; i++) {
     const inp = d.inputs[i], out = d.outputs[i];
     h += `<div class="nrow">`;
@@ -1490,7 +1578,7 @@ function renderNodes() {
     updatePins(n, el); seen.add(n.id);
   }
   for (const [id, el] of [...nodeEls]) if (!seen.has(id)) { el.remove(); nodeEls.delete(id); thumbCtx.delete(id); thumbSrc.delete(id); }
-  renderWires(); updatePreviewUI();
+  renderFrames(); renderWires(); updatePreviewUI();
 }
 let tempWire = null, wireGs = [], tempPath = null, wiresFor = null, wiresLen = -1;
 function bez(a, b) { const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5); return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`; }
@@ -1564,7 +1652,7 @@ if (coarse.addEventListener) coarse.addEventListener("change", () => updateHint(
 function updateHint() {
   const out = outputNode(); const linked = out && (linkTo(out.id, "value") || linkTo(out.id, "rgba"));
   const touch = coarse.matches;
-  $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${DEFS.output.title}” to see it.`
+  $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${outTitle()}” to see it.`
     : touch ? "+ Node: add · Drag a pin: connect · Tap a node: edit · Drag: pan · Pinch: zoom"
     : P.kind === "mesh" ? "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it in 3D · Wheel: zoom · Right-drag: pan"
     : "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan";
@@ -1574,14 +1662,16 @@ function addNode(type, x, y, p) {
   P.nodes.push(n); return n;
 }
 function deleteSel() {
-  const ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput && node(id).type !== "output");
-  if (!ids.length) { if (sel.size) toast("The output node cannot be deleted."); return; }
+  let ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput);
+  const outs = texOutputs(), goneOuts = ids.filter(id => node(id).type === "output");
+  if (outs.length && goneOuts.length === outs.length) { const keep = outputNode() || outs[0]; ids = ids.filter(id => id !== keep.id); toast("A graph keeps at least one output."); }
+  if (!ids.length) { if (sel.size && !goneOuts.length) toast("The output node cannot be deleted."); return; }
   beginEdit(); P.nodes = P.nodes.filter(n => !ids.includes(n.id)); P.links = P.links.filter(l => !ids.includes(l.from) && !ids.includes(l.to));
   ids.forEach(id => sel.delete(id)); structChanged();
 }
 let clipboard = null;
 function copySel(cut) {
-  const ids = [...sel].filter(id => node(id) && node(id).type !== "output" && !DEFS[node(id).type].isOutput); if (!ids.length) return;
+  const ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput); if (!ids.length) return;
   clipboard = { nodes: ids.map(id => JSON.parse(JSON.stringify(node(id)))), links: P.links.filter(l => ids.includes(l.from) && ids.includes(l.to)).map(l => ({ ...l })) };
   toast(`${ids.length} node${ids.length > 1 ? "s" : ""} ${cut ? "cut" : "copied"}`);
   if (cut) deleteSel();
@@ -1603,6 +1693,7 @@ function duplicateSel() { const keep = clipboard; copySel(false); if (clipboard)
 let drag = null, mouse = { x: 0, y: 0 }, keysDown = new Set();
 graph.addEventListener("contextmenu", e => e.preventDefault());
 graph.addEventListener("pointerdown", e => {
+  if (e.target.isContentEditable) return;   // typing a frame title
   closeMenus(e);
   const pinEl = e.target.closest(".pin"), nodeEl = e.target.closest(".node"), lkEl = e.target.closest && e.target.closest(".lk"), w = toWorld(e.clientX, e.clientY);
   graph.setPointerCapture(e.pointerId);
@@ -1624,7 +1715,17 @@ graph.addEventListener("pointerdown", e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) { if (sel.has(id) && !e.shiftKey) sel.delete(id); else sel.add(id); }
     else if (!sel.has(id)) { sel.clear(); sel.add(id); }
     selectionChanged();
+    if (node(id).type === "output") setActiveOut(id);
     drag = { kind: "move", sx: w.x, sy: w.y, start: [...sel].map(k => ({ id: k, x: node(k).x, y: node(k).y })), moved: false };
+    const dn = DEFS[node(id).type]; drag.free = sel.size === 1 && dn.inputs.length > 0 && dn.outputs.length > 0 && !P.links.some(l => l.from === id || l.to === id);   // can be dropped on a wire
+    return;
+  }
+  const frEl = e.target.closest && e.target.closest(".gframe"), fr = frEl && (P.frames || []).find(x => x.id === frEl.dataset.id);
+  if (fr) {
+    if (e.target.closest("[data-fact=del]")) { beginEdit(); P.frames = P.frames.filter(x => x !== fr); renderFrames(); schedulePersist(); return; }
+    if (e.target.closest("[data-fact=col]")) { beginEdit(); fr.color = (fr.color + 1) % FCOL.length; renderFrames(); schedulePersist(); return; }
+    if (e.target.closest(".fr")) { drag = { kind: "fresize", f: fr, el: frEl, sx: w.x, sy: w.y, w0: fr.w, h0: fr.h, moved: false }; return; }
+    drag = { kind: "frame", f: fr, el: frEl, sx: w.x, sy: w.y, fx: fr.x, fy: fr.y, start: nodesIn(fr).map(n => ({ id: n.id, x: n.x, y: n.y })), moved: false };
     return;
   }
   // zone vide
@@ -1682,6 +1783,20 @@ graph.addEventListener("pointermove", e => {
     const dx = w.x - drag.sx, dy = w.y - drag.sy;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
     if (drag.moved) { drag.start.forEach(s => { const n = node(s.id); n.x = Math.round(s.x + dx); n.y = Math.round(s.y + dy); const el = nodeEls.get(s.id); el.style.left = n.x + "px"; el.style.top = n.y + "px"; }); updateWires(drag.ids || (drag.ids = new Set(drag.start.map(s => s.id)))); }
+    if (drag.moved && drag.free) {   // highlight the wire the node would be inserted on
+      const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains("hit")), g = hit ? hit.parentNode : null;
+      if (drag.insG !== g) { if (drag.insG) drag.insG.classList.remove("ins"); if (g) g.classList.add("ins"); drag.insG = g; }
+    }
+  } else if (drag.kind === "frame") {
+    const dx = w.x - drag.sx, dy = w.y - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
+    if (drag.moved) { const f = drag.f; f.x = Math.round(drag.fx + dx); f.y = Math.round(drag.fy + dy); drag.el.style.left = f.x + "px"; drag.el.style.top = f.y + "px";
+      drag.start.forEach(s => { const n = node(s.id); n.x = Math.round(s.x + dx); n.y = Math.round(s.y + dy); const el = nodeEls.get(s.id); el.style.left = n.x + "px"; el.style.top = n.y + "px"; });
+      if (drag.start.length) updateWires(drag.ids || (drag.ids = new Set(drag.start.map(s => s.id)))); }
+  } else if (drag.kind === "fresize") {
+    const dx = w.x - drag.sx, dy = w.y - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
+    if (drag.moved) { const f = drag.f; f.w = Math.max(160, Math.round(drag.w0 + dx)); f.h = Math.max(80, Math.round(drag.h0 + dy)); drag.el.style.width = f.w + "px"; drag.el.style.height = f.h + "px"; }
   } else if (drag.kind === "wire") updateTemp(w, e);
   else if (drag.kind === "box") {
     let m = graph.querySelector(".marquee"); if (!m) { m = document.createElement("div"); m.className = "marquee"; graph.appendChild(m); }
@@ -1699,7 +1814,10 @@ graph.addEventListener("pointerup", e => {
   const m = graph.querySelector(".marquee"); if (m) m.remove();
   if (d.kind === "pan" && !d.moved && d.button === 2) {
     if (d.nodeId) openNodeMenu(e.clientX, e.clientY, d.nodeId); else openSearch(e.clientX, e.clientY, null);
-  } else if (d.kind === "move") { if (d.moved) schedulePersist(); }
+  } else if (d.kind === "move") {
+    if (d.insG) { d.insG.classList.remove("ins"); const l = P.links[+d.insG.dataset.i]; if (l && insertOnWire(d.start[0].id, l)) return; }
+    if (d.moved) schedulePersist();
+  } else if (d.kind === "frame" || d.kind === "fresize") { if (d.moved) schedulePersist(); }
   else if (d.kind === "box") { selectionChanged(); }
   else if (d.kind === "wire") {
     tempWire = null;
@@ -1719,6 +1837,7 @@ graph.addEventListener("pointerup", e => {
 });
 graph.addEventListener("dblclick", e => {
   const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // le graphe capture la souris : on retrouve l'élément sous le curseur
+  const fh = t.closest && !t.closest(".node") && t.closest(".gframe .fh"); if (fh && !t.closest("[data-fact]")) { editFrameTitle(fh.parentNode.dataset.id); return; }
   const el = t.closest && t.closest(".node"); if (!el || t.closest(".pin") || t.closest("[data-act]")) return;
   setPreview(+el.dataset.id);
 });
@@ -1744,11 +1863,14 @@ function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase
 function filterSearch() {
   const q = norm($("searchIn").value.trim()), wire = searchState.wire;
   const items = Object.entries(DEFS).filter(([t, d]) => {
-    if (t === "output" || d.isOutput || d.domain !== P.kind) return false;
+    if (d.isOutput || d.domain !== P.kind) return false;
     if (wire && wire.fromSide === "out" && !d.inputs.some(i => compat(i.t, wire.t))) return false;
     if (wire && wire.fromSide === "in" && !d.outputs.some(o => compat(o.t, wire.t))) return false;
     const hay = norm(d.title + " " + d.kw + " " + CATS[d.cat].name); return !q || q.split(/\s+/).every(w => hay.includes(w));
   });
+  if (!q) {   // catalog order = category order: nodes added by extension files (Splash, Voronoi…) join their own category instead of a second one at the bottom
+    const ord = Object.keys(CATS); items.sort((a, b) => ord.indexOf(a[1].cat) - ord.indexOf(b[1].cat));
+  }
   if (q) {   // title matches first ("voronoi" → Voronoi Cells before Noise), keywords after; stable sort keeps the catalog order
     const w0 = q.split(/\s+/)[0], rank = d => { const t = norm(d.title); return t.startsWith(q) ? 0 : t.split(/[^a-z0-9]+/).some(w => w.startsWith(w0)) ? 1 : t.includes(q) ? 2 : 3; };
     items.sort((a, b) => rank(a[1]) - rank(b[1]));
@@ -1757,7 +1879,7 @@ function filterSearch() {
   let html = "", lastCat = null;
   items.forEach(([t, d], i) => {
     if (!q && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
-    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
+    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${t === "output" ? outTitle() : d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
   });
   $("searchList").innerHTML = html || `<li class="cat">No node found</li>`;
   const on = $("searchList").querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
@@ -1778,7 +1900,7 @@ function spawnFromSearch(t) {
     if (st.wire.fromSide === "out") { const inp = d.inputs.find(i => i.t === st.wire.t) || d.inputs.find(i => compat(i.t, st.wire.t)); if (inp) connect(st.wire.node, st.wire.pin, n.id, inp.n); }
     else { const o = d.outputs.find(o => o.t === st.wire.t) || d.outputs.find(o => compat(o.t, st.wire.t)); n.x -= NODE_W(n) + 20; if (o) connect(n.id, o.n, st.wire.node, st.wire.pin); }
   }
-  sel = new Set([n.id]); structChanged();
+  sel = new Set([n.id]); if (t === "output") P.activeOut = n.id; structChanged();
 }
 function openNodeMenu(cx, cy, id) {
   if (!sel.has(id)) { sel = new Set([id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderDrawer(); }
@@ -1786,6 +1908,7 @@ function openNodeMenu(cx, cy, id) {
   const items = [["Duplicate", "Ctrl+D", () => duplicateSel()], ["Copy", "Ctrl+C", () => copySel(false)], ["Cut", "Ctrl+X", () => copySel(true)],
     ["Break all links", "Alt+click", () => { beginEdit(); P.links = P.links.filter(l => l.from !== id && l.to !== id); structChanged(); }],
     [n.preview ? "Hide preview" : "Show preview", "", () => { beginEdit(); n.preview = !n.preview; renderNodes(); }],
+    ["Put in a frame", "C", () => frameSel()],
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -1808,7 +1931,7 @@ function closeDialog(m) {
   if (b) b.click(); else m.remove();
 }
 window.addEventListener("keydown", e => {
-  const tag = (e.target.tagName || "").toLowerCase(), typing = tag === "textarea" || tag === "select" || (tag === "input" && /^(text|number|search|email|url|password)$/.test(e.target.type || "text"));
+  const tag = (e.target.tagName || "").toLowerCase(), typing = e.target.isContentEditable || tag === "textarea" || tag === "select" || (tag === "input" && /^(text|number|search|email|url|password)$/.test(e.target.type || "text"));
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const dlg = topDialog();
   if (dlg) { if (k === "escape") { e.preventDefault(); closeDialog(dlg); } return; }
@@ -1827,6 +1950,11 @@ window.addEventListener("keydown", e => {
   else if (k === "f" && !ctrl) { if (sel.size) fitAll(true); }
   else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
   else if (k === "q" && !ctrl) { straighten(); }
+  else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
+  else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
+    const r = graph.getBoundingClientRect();
+    if (mouse.x > r.left && mouse.x < r.right && mouse.y > r.top && mouse.y < r.bottom && (document.activeElement === document.body || graph.contains(document.activeElement))) { e.preventDefault(); openSearch(mouse.x, mouse.y, null); }
+  }
   else if (k === "alt") { graph.classList.add("alt"); }
   else if (e.code === "Space") { e.preventDefault(); playing = !playing; setPlayIcon(); }
 });
@@ -2074,11 +2202,17 @@ function renderDrawerBody() {
   if (sel.size !== 1) { dr.hidden = true; return; }
   const n = node([...sel][0]); if (!n) { dr.hidden = true; return; }
   const d = DEFS[n.type]; dr.hidden = false;
-  dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = d.title; $("dDesc").textContent = d.desc;
+  dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = nodeTitle(n); $("dDesc").textContent = d.desc;
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
   const onChange = (f, rebuild) => { paramChanged(rebuild, n.id); if (rebuild) return; refreshPinLabels(n); };
-  const rows = d.params.filter(f => f.t !== "ramp" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
+  const rows = d.params.filter(f => f.t !== "ramp" && f.k !== "oname" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
   if (n.type === "output") {
+    const outs = texOutputs(), nameF = d.params.find(f => f.k === "oname");
+    const orow = [fieldRow(nameF, n.p, n, () => { paramChanged(false, n.id); renderNodes(); })], oin = orow[0].querySelector("input");
+    if (oin) oin.placeholder = "Auto: " + (n.p.alphaMode === "normal" ? "N" : n.p.alphaMode === "gray" ? "M" : "Color");
+    orow.push(hintEl(outs.length > 1 ? `This graph has <b>${outs.length} outputs</b>. ${outputNode() === n ? "This one is <b>shown</b> in the result views." : "Click or double-click an output to show it."} Export saves them all: <code>…_${outSuffix(n).replace(/[<>&]/g, "")}.png</code> for this one.`
+      : `Need a mask <b>and</b> its normal map from the same graph? Add a second <b>${outTitle()}</b> (right-click → Output) and plug it too: Export saves both, like Substance Designer.`));
+    box.appendChild(section("Output", true, orow));
     box.appendChild(section("Final levels", true, rows.filter((_, i) => i < 5).concat([hintEl("Bring the two thresholds close together for a <b>sharp</b> edge. <b>Edge fade</b> keeps each frame empty along its border so frames don't bleed into each other with mipmaps.")])));
     box.appendChild(section("Color and alpha", true, rows.slice(5).concat([fieldRow({ t: "ramp", tip: "The color ramp (gradient map): dark values take the left color, bright values the right one. Click a dot to change a color." }, n.p, n, onChange), hintEl("<b>Hard alpha</b>: opaque cut-out (toon look). <b>Grayscale</b>: you color it later in Unreal. Plug the <b>Alpha</b> input to drive transparency separately.")])));
     const pj = [fieldRow({ k: "name", t: "text", label: "Name", tip: "Project name. It is also used for the exported file name." }, P, null, () => schedulePersist())];
@@ -2260,7 +2394,7 @@ function showHelp() {
   const m = document.createElement("div"); m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Shortcuts");
   m.innerHTML = `<div class="box"><b style="font-size:15px">Shortcuts (same as Unreal's Material Editor)</b><div class="keys">
   <div class="h">Graph</div>
-  <kbd>Right-click</kbd><span>Search and add a node (type its name, ↑ ↓ then Enter)</span>
+  <kbd>Right-click / Tab</kbd><span>Search and add a node (type its name, ↑ ↓ then Enter)</span>
   <kbd>Right-drag</kbd><span>Pan around the graph (or middle mouse button)</span>
   <kbd>Mouse wheel</kbd><span>Zoom toward the cursor</span>
   <kbd>Drag a pin</kbd><span>Create a link. No need to aim perfectly: the nearest pin lights up and receives it. Dropping on empty space opens the search and connects the new node</span>
@@ -2276,7 +2410,9 @@ function showHelp() {
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
-  <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)</span>
+  <kbd>C</kbd><span>Put the selection in a frame (drag its title bar to move everything inside, double-click it to rename)</span>
+  <kbd>Drop a node on a wire</kbd><span>A node with no links is inserted on the wire it is dropped on</span>
+  <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)${P.kind === "texture" ? ". On an output: show that output (a graph can have several, like a mask and its normal map)" : ""}</span>
   <kbd>Space</kbd><span>Play / pause</span>
   <div class="h">App</div>
   <kbd>Ctrl+S</kbd><span>Save the project (.json)</span>
@@ -2340,7 +2476,7 @@ async function renderSheetAsync() {
       const n = frameCount(), todo = []; for (let f = 0; f < n; f++) if (cellVer[f] !== version) todo.push(f);
       if (!todo.length) break;
       if (exporting.abort) throw new Error("cancelled");
-      const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the Flipbook Output.");
+      const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the " + outTitle() + ".");
       syncRamp(M, c.out);
       const k = Math.min(todo.length, Math.max(1, Math.ceil(n / 8)));   // ~8 batches; the next batch is queued before waiting for the previous one (GPU never idle)
       todo.slice(0, k).forEach(f => renderCell(f, c));
@@ -2372,13 +2508,13 @@ async function readSheetPNG() {
   return new Promise(r => c.toBlob(r, "image/png"));
 }
 /* Export à une taille et un lissage choisis, sans toucher aux réglages de travail */
-async function exportAt(cell, q, ex) {
+async function exportAt(cell, q, ex, outId) {
   while (exporting) await new Promise(r => setTimeout(r, 50));   // one export at a time
   const prev = { cell: P.cell, quality: P.quality, pid: previewId };
-  exporting = ex || {};
+  exporting = ex || {}; forcedOut = outId != null ? outId : null;
   P.cell = cell; P.quality = q; INTERNAL_MAX = 4096; previewId = null; version++;   // l'export utilise toujours la Sortie, jamais l'aperçu d'un node
   try { return await readSheetPNG(); }
-  finally { P.cell = prev.cell; P.quality = prev.quality; INTERNAL_MAX = 2048; previewId = prev.pid; version++; fxTrim(M, 0); exporting = null; }
+  finally { P.cell = prev.cell; P.quality = prev.quality; INTERNAL_MAX = 2048; previewId = prev.pid; forcedOut = null; version++; fxTrim(M, 0); exporting = null; }
 }
 const sheetPNG = () => exportAt(P.cell, P.quality || 2);
 function exportDialog() {
@@ -2493,11 +2629,20 @@ clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
 requestAnimationFrame(() => fitAll(false));
 AF.app = {
   get P() { return P; }, get version() { return version; }, get frame() { return frame; }, get playing() { return playing; },
-  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS,
+  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
+  outputSuffix: () => texOutputs().length > 1 && outputNode() ? outSuffix(outputNode()) : "",
   thumbCtx, nodeEls, TH, viewportEl: $("meshViewport"), uvEl: $("uvViewport"), infoEl: $("meshInfo"), fileBase,
   /* dernière planche de texture rendue (pour l'aperçu de la texture sur le mesh) */
   getTextureSheet: () => ({ canvas: frontKey ? front : glc, cols: GC(), rows: GR(), frames: frameCount(), fps: P.fps, version: frontKey })
 };
+(AF.exportExtras = AF.exportExtras || []).push({ id: "outputs", label: "Other outputs of the graph", on: () => true,
+  tip: "Your graph has several Output nodes (Substance Designer style). The one shown in the result views is the main PNG; the others are saved next to it, each named after its output (…_N.png, …_M.png).",
+  when: () => texOutputs().length > 1,
+  files: async c => { const main = outputNode(), res = [];
+    for (const o of texOutputs()) { if (o === main) continue;
+      const blob = await exportAt(c.cell, c.quality, {}, o.id);
+      res.push({ name: c.name + "_" + outSuffix(o) + ".png", blob, ue: { kind: o.p.alphaMode === "normal" ? "normal" : o.p.alphaMode === "gray" ? "gray" : "color" } }); }
+    return res; } });
 try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e) { console.error("mesh view", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart();

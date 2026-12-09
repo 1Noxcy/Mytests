@@ -35,7 +35,7 @@
   function packLink() {
     const a = app(); if (!a) return null; const P = a.P;
     if (!P || P.kind !== "texture") return null;
-    const out = P.nodes.find(n => n.type === "output"); if (!out) return null;
+    const out = a.outputNode ? a.outputNode() : P.nodes.find(n => n.type === "output"); if (!out) return null;
     const l = P.links.find(l => l.to === out.id && l.ti === "rgba");
     return l && a.node(l.from) ? { out, l, src: a.node(l.from) } : null;
   }
