@@ -585,3 +585,50 @@ vec4 cz_blend(vec4 b, vec4 t, float m, float o){ float k=clamp(t.a*o,0.,1.);
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 5, ti: "x" }, { from: 9, fo: "out", to: 4, ti: "x" },
       { from: 4, fo: "glow", to: 6, ti: "x" }, { from: 6, fo: "out", to: 7, ti: "b" }, { from: 5, fo: "out", to: 7, ti: "t" }, { from: 7, fo: "out", to: 8, ti: "rgba" }] });
 })();
+
+/* ---- block 7 (v38): 6-way lighting lightmaps for Niagara smoke (Unreal 5) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+  (AF.fxGlsl = AF.fxGlsl || []).push(`
+/* 6-way: the density is read as a height; light from each side with a wrapped (soft) Lambert. P = bump, wrap, absorption, 0 */
+float sw_f(float d, float w){ return clamp((d+w)/(1.+w),0.,1.); }
+vec3 sw_n(sampler2D h, vec2 uv, float bump, float tile){ vec2 e=1.5/vec2(textureSize(h,0)); vec2 g=st_grad(h,uv,e,tile)/(2.*e.x)*bump/512.; return normalize(vec3(-g,1.)); }
+vec4 sw_rlta(sampler2D h, vec2 uv, vec4 P, float tile){ vec3 n=sw_n(h,uv,P.x,tile); float a=clamp(fxS(h,uv,tile).r,0.,1.); return vec4(sw_f(n.x,P.y), sw_f(-n.x,P.y), sw_f(n.y,P.y), a); }
+vec4 sw_bbfe(sampler2D h, sampler2D em, vec2 uv, vec4 P, float tile){ vec3 n=sw_n(h,uv,P.x,tile); float d=clamp(fxS(h,uv,tile).r,0.,1.);
+  return vec4(sw_f(-n.y,P.y), exp(-d*P.z), sw_f(n.z*2.-1.,P.y), clamp(fxS(em,uv,tile).r,0.,1.)); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, FX_TILE } = H;
+    return {
+      st_sixway: { title: "6-Way Lightmaps", cat: "out", kw: "6 way six way lighting smoke niagara unreal ue5 lightmap rlt bbf volumetric fumée éclairage",
+        desc: "Makes the two lightmap textures of Unreal 5's 6-way lighting for smoke: RLT+A (light from the Right, Left, Top + alpha) and BBF+E (Bottom, Back, Front + emissive). The smoke then reacts to the real lights of your level. Plug each into the Packed RGBA pin of its own Output (two Outputs, named RLTA and BBFE), Mode Grayscale.",
+        inputs: [{ n: "x", t: "f", label: "Density" }, { n: "e", t: "f", label: "Emissive", def: 0 }],
+        outputs: [{ n: "rlta", t: "c4", label: "RLT + A" }, { n: "bbfe", t: "c4", label: "BBF + E" }],
+        params: [R("bump", "Volume", 0, 64, 0.5, 14, "How strongly the density bulges: more = deeper shading between the light directions.", { softMax: 40 }),
+          R("wrap", "Softness", 0, 1, 0.01, 0.45, "Wraps the light around the smoke. 0 = hard shading, 1 = very soft."),
+          R("absorb", "Back light absorption", 0, 8, 0.05, 2.5, "How dense the smoke is for light coming from behind: thin areas glow when lit from the back."), FX_TILE],
+        fx: c => {
+          const A = c.input("x"), E = c.input("e"), t = c.p("tile"), P = `vec4(${c.p("bump")},${c.p("wrap")},${c.p("absorb")},0.)`;
+          return c.out([A, E], { rlta: `sw_rlta(${c.tx(A)}, vUv, ${P}, ${t})`, bbfe: `sw_bbfe(${c.tx(A)}, ${c.tx(E)}, vUv, ${P}, ${t})` });
+        } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  FP.sixWaySmoke = () => ({ name: "Smoke puff 4×4 · 6-way lightmaps (2 outputs)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
+    nodes: [
+      { id: 1, type: "particles", x: 0, y: 0, preview: true, p: { mode: "zone", count: 10, areaW: 0.2, areaH: 0.08, offY: -0.3, vx: 0, vy: 0.55, spread: 0.22, grav: 0, s0: 0.12, s1: 0.3, sizeRand: 0.35, soft: 0.14, inner: 0.5, fadeIn: 0, fadeOut: 0.45, wobA: 0.01, wobF: 1, window: 0.04, life: 1, cycles: 1, seed: 7 } },
+      { id: 2, type: "panner", x: 0, y: 380, preview: true, p: { sx: 0, sy: -0.5 } },
+      { id: 3, type: "noise", x: 240, y: 380, preview: true, p: { kind: "fbm", freq: 4, oct: 4, evolve: 1, seed: 2 } },
+      { id: 4, type: "remap", x: 480, y: 380, preview: true, p: { lo: 0.2, hi: 0.85 } },
+      { id: 5, type: "mul", x: 700, y: 120, preview: true, p: {} },
+      { id: 9, type: "remap", x: 700, y: 420, preview: true, p: { lo: 0, hi: 0.45 } },
+      { id: 6, type: "st_sixway", x: 940, y: 120, preview: true, p: { bump: 16, wrap: 0.45, absorb: 2.5 } },
+      { id: 7, type: "output", x: 1200, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY, oname: "RLTA" } },
+      { id: 8, type: "output", x: 1200, y: 360, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY, oname: "BBFE" } }
+    ],
+    links: [{ from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
+      { from: 5, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 6, ti: "x" }, { from: 6, fo: "rlta", to: 7, ti: "rgba" }, { from: 6, fo: "bbfe", to: 8, ti: "rgba" }] });
+})();
