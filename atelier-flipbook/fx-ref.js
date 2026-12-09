@@ -53,5 +53,11 @@
   stage.addEventListener("dragleave", () => stage.classList.remove("refdrop"));
   stage.addEventListener("drop", e => { stage.classList.remove("refdrop"); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) { e.preventDefault(); load(f); } });
   new ResizeObserver(place).observe(stage); new ResizeObserver(place).observe(cv);
+  /* Snap: freezes the current result as the reference (A/B look-dev: tweak, then compare with Split) */
+  const snap = document.createElement("button"); snap.className = "pill"; snap.textContent = "Snap"; snap.style.cursor = "pointer";
+  snap.dataset.tip = "Snapshot: keeps the result as it is now as the reference, in Split mode. Change your graph, then drag the line to compare before / after.";
+  tools.insertBefore(snap, btn.nextSibling);
+  snap.onclick = () => { try { cv.toBlob(b => { if (!b) return; load(new File([b], "snapshot.png", { type: "image/png" })); mode.value = "split"; split = 0.5; requestAnimationFrame(place);
+      if (window.AF && AF.app && AF.app.toast) AF.app.toast("Snapshot kept as the reference: drag the line to compare."); }, "image/png"); } catch (e) {} };
   window.AF = window.AF || {}; window.AF.ref = { load, clear, get on() { return !wrap.hidden; } };
 })();
