@@ -352,11 +352,11 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
     <div class="gtools">
       <button class="btn" id="addNodeBtn" data-tip="Search and add a node (same as right-click).">+ Node</button>
       <button class="btn" id="fitBtn" data-tip="Frame the whole graph (Home). F frames the selection.">Frame all</button>
-      <button class="btn" id="mapBtn" data-tip="Show or hide the minimap (M).">Map</button>
+      <button class="btn" id="mapBtn" data-tip="Show or hide the minimap (Shift+M).">Map</button>
       <button class="btn" id="helpBtn" data-tip="Every mouse and keyboard shortcut.">Shortcuts</button>
     </div>
     <div class="quick" id="quick" hidden aria-label="Quick controls"></div>
-    <canvas class="mmap" id="mmap" width="400" height="260" hidden aria-label="Minimap: click or drag to move the view" data-tip="Minimap (M): the whole graph. Click or drag to move the view there."></canvas>
+    <canvas class="mmap" id="mmap" width="400" height="260" hidden aria-label="Minimap: click or drag to move the view" data-tip="Minimap (Shift+M): the whole graph. Click or drag to move the view there."></canvas>
     <div class="gzoom" id="gzoom"></div>
     <div class="ghint" id="ghint">Right-click: search a node · Drag from a pin: connect · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan</div>
     <div class="search card" id="search" hidden><input type="text" id="searchIn" placeholder="Search a node…" aria-label="Search a node" autocomplete="off"><div class="ctx" id="searchCtx"></div><ul id="searchList"></ul><div class="foot"><span><kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pick</span><span><kbd class="kb">Enter</kbd> add</span><span><kbd class="kb">Esc</kbd> close</span><span>Hover a node for its description</span></div></div>
@@ -1668,11 +1668,11 @@ function fitAll(onlySel) {
   applyView();
 }
 
-/* Minimap (M): every node as a block in its category color, frames, and the visible area; click or drag to move there */
+/* Minimap (Shift+M): every node as a block in its category color, frames, and the visible area; click or drag to move there */
 const MMKEY = "atelier-flipbook-minimap";
 let mmOn = false, mmSig = "", mmMap = null;
 try { mmOn = localStorage.getItem(MMKEY) === "1"; } catch (e) {}
-function toggleMinimap(on) { mmOn = on == null ? !mmOn : !!on; try { localStorage.setItem(MMKEY, mmOn ? "1" : "0"); } catch (e) {} mmSig = ""; drawMinimap(); toast(mmOn ? "Minimap on (M to hide)." : "Minimap off."); }
+function toggleMinimap(on) { mmOn = on == null ? !mmOn : !!on; try { localStorage.setItem(MMKEY, mmOn ? "1" : "0"); } catch (e) {} mmSig = ""; drawMinimap(); toast(mmOn ? "Minimap on (Shift+M to hide)." : "Minimap off."); }
 const mmCols = new Map();
 function mmColor(c) { const m = /^var\((--[\w-]+)\)$/.exec(c); if (!m) return c; if (!mmCols.has(c)) mmCols.set(c, getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#8b8fa8"); return mmCols.get(c); }
 function drawMinimap() {
@@ -2073,7 +2073,7 @@ window.addEventListener("keydown", e => {
   else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
   else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && !ctrl) { straighten(); }
-  else if (k === "m" && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
+  else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
     const r = graph.getBoundingClientRect();
@@ -2625,7 +2625,7 @@ function showHelp() {
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
-  <kbd>M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
+  <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
   <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
   <kbd>Right-click a setting's name</kbd><span>Pin it to Quick controls (top left of the graph): your key settings from every node in one place, like Substance's exposed parameters</span>

@@ -944,3 +944,46 @@ vec2 vg_fireball(vec2 uv, vec4 A, vec4 B){
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "alpha", to: 2, ti: "alpha" }] });
 })();
+
+/* ---- block 13 (v52): Make It Tile (Substance "Make It Tile Patch" style) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+  (AF.fxGlsl = AF.fxGlsl || []).push(`
+/* edge weight along one axis: 0 in the middle, 1 at the borders; the border is wobbled by Breakup */
+float mit_w(float x, float o, float w, float br, float sd){
+  float wob=br*w*0.6*(sin(o*12.566+sd)*0.6+sin(o*31.416+sd*2.3)*0.4);
+  return smoothstep(0.5-w+wob, 0.5+wob*0.3, abs(x-0.5)); }
+float st_mit(sampler2D s, vec2 uv, vec4 P){
+  vec2 u=fract(uv); float w=P.x, br=P.y, sd=P.z;
+  float ex=mit_w(u.x,u.y,w,br,sd), ey=mit_w(u.y,u.x,w,br,sd+3.7);
+  float a=texture(s,u).r, b=texture(s,fract(u+vec2(0.5,0.))).r, c=texture(s,fract(u+vec2(0.,0.5))).r, d=texture(s,fract(u+vec2(0.5,0.5))).r;
+  float cx0=mix(a,b,ex), cx1=mix(c,d,ex);
+  return mix(cx0,cx1,ey); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, FXIN } = H;
+    return {
+      st_mit: { title: "Make It Tile", cat: "fx", kw: "make it tile seamless tileable wrap offset patch seam raccord répétable sans couture",
+        desc: "Turns any texture into a seamless one, like Substance's Make It Tile: the borders are replaced by the middle of the image (shifted by half), blended in with a soft, wobbly seam. Use it on scanned or imported images, or on a graph that is not tileable yet. Check the result with the 2×2 tiled preview.",
+        inputs: [FXIN || { n: "x", t: "f", label: "In" }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("w", "Blend width", 0.02, 0.5, 0.005, 0.18, "Width of the band near the borders that is replaced. Wider = smoother, but more of the middle repeats."),
+          R("br", "Breakup", 0, 1, 0.01, 0.5, "Wobbles the seam so it does not read as a straight line."),
+          R("seed", "Seed", 0, 99, 1, 0, "Another wobble.")],
+        fx: c => { const A = c.input("x"); return c.out([A], `st_mit(${c.tx(A)}, vUv, vec4(${c.p("w")},${c.p("br")},${c.p("seed")},0.))`); } }
+    };
+  });
+})();
+(function () {
+  const AF = window.AF; if (!AF || !AF.texturePresets) return;
+  AF.texturePresets.makeItTile = () => ({ name: "Make It Tile (seamless from a non-tiling graph)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "gradient", x: 0, y: 0, preview: true, p: { kind: "radial", offX: 0.18, offY: -0.12, scale: 0.8, rot: 0 } },
+      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 5, oct: 5, evolve: 0, seed: 7 } },
+      { id: 3, type: "mul", x: 260, y: 120, preview: true, p: {} },
+      { id: 4, type: "st_mit", x: 520, y: 120, preview: true, p: { w: 0.2, br: 0.5, seed: 0 } },
+      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0, hi: 0.8, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+})();
