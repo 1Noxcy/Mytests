@@ -508,3 +508,80 @@ float st_wave(float x, vec4 A, float sharp){ float t=x*A.y+A.z+A.w*uT; float f=f
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
 })();
+
+/* ---- block 6 (v37): color inside the graph — Colorize (gradient map) and Color Blend, into the Output's Packed RGBA pin ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+vec3 cz_eval(float x, vec4 P, vec3 c0, vec3 c1, vec3 c2, vec3 c3){ x=clamp(x,0.,1.);
+  if(x<=P.x) return c0; if(x<=P.y) return mix(c0,c1,(x-P.x)/max(P.y-P.x,1e-5));
+  if(x<=P.z) return mix(c1,c2,(x-P.y)/max(P.z-P.y,1e-5)); if(x<=P.w) return mix(c2,c3,(x-P.z)/max(P.w-P.z,1e-5)); return c3; }
+vec4 cz_blend(vec4 b, vec4 t, float m, float o){ float k=clamp(t.a*o,0.,1.);
+  if(m<0.5) return vec4(mix(b.rgb,t.rgb,k), k+b.a*(1.-k));
+  if(m<1.5) return vec4(b.rgb+t.rgb*k, max(b.a,k));
+  if(m<2.5) return vec4(mix(b.rgb,b.rgb*t.rgb,k), b.a);
+  return vec4(1.-(1.-b.rgb)*(1.-t.rgb*k), max(b.a,k)); }
+`);
+  const PRE = { Fire: ["#2a0600", "#c2330a", "#ff9a2a", "#fff3c4"], Ice: ["#06122a", "#1f5fa8", "#7fd3ff", "#f2fbff"], Arcane: ["#12062a", "#5a2bd6", "#c07bff", "#fbeaff"],
+    Toxic: ["#061a06", "#2f8a12", "#a6ff3a", "#f4ffd6"], Blood: ["#1a0003", "#6e0010", "#c4102a", "#ff6a6a"], Gold: ["#1e1202", "#8a5a10", "#f2c04a", "#fff6d8"], Gray: ["#000000", "#555555", "#aaaaaa", "#ffffff"] };
+  const KEYS = [0, 1, 2, 3];
+  const hex = (r, g, b) => "#" + [r, g, b].map(v => Math.round(Math.max(0, Math.min(1, +v || 0)) * 255).toString(16).padStart(2, "0")).join("");
+  const unhex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  function rampField({ p, onChange, beginEdit }) {
+    const wrap = document.createElement("div"); wrap.style.cssText = "display:grid;gap:7px;padding:4px 14px 10px";
+    const bar = document.createElement("div"); bar.className = "ramp-bar"; wrap.appendChild(bar);
+    const paint = () => { bar.style.background = "linear-gradient(90deg," + KEYS.map(i => `${hex(p["r" + i], p["g" + i], p["b" + i])} ${(+p["p" + i] * 100).toFixed(1)}%`).join(",") + ")"; };
+    KEYS.forEach(i => { const r = document.createElement("div"); r.className = "stop";
+      r.innerHTML = `<input type="color" aria-label="Color ${i + 1}"><input type="range" aria-label="Position ${i + 1}" min="0" max="1" step="0.01"><input type="number" aria-label="Position ${i + 1}" min="0" max="1" step="0.01">`;
+      const [c, rg, num] = r.querySelectorAll("input"); c.value = hex(p["r" + i], p["g" + i], p["b" + i]); rg.value = num.value = p["p" + i];
+      const setPos = v => { v = Math.max(0, Math.min(1, +v || 0)); p["p" + i] = v; rg.value = num.value = v; paint(); onChange(false); };
+      c.onfocus = () => beginEdit(); c.oninput = () => { const [R, G, B] = unhex(c.value); p["r" + i] = R; p["g" + i] = G; p["b" + i] = B; paint(); onChange(false); };
+      rg.onpointerdown = () => beginEdit(); rg.oninput = () => setPos(rg.value); num.onchange = () => { beginEdit(); setPos(num.value); };
+      num.onkeydown = e => e.stopPropagation(); wrap.appendChild(r); });
+    const pr = document.createElement("div"); pr.className = "ramp-presets";
+    Object.entries(PRE).forEach(([k, cols]) => { const b = document.createElement("button"); b.type = "button"; b.title = k; b.setAttribute("aria-label", k + " colors");
+      b.style.background = `linear-gradient(90deg,${cols.join(",")})`;
+      b.onclick = () => { beginEdit(); cols.forEach((h, i) => { const [R, G, B] = unhex(h); p["r" + i] = R; p["g" + i] = G; p["b" + i] = B; }); onChange(true); }; pr.appendChild(b); });
+    wrap.appendChild(pr); paint(); return wrap;
+  }
+  AF.colorNodeTypes = Object.assign(AF.colorNodeTypes || {}, { st_colorize: 1, st_cblend: 1 });
+  AF.registerTextureNodes(H => {
+    const { R, S, C } = H, HIDE = { when: () => false };
+    const stops = [];
+    PRE.Fire.forEach((h, i) => { const [r, g, b] = unhex(h); stops.push(R("p" + i, "Pos " + i, 0, 1, 0.01, [0, 0.35, 0.7, 1][i], "", HIDE), R("r" + i, "R" + i, 0, 1, 0.001, r, "", HIDE), R("g" + i, "G" + i, 0, 1, 0.001, g, "", HIDE), R("b" + i, "B" + i, 0, 1, 0.001, b, "", HIDE)); });
+    const P = c => `vec4(${c.p("p0")},${c.p("p1")},${c.p("p2")},${c.p("p3")})`, CC = (c, i) => `vec3(${c.p("r" + i)},${c.p("g" + i)},${c.p("b" + i)})`;
+    const c4in = (c, n) => { const e = c.in(n); return e === "0." ? "vec4(0.)" : e; };
+    return {
+      st_colorize: { title: "Colorize (Gradient Map)", cat: "blend", kw: "colorize color gradient map ramp tint couleur colorer palette rgb",
+        desc: "Colors a grayscale with a 4-color gradient, inside the graph: color each part of the effect differently (a hot core and a cool glow), then merge them with Color Blend and plug the result into Packed RGBA on the Output. The texture is then exported in color (sRGB).",
+        inputs: [{ n: "x", t: "f", label: "Value", def: 0 }, { n: "a", t: "f", label: "Alpha", def: 1 }], outputs: [{ n: "out", t: "c4", label: "Color" }],
+        params: [{ t: "custom", label: "Colors", tip: "Four colors along the gradient; drag the positions.", render: rampField },
+          S("amode", "Alpha", [["value", "From the value"], ["pin", "From the Alpha pin"], ["one", "Opaque"]], "value", "Where the transparency comes from. From the value: dark = transparent, like a mask. Alpha pin: plug your own mask."), ...stops],
+        code: c => `vec4(cz_eval(${c.in("x")}, ${P(c)}, ${CC(c, 0)}, ${CC(c, 1)}, ${CC(c, 2)}, ${CC(c, 3)}), clamp(${c.p("amode")}<0.5 ? ${c.in("x")} : ${c.p("amode")}<1.5 ? ${c.in("a")} : 1.,0.,1.))` },
+      st_cblend: { title: "Color Blend", cat: "blend", kw: "color blend layer over add screen multiply rgba composite couleur mélange",
+        desc: "Layers two colors (from Colorize) like After Effects: Over, Add, Multiply or Screen, with an opacity and an optional mask. Plug the result into Packed RGBA on the Output.",
+        inputs: [{ n: "b", t: "c4", label: "Bottom" }, { n: "t", t: "c4", label: "Top" }, { n: "m", t: "f", label: "Mask", def: 1 }], outputs: [{ n: "out", t: "c4", label: "Color" }],
+        params: [S("mode", "Mode", [["0", "Over (normal)"], ["1", "Add (glow)"], ["2", "Multiply"], ["3", "Screen"]], "0", "How Top goes on Bottom."),
+          R("op", "Opacity", 0, 1, 0.01, 1, "Strength of the top layer.")],
+        code: c => `cz_blend(${c4in(c, "b")}, ${c4in(c, "t")}, ${c.p("mode")}, ${c.p("op")}*clamp(${c.in("m")},0.,1.))` }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const st = (cols, pos) => { const o = {}; cols.forEach((h, i) => { const [r, g, b] = unhex(h); Object.assign(o, { ["p" + i]: pos[i], ["r" + i]: r, ["g" + i]: g, ["b" + i]: b }); }); return o; };
+  TP.colorOrb = () => ({ name: "Magic orb in color (Colorize + Color Blend)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.3, soft: 0.25, inner: 1.2 } },
+      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 5, oct: 4, evolve: 0, seed: 4 } },
+      { id: 3, type: "mul", x: 260, y: 140, preview: true, p: {} },
+      { id: 9, type: "remap", x: 260, y: 420, preview: true, p: { lo: 0.02, hi: 0.5 } },
+      { id: 4, type: "st_glow", x: 520, y: 300, preview: true, p: { thr: 0.05, radius: 36, amt: 1.6, core: 0 } },
+      { id: 5, type: "st_colorize", x: 520, y: 0, preview: true, p: Object.assign({ amode: "value" }, st(["#1a0838", "#7b3cff", "#d6a8ff", "#ffffff"], [0, 0.35, 0.7, 1])) },
+      { id: 6, type: "st_colorize", x: 780, y: 300, preview: true, p: Object.assign({ amode: "value" }, st(["#000814", "#0a4bd6", "#36d8ff", "#c8f6ff"], [0, 0.4, 0.8, 1])) },
+      { id: 7, type: "st_cblend", x: 1040, y: 140, preview: true, p: { mode: "0", op: 1 } },
+      { id: 8, type: "output", x: 1300, y: 140, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 5, ti: "x" }, { from: 9, fo: "out", to: 4, ti: "x" },
+      { from: 4, fo: "glow", to: 6, ti: "x" }, { from: 6, fo: "out", to: 7, ti: "b" }, { from: 5, fo: "out", to: 7, ti: "t" }, { from: 7, fo: "out", to: 8, ti: "rgba" }] });
+})();
