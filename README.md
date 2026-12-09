@@ -2,7 +2,25 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 65** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 81** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v66 à v81 (9 décembre 2026)
+
+- **Nouveaux générateurs** (`fx-tools.js`) :
+  - Speed Lines (anime), Dust Ring (atterrissage), Impact Star (coup façon anime).
+  - Tornado, Frost Spread (givre qui s'étend), Ripples (gouttes de pluie, en hauteur tileable).
+  - Ice Shards (éclats), Plasma Orb, Rising Symbols (plus, cœurs, chevrons).
+  - Scorch Mark (trace de brûlure en decal), Falling Leaves / Petals.
+- **Outils façon Substance** : Height Blend, Bricks / Tiles, Scratches, Curvature, Highpass, Edge Wear.
+- **Fluid Sim** : direction de la poussée, source décalée, entrée Obstacle, preset lance-flammes.
+- **Textures** : set complet « Frozen lake floor » (BaseColor, N, R, H dans un seul graphe), normal maps tileables (dalles, rayures de glace, ondes de pluie), lave, caustiques, cercle magique, dalles usées.
+- **Meshes** : cône tordu pour la tornade, pilier d'aura, dôme de bouclier, anneau d'énergie.
+- **Ergonomie** :
+  - Variations (Maj+V) : 8 versions du nœud sélectionné côte à côte, un clic pour garder.
+  - Nouveau seed (Maj+R), nœuds récents en haut de la recherche (Tab).
+  - Library : favoris (★), catégories Anime & UI et Surfaces.
+  - Ref : bouton Snap pour comparer avec le rendu actuel. Sept nouveaux dégradés et un bouton pour inverser une rampe.
+- Vérifié dans Chromium : 117 presets (49 flipbook, 43 texture, 25 mesh) et 119 types de nœuds compilent sans erreur. Pas encore testé dans Unreal.
 
 ## Nouveautés v46 à v65 (9 décembre 2026)
 
