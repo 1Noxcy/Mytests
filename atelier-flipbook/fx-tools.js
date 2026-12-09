@@ -1539,3 +1539,87 @@ vec2 vg_star(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 540, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#ff7a00"], [0.8, "#ffe14d"], [1, "#ffffff"]]) }],
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "core", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 22 (v71): Tornado, Frost Spread, Ripples ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* tornado (side view, loops): A = base width, top width, flare, wobble ; B = spin turns per loop (whole), detail, seed, streak contrast */
+float vg_tornado(vec2 uv, vec4 A, vec4 B){
+  float y=uv.y, w=mix(A.x, A.y, pow(clamp(y,0.,1.), A.z))*0.5;
+  float cx=0.5+sin(y*4.+uT*TAU)*A.w*y*0.5;
+  float x=(uv.x-cx)/max(w,1e-3); if(abs(x)>1.) return 0.;
+  float th=asin(clamp(x,-1.,1.)), ph=th+uT*TAU*max(floor(B.x+0.5),1.)+y*6.;
+  float n=fbm(vec3(cos(ph)*B.y, sin(ph)*B.y, y*B.y*2.5), vec3(1e4), 4., B.z);
+  float streak=clamp(0.5+n*B.w,0.,1.);
+  float body=sqrt(1.-x*x)*(1.-smoothstep(0.75,1.,abs(x)+n*0.25));
+  float ends=smoothstep(0.,0.06,y)*(1.-smoothstep(0.88,1.,y));
+  return clamp(body*streak*ends*1.4,0.,1.); }
+/* frost spread (one-shot): A = end radius, roughness, crystal scale, edge glow ; B = seed, start at edge (0/1), sharpness, 0 */
+vec2 vg_frost(vec2 uv, vec4 A, vec4 B){
+  float t=clamp(uT,0.,1.), e=1.-pow(1.-t,2.); vec2 p=uv-0.5;
+  float r=B.y>0.5 ? 0.5-min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)) : length(p);
+  float d=B.y>0.5 ? 0.5-r : r;
+  float a=atan(p.y,p.x);
+  float front=fbm(vec3(cos(a)*3.,sin(a)*3.,d*6.)*A.y*2., vec3(1e4), 4., B.x)*A.y*0.25;
+  float reach=e*A.x;
+  float inside=1.-smoothstep(reach-0.01, reach+0.01, d+front);
+  float rid=1.-abs(fbm(vec3(uv*A.z, 1.7), vec3(1e4), 5., B.x+3.));
+  rid=pow(clamp(rid,0.,1.), B.z);
+  float glow=A.w*exp(-pow((d+front-reach)/0.02,2.));
+  return vec2(clamp(inside*(0.3+0.7*rid)+glow,0.,1.), inside); }
+/* ripples (loops): A = drops, end radius, ring width, wave count ; B = seed, strength, 0, 0 */
+float vg_ripple(vec2 uv, vec4 A, vec4 B){
+  float h=0.; int N=int(clamp(floor(A.x+0.5),1.,12.));
+  for(int i=0;i<12;i++){ if(i>=N) break;
+    vec4 k=st_hash(vec2(float(i),7.), B.x);
+    vec2 c=k.xy; float age=fract(uT+k.z);
+    vec2 d=uv-c; d-=floor(d+0.5);   /* tiles */
+    float r=length(d), R=age*A.y, x=(r-R)/max(A.z,1e-3);
+    h+=sin(x*A.w*3.14159)*exp(-x*x*0.5)*(1.-age)*smoothstep(0.,0.08,age); }
+  return clamp(0.5+h*0.5*B.y,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_tornado: { title: "Tornado (Funnel)", cat: "gen", anim: true, kw: "tornado twister funnel whirlwind wind cyclone tornade tourbillon",
+        desc: "A spinning funnel seen from the side, with streaks that wrap around it and a wobbling spine, looping: tornados, whirlwinds, wind spells.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("base", "Base width", 0.02, 0.6, 0.005, 0.1, "Width at the bottom."), R("top", "Top width", 0.1, 1, 0.005, 0.75, "Width at the top."),
+          R("flare", "Flare", 0.3, 4, 0.05, 1.6, "How the funnel opens (high = opens late)."), R("wob", "Wobble", 0, 0.6, 0.01, 0.18, "Sway of the spine."),
+          R("spin", "Spin", 1, 6, 1, 2, "Turns per loop (whole number)."), R("det", "Detail", 1, 8, 0.1, 3, "Size of the streaks."),
+          R("con", "Streak contrast", 0, 4, 0.05, 1.8, "How strong the streaks are."), R("seed", "Seed", 0, 99, 1, 3, "Other streaks.")],
+        code: c => `vg_tornado(vUv, vec4(${c.p("base")},${c.p("top")},${c.p("flare")},${c.p("wob")}), vec4(${c.p("spin")},${c.p("det")},${c.p("seed")},${c.p("con")}))` },
+      vg_frost: { title: "Frost Spread", cat: "gen", anim: true, kw: "frost ice freeze spread crystal cold givre glace gel",
+        desc: "Ice crystals that spread out over the surface, one-shot, from the center or in from the edges, with a bright front: freeze spells, frozen decals. Mask output: the frozen area.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Frost" }, { n: "mask", t: "f", label: "Mask" }],
+        params: [R("rad", "End radius", 0.1, 0.8, 0.005, 0.55, "How far it reaches."), R("rough", "Front roughness", 0, 3, 0.01, 1.2, "How ragged the edge is."),
+          R("scale", "Crystal scale", 1, 30, 0.5, 9, "Size of the ice veins."), R("sharp", "Sharpness", 0.5, 12, 0.1, 4, "Thin sharp veins (high) or soft frost (low)."),
+          R("glow", "Front glow", 0, 1.5, 0.01, 0.6, "Bright line at the growing edge."), R("edge", "From the edges", 0, 1, 1, 0, "0 = from the center, 1 = in from the edges."),
+          R("seed", "Seed", 0, 99, 1, 4, "Another frost.")],
+        code: c => { const e = `vg_frost(vUv, vec4(${c.p("rad")},${c.p("rough")},${c.p("scale")},${c.p("glow")}), vec4(${c.p("seed")},${c.p("edge")},${c.p("sharp")},0.))`; return { out: `${e}.x`, mask: `${e}.y` }; } },
+      vg_ripple: { title: "Ripples (Rain Drops)", cat: "gen", anim: true, kw: "ripples rain drops water puddle rings height ondes gouttes flaque",
+        desc: "Rings that spread from drops on water, looping and tiling. A height map centered on 0.5: plug it in a normal node for puddles in the rain.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Drops", 1, 12, 1, 6, "Drops per loop."), R("rad", "End radius", 0.05, 0.6, 0.005, 0.3, "How far a ring travels."),
+          R("w", "Ring width", 0.005, 0.15, 0.001, 0.05, "Width of the wave packet."), R("waves", "Waves", 0.5, 6, 0.1, 2, "Rings per drop."),
+          R("str", "Strength", 0, 2, 0.01, 1, "Height of the waves."), R("seed", "Seed", 0, 99, 1, 5, "Other drop places.")],
+        code: c => `vg_ripple(vUv, vec4(${c.p("n")},${c.p("rad")},${c.p("w")},${c.p("waves")}), vec4(${c.p("seed")},${c.p("str")},0.,0.))` }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.tornadoLoop = () => ({ name: "Tornado 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_tornado", x: 0, y: 0, preview: true, p: { base: 0.1, top: 0.75, flare: 1.6, wob: 0.18, spin: 2, det: 3, con: 1.8, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#2a2f3a"], [0.6, "#8f9aac"], [1, "#e8eef7"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+  FP.frostSpread = () => ({ name: "Frost spread 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_frost", x: 0, y: 0, preview: true, p: { rad: 0.55, rough: 1.2, scale: 9, sharp: 4, glow: 0.6, edge: 0, seed: 4 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#0b2440"], [0.5, "#4fb3e8"], [1, "#f2fbff"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "mask", to: 2, ti: "alpha" }] });
+  FP.rainRipples = () => ({ name: "Rain ripples 4×4 (height, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+    nodes: [{ id: 1, type: "vg_ripple", x: 0, y: 0, preview: true, p: { n: 6, rad: 0.3, w: 0.05, waves: 2, str: 1, seed: 5 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [1, "#ffffff"]] } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
