@@ -122,6 +122,8 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .marquee { position: absolute; border: 1px solid var(--accent); background: rgba(154,136,255,.1); border-radius: 4px; pointer-events: none; }
 .gtools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; flex-wrap: wrap; }
 .gtools .btn { background: rgba(29,33,48,.92); backdrop-filter: blur(6px); }
+.mmap { position: absolute; right: 12px; bottom: 12px; width: 200px; height: 130px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(19,21,30,.9); backdrop-filter: blur(6px); z-index: 5; cursor: crosshair; box-shadow: 0 12px 30px -16px rgba(0,0,0,.9); }
+.mmap[hidden] { display: none; } .graphwrap.drawer-open .mmap { right: 354px; }
 .gzoom { position: absolute; left: 12px; bottom: 12px; font-family: var(--mono); font-size: 11px; color: var(--dim); z-index: 5; pointer-events: none; }
 .ghint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(29,33,48,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; color: var(--muted); font-size: 12px; z-index: 5; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 
@@ -350,9 +352,11 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
     <div class="gtools">
       <button class="btn" id="addNodeBtn" data-tip="Search and add a node (same as right-click).">+ Node</button>
       <button class="btn" id="fitBtn" data-tip="Frame the whole graph (Home). F frames the selection.">Frame all</button>
+      <button class="btn" id="mapBtn" data-tip="Show or hide the minimap (M).">Map</button>
       <button class="btn" id="helpBtn" data-tip="Every mouse and keyboard shortcut.">Shortcuts</button>
     </div>
     <div class="quick" id="quick" hidden aria-label="Quick controls"></div>
+    <canvas class="mmap" id="mmap" width="400" height="260" hidden aria-label="Minimap: click or drag to move the view" data-tip="Minimap (M): the whole graph. Click or drag to move the view there."></canvas>
     <div class="gzoom" id="gzoom"></div>
     <div class="ghint" id="ghint">Right-click: search a node · Drag from a pin: connect · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan</div>
     <div class="search card" id="search" hidden><input type="text" id="searchIn" placeholder="Search a node…" aria-label="Search a node" autocomplete="off"><div class="ctx" id="searchCtx"></div><ul id="searchList"></ul><div class="foot"><span><kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pick</span><span><kbd class="kb">Enter</kbd> add</span><span><kbd class="kb">Esc</kbd> close</span><span>Hover a node for its description</span></div></div>
@@ -1664,6 +1668,53 @@ function fitAll(onlySel) {
   applyView();
 }
 
+/* Minimap (M): every node as a block in its category color, frames, and the visible area; click or drag to move there */
+const MMKEY = "atelier-flipbook-minimap";
+let mmOn = false, mmSig = "", mmMap = null;
+try { mmOn = localStorage.getItem(MMKEY) === "1"; } catch (e) {}
+function toggleMinimap(on) { mmOn = on == null ? !mmOn : !!on; try { localStorage.setItem(MMKEY, mmOn ? "1" : "0"); } catch (e) {} mmSig = ""; drawMinimap(); toast(mmOn ? "Minimap on (M to hide)." : "Minimap off."); }
+const mmCols = new Map();
+function mmColor(c) { const m = /^var\((--[\w-]+)\)$/.exec(c); if (!m) return c; if (!mmCols.has(c)) mmCols.set(c, getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#8b8fa8"); return mmCols.get(c); }
+function drawMinimap() {
+  const cv = $("mmap"); if (!cv) return;
+  cv.hidden = !mmOn || !P.nodes.length; if (cv.hidden) return;
+  const r = graph.getBoundingClientRect(), vw = { x0: -view.x / view.z, y0: -view.y / view.z, x1: (r.width - view.x) / view.z, y1: (r.height - view.y) / view.z };
+  const sig = [view.x, view.y, view.z, r.width, r.height, P.nodes.length, ...P.nodes.map(n => n.x + "," + n.y + (sel.has(n.id) ? "s" : "")), (P.frames || []).length].join("|");
+  if (sig === mmSig) return; mmSig = sig;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const box = n => { const el = nodeEls.get(n.id); return [n.x, n.y, NODE_W(n), el ? el.offsetHeight : 120]; };
+  P.nodes.forEach(n => { const b = box(n); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); });
+  (P.frames || []).forEach(f => { x0 = Math.min(x0, f.x); y0 = Math.min(y0, f.y); x1 = Math.max(x1, f.x + f.w); y1 = Math.max(y1, f.y + f.h); });
+  x0 = Math.min(x0, vw.x0); y0 = Math.min(y0, vw.y0); x1 = Math.max(x1, vw.x1); y1 = Math.max(y1, vw.y1);
+  const W = cv.width, H = cv.height, pad = 14, sc = Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0));
+  const ox = pad + ((W - pad * 2) - (x1 - x0) * sc) / 2 - x0 * sc, oy = pad + ((H - pad * 2) - (y1 - y0) * sc) / 2 - y0 * sc;
+  mmMap = { sc, ox, oy };
+  const g = cv.getContext("2d"); g.clearRect(0, 0, W, H);
+  (P.frames || []).forEach(f => { g.fillStyle = "rgba(167,139,250,.08)"; g.strokeStyle = "rgba(167,139,250,.35)"; g.lineWidth = 1; g.beginPath(); g.rect(ox + f.x * sc, oy + f.y * sc, f.w * sc, f.h * sc); g.fill(); g.stroke(); });
+  g.strokeStyle = "rgba(160,170,200,.28)"; g.lineWidth = 1.5; g.beginPath();
+  P.links.forEach(l => { const a = node(l.from), b = node(l.to); if (!a || !b) return; const A = box(a), B = box(b);
+    g.moveTo(ox + (A[0] + A[2]) * sc, oy + (A[1] + 20) * sc); g.lineTo(ox + B[0] * sc, oy + (B[1] + 20) * sc); }); g.stroke();
+  P.nodes.forEach(n => { const b = box(n), d = DEFS[n.type], c = mmColor((d && CATS[d.cat] && CATS[d.cat].color) || "#8b8fa8");
+    g.globalAlpha = n.bypass ? 0.35 : 0.9; g.fillStyle = c; const x = ox + b[0] * sc, y = oy + b[1] * sc, w = Math.max(3, b[2] * sc), h = Math.max(3, b[3] * sc);
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 3) : g.rect(x, y, w, h); g.fill();
+    if (sel.has(n.id)) { g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); } });
+  g.globalAlpha = 1; g.strokeStyle = "#5fe0c4"; g.lineWidth = 2; g.fillStyle = "rgba(95,224,196,.07)";
+  g.beginPath(); g.rect(ox + vw.x0 * sc, oy + vw.y0 * sc, (vw.x1 - vw.x0) * sc, (vw.y1 - vw.y0) * sc); g.fill(); g.stroke();
+}
+(function mmWire() {
+  const cv = $("mmap"); if (!cv) return;
+  const go = e => { if (!mmMap) return; const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) * cv.width / b.width, my = (e.clientY - b.top) * cv.height / b.height;
+    const wx = (mx - mmMap.ox) / mmMap.sc, wy = (my - mmMap.oy) / mmMap.sc, r = graph.getBoundingClientRect();
+    view.x = r.width / 2 - wx * view.z; view.y = r.height / 2 - wy * view.z; applyView(); };
+  let drag = false;
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); drag = true; cv.setPointerCapture(e.pointerId); go(e); });
+  cv.addEventListener("pointermove", e => { if (drag) go(e); });
+  cv.addEventListener("pointerup", () => { drag = false; mmSig = ""; drawMinimap(); });
+  cv.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+  cv.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); });
+  setInterval(() => { if (mmOn && !document.hidden) drawMinimap(); }, 120);
+})();
+
 /* Liens */
 function dependsOn(a, b) { // a dépend de b ?
   const seen = new Set(), st = [a];
@@ -2022,6 +2073,7 @@ window.addEventListener("keydown", e => {
   else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
   else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && !ctrl) { straighten(); }
+  else if (k === "m" && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
     const r = graph.getBoundingClientRect();
@@ -2513,7 +2565,7 @@ function myPresetDialog(manage) { const m = document.createElement("div"); m.cla
     m.querySelector("[data-x]").onclick = () => m.remove(); };
   m.onclick = e => { if (e.target === m) m.remove(); }; draw(); document.body.appendChild(m); }
 function loadMyPreset(i) { const p = myPresets()[i]; if (!p) return;
-  if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
+  if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
   loadProject(Object.assign(JSON.parse(JSON.stringify(p.data)), { other: P.other, name: p.name }), "Preset loaded: " + p.name); }
 Object.entries(AF.flipbookPresets || {}).forEach(([k, f]) => { if (!PRESETS[k]) PRESETS[k] = () => Object.assign({ cols: 8, rows: 8, cell: 512, mode: "loop", fps: 30, quality: 2 }, f()); });   // presets from modules (Flipbook tab)
 fillSelect($("preset"), [["", "Load an example…"], ...Object.keys(PRESETS).map(k => [k, PRESETS[k]().name])], "");
@@ -2532,7 +2584,7 @@ function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX
 $("preset").onchange = e => { const k = e.target.value; if (!k) return;
   if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
-  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
+  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
 $("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };
@@ -2549,6 +2601,7 @@ $("play").onclick = () => { playing = !playing; setPlayIcon(); };
 sh.addEventListener("click", e => { const r = sh.getBoundingClientRect(); const c = Math.floor((e.clientX - r.left) / r.width * GC()), w = Math.floor((e.clientY - r.top) / r.height * GR()); frame = Math.max(0, Math.min(frameCount() - 1, w * GC() + c)); playing = false; setPlayIcon(); });
 $("undo").onclick = undo;
 $("fitBtn").onclick = () => fitAll(false);
+$("mapBtn").onclick = () => toggleMinimap();
 $("addNodeBtn").onclick = () => { const r = graph.getBoundingClientRect(), free = r.width - ($("drawer").hidden ? 0 : 330);
   openSearch(r.left + free / 2 - 140, r.top + 70, null); searchState.at = toWorld(r.left + free / 2 - 90 * view.z, r.top + r.height / 2 - 60 * view.z); };   // the new node lands in the middle of the view, not under the menu
 $("helpBtn").onclick = showHelp;
@@ -2572,6 +2625,7 @@ function showHelp() {
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
+  <kbd>M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
   <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
   <kbd>Right-click a setting's name</kbd><span>Pin it to Quick controls (top left of the graph): your key settings from every node in one place, like Substance's exposed parameters</span>

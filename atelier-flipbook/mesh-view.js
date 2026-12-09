@@ -484,7 +484,7 @@ void main(){
       let need = framedFor !== key;
       if (!need && app.P !== lastP) { const b = boundsOf(value), r = Math.max(1, 0.5 * Math.hypot(b.size[0], b.size[1], b.size[2]));
         need = Math.hypot(b.center[0] - cam.target[0], b.center[1] - cam.target[1], b.center[2] - cam.target[2]) > cam.dist || r > cam.dist * 1.5 || r < cam.dist * 0.04; }
-      if (need) frameAll(true);
+      if (need) frameAll(framedFor !== null || previewId != null);
       framedFor = key;
     }
     lastP = app.P;
@@ -1066,7 +1066,7 @@ void main(){
 
   AF.meshView = {
     mount, pump, setPreview, exportDialog,
-    resetUVView() { uvViewSt = null; uvDirty = true; },   // a preset / project load shows the UV layout fitted again
+    resetUVView() { uvViewSt = null; uvDirty = true; framedFor = null; },   // also reframes the 3D view on the next mesh   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
     _debug: { buildExport, buildVAT, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
