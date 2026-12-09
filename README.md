@@ -4,6 +4,29 @@
 
 Ce dépôt contient la **version 31** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
 
+## Nouveautés v32 à v45 (9 décembre 2026)
+
+- **Nouveaux nœuds** (`fx-tools.js`) :
+  - More Shapes (slash, croissant, polygone, croix, spirale, cœur), Lighting, Glow (Bloom), Pixelate, Smooth Union, Wave (Sine).
+  - Colorize (gradient map) et Color Blend : la couleur dans le graphe, branchée sur Packed RGBA.
+  - 6-Way Lightmaps : le 6-way lighting d'UE5 pour la fumée.
+  - Cracks (fissures d'impact au sol) et Radial Repeat.
+- **Flipbook** :
+  - Mode Variations : une variation par case, pour un Sub UV en Random.
+  - Export « Seed variations » (5 versions en un clic) et clic droit « New random seed ».
+- **Ergonomie** :
+  - Mes préréglages (enregistrés dans le navigateur).
+  - Bypass d'un nœud (Ctrl+B).
+  - Quick controls : clic droit sur le nom d'un réglage pour l'épingler en haut à gauche du graphe.
+- **Vues** :
+  - Ref : une image ou un GIF de référence par-dessus le rendu, en Overlay, Split ou Difference (`fx-ref.js`).
+  - Emitter : le flipbook joué sur des particules, comme Niagara (`fx-emit.js`).
+- **Export** :
+  - Rampe 256×1 pour le gradient mapping.
+  - Script Python d'import Unreal (`…_import_unreal.py`) dans le zip.
+  - Export VAT (Vertex Animation Texture) depuis l'onglet Mesh, avec l'exemple du papillon.
+- **Exemples** : Sword slash, Lit smoke, Liquid blobs, Energy rings, Magic orb, 6-way smoke, Shockwave distortion, Ground cracks, Heat haze, Petals.
+
 ## Nouveautés v31
 
 - **Sliders façon Substance** : la case de valeur accepte n'importe quel nombre ; si la valeur tapée dépasse la plage, le slider s'élargit (0–1, on tape 50 → slider 0–100). Entrée garde la nouvelle valeur sélectionnée. Glisser sur le nom d'un réglage l'ajuste (Shift = fin). Plages plus serrées pour Gaussian Blur, Directional Blur, Edge Detect, Distance Field, Slope Blur et Curl Flow (on peut toujours taper plus).
@@ -67,6 +90,8 @@ En local, l'export de fichiers passe par le navigateur ; certaines fonctions pr�
 | `fx-unreal.js` | Fiche d'import Unreal et profils d'export |
 | `fx-motionvec.js` | Motion vectors du flipbook |
 | `fx-erosion.js`, `fx-curves.js`, `fx-splash.js` | Node Erosion, courbes « valeur dans le temps », node Splash |
+| `fx-tools.js` | Outils façon Substance / IlluGen (v30 à v43) : Slope Blur, Curl Flow, Tile Sampler, Lightning, Curve, Echo, Glow, Colorize, 6-Way, Cracks… |
+| `fx-ref.js`, `fx-emit.js` | Image de référence et aperçu Emitter dans la vue du résultat |
 | `docs/captures/` | Captures de l'outil v28 (accueil, flamme, glace RGBA, normal map de glace) |
 
 ## Fonctionnalités principales
