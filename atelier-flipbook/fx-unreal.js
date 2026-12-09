@@ -1,0 +1,385 @@
+/* fx-unreal.js — Unreal export profiles, export extras + zip, automatic import sheet (.txt + .json).
+   Owner: unreal agent (round 4). Loaded before the main script; the main Export dialog calls
+   AF.exportUI.mount(modal, ctx) once it is built and ux.finish(pngBlob, opts) -> { name, blob } on Export.
+
+   Extension points (for the pack / motionvec modules and the manager):
+   - AF.exportExtras.push({ id, label, tip, when?(ctx) -> bool, on?(ctx) -> bool,
+                            files: async ctx -> [{ name, blob | data (Uint8Array | string), ue?: { kind } }] })
+       rendered as checkboxes in the Export dialog; more than one file in total => one .zip.
+       ue.kind of a PNG: "color" | "gray" | "packed" | "mv" | "normal" -> its own texture settings in the import sheet.
+       ctx: { name, base, fileName(suffix), cell, quality, cols, rows, frames, fps, loop, isImg, P, png, exportAt(cell, q), profile, kind }
+   - AF.unreal.sections.push(ctx -> null | { id, title, lines: [string], json?: any })
+       adds a block to the import sheet. A section whose id matches a built-in one ("channels", "motionvec", "material")
+       replaces it. ctx = the extras ctx + { files: [{ name, kind, width, height }], pack, mv }.
+   - AF.unreal.zip(files) -> Blob (store-only zip), AF.unreal.detect() -> { kind, profile, why }.
+   - AF.unreal.meshFiles({ base, o, mesh, wantObj, wantGlb }) -> [{ name, data }] (mesh export: <base>_unreal.json). */
+(() => {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  AF.exportExtras = AF.exportExtras || [];
+  const STORE = "atelier-unreal-v1";
+
+  /* ---------------- zip (store only), shared ---------------- */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  async function bytesOf(f) {
+    if (f.data instanceof Uint8Array) return f.data;
+    if (typeof f.data === "string") return new TextEncoder().encode(f.data);
+    if (f.data instanceof ArrayBuffer) return new Uint8Array(f.data);
+    if (f.blob) return new Uint8Array(await f.blob.arrayBuffer());
+    return new Uint8Array(0);
+  }
+  function zipBytes(files) {   // files: [{ name, data: Uint8Array }]
+    const enc = new TextEncoder(), now = new Date(), parts = [], cen = [];
+    const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+    let off = 0;
+    for (const f of files) {
+      const name = enc.encode(f.name), data = f.data, crc = crc32(data), lh = new DataView(new ArrayBuffer(30)), ch = new DataView(new ArrayBuffer(46));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(10, time, true); lh.setUint16(12, date, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true);
+      parts.push(new Uint8Array(lh.buffer), name, data);
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(12, time, true); ch.setUint16(14, date, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+      cen.push(new Uint8Array(ch.buffer), name);
+      off += 30 + name.length + data.length;
+    }
+    const cs = cen.reduce((s, a) => s + a.length, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cs, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, new Uint8Array(end.buffer)], { type: "application/zip" });
+  }
+  async function zip(files) { const out = []; for (const f of files) out.push({ name: f.name, data: await bytesOf(f) }); return zipBytes(out); }
+  const pngSize = u8 => u8.length > 24 && u8[0] === 137 && u8[1] === 80 ? { width: new DataView(u8.buffer, u8.byteOffset).getUint32(16), height: new DataView(u8.buffer, u8.byteOffset).getUint32(20) } : null;
+
+  /* ---------------- Unreal texture settings per content kind ----------------
+     Names as shown in the UE5 Texture editor (Details panel). Enum names for Python / C++ in parentheses. */
+  const TEX = {
+    color:  { label: "color",               comp: "Default (DXT1/5, BC1/3 on DX11)", enumC: "TC_Default", srgb: true,  sampler: "Color",
+              note: "Unreal picks BC1 when the alpha is fully opaque, BC3 (DXT5) when it has alpha." },
+    gray:   { label: "grayscale mask",      comp: "Grayscale (G8/16, RGB8 sRGB)", enumC: "TC_Grayscale", srgb: false, sampler: "Linear Grayscale",
+              note: "Single-channel mask: Grayscale keeps the full precision (the label text varies per UE version). Masks (no sRGB) also works if you want to keep the alpha." },
+    packed: { label: "packed RGBA mask",    comp: "Masks (no sRGB)", enumC: "TC_Masks", srgb: false, sampler: "Masks",
+              note: "Each channel is a separate linear mask: never sRGB, never Default." },
+    mv:     { label: "motion vectors",      comp: "VectorDisplacementmap (RGBA8)", enumC: "TC_VectorDisplacementmap", srgb: false, sampler: "Linear Color (to verify)",
+              note: "Uncompressed RGBA8 keeps the vectors exact (block compression makes them wobble). Masks (no sRGB) is the cheaper option." },
+    normal: { label: "normal map",          comp: "Normalmap (DXT5, BC5 on DX11)", enumC: "TC_Normalmap", srgb: false, sampler: "Normal",
+              note: "Exported with DirectX green (Y−) unless you picked OpenGL in the Output: then tick Flip Green Channel." }
+  };
+  const SHARED = { group: "Effects", enumG: "TEXTUREGROUP_Effects", mips: "From Texture Group", enumM: "TMGS_FromTextureGroup" };
+
+  /* ---------------- profiles ---------------- */
+  const BUILTIN = [
+    { id: "ue-subuv", name: "UE Niagara SubUV (color)", kind: "color", pattern: "T_{name}_{cols}x{rows}", cell: null, quality: null, maxSheet: 0, extras: [], sheet: true, neverStream: true,
+      tip: "Color (or color + alpha) flipbook for a Niagara sprite with Sub UV Animation. sRGB on, Default compression." },
+    { id: "ue-packed", name: "UE Packed mask (RGBA linear)", kind: "packed", pattern: "T_{name}_M", cell: null, quality: null, maxSheet: 0, extras: ["pack"], sheet: true, neverStream: true,
+      tip: "One mask per channel (R, G, B, A). sRGB off, Masks compression. The import sheet lists what each channel holds." },
+    { id: "ue-gray", name: "UE Grayscale mask", kind: "gray", pattern: "T_{name}_M", cell: null, quality: null, maxSheet: 0, extras: [], sheet: true, neverStream: true,
+      tip: "A single grayscale mask that you color inside the material. sRGB off, Grayscale compression." },
+    { id: "ue-mv", name: "UE Motion-vector flipbook", kind: "auto", pattern: "T_{name}_{cols}x{rows}", cell: null, quality: null, maxSheet: 0, extras: ["motion", "mv"], sheet: true, neverStream: true,
+      tip: "The flipbook plus its motion-vector sheet (T_<Name>_MV), for smooth playback with few frames." },
+    { id: "ue-mobile", name: "Mobile (1024 max)", kind: "auto", pattern: "T_{name}_{cols}x{rows}", cell: null, quality: 2, maxSheet: 1024, extras: [], sheet: true, neverStream: false,
+      tip: "Whole sheet at most 1024 px, Maximum Texture Size 1024. For mobile and low-end budgets." }
+  ];
+  const readStore = () => { try { const d = JSON.parse(localStorage.getItem(STORE) || "{}"); return d && typeof d === "object" ? d : {}; } catch (e) { return {}; } };
+  const writeStore = d => { try { localStorage.setItem(STORE, JSON.stringify(d)); return true; } catch (e) { return false; } };
+  const userProfiles = () => { const d = readStore(); return Array.isArray(d.profiles) ? d.profiles.filter(p => p && p.id && p.name) : []; };
+  const allProfiles = () => BUILTIN.concat(userProfiles());
+  const profileById = id => allProfiles().find(p => p.id === id) || null;
+  function saveProfile(p) { const d = readStore(), list = userProfiles().filter(q => q.id !== p.id); list.push(p); d.profiles = list; d.last = p.id; return writeStore(d); }
+  function deleteProfile(id) { const d = readStore(); d.profiles = userProfiles().filter(q => q.id !== id); if (d.last === id) delete d.last; return writeStore(d); }
+  const setLast = id => { const d = readStore(); d.last = id; writeStore(d); };
+
+  /* ---------------- graph inspection ---------------- */
+  const safe = f => { try { return f(); } catch (e) { return null; } };
+  const liveInfo = i => i && i.packed !== false && i.active !== false && i.enabled !== false ? i : null;   // {packed:false} / {active:false} = feature not used by this graph
+  const packInfo = () => safe(() => AF.pack && typeof AF.pack.info === "function" ? liveInfo(AF.pack.info()) : null);
+  const mvInfo = () => safe(() => AF.motionvec && typeof AF.motionvec.info === "function" ? (i => i && i.generated !== false ? liveInfo(i) : null)(AF.motionvec.info()) : null);
+  const live = i => !!i && i.active !== false;
+  const P = () => AF.app && AF.app.P;
+  const outNode = () => { const p = P(); return p && p.nodes ? p.nodes.find(n => n.type === "output") : null; };
+  const alphaMode = () => { const o = outNode(); return (o && o.p && o.p.alphaMode) || "color"; };
+  function detect() {
+    const p = P() || {}, img = p.output === "image";
+    if (live(mvInfo())) return { kind: "mv", profile: "ue-mv", why: "the graph makes motion vectors" };
+    if (live(packInfo())) return { kind: "packed", profile: "ue-packed", why: "the graph packs masks into channels" };
+    const am = alphaMode();
+    if (am === "gray") return { kind: "gray", profile: "ue-gray", why: "the Output is in Grayscale (mask) mode" };
+    if (am === "normal") return { kind: "normal", profile: "ue-subuv", why: "the Output is a normal map" };
+    return { kind: "color", profile: "ue-subuv", why: img ? "a color texture" : "a color flipbook" };
+  }
+  // content kind of the main PNG for a profile
+  const mainKind = prof => { if (prof && prof.kind && prof.kind !== "auto") return prof.kind; if (live(packInfo())) return "packed"; const am = alphaMode(); return am === "gray" ? "gray" : am === "normal" ? "normal" : "color"; };
+  // does a profile already fit what the graph makes? (no suggestion pill then)
+  function fits(prof, d) {
+    const k = prof.kind || "auto", mv = (prof.extras || []).some(s => /mv|motion/i.test(s));
+    if (d.kind === "mv") return mv;
+    if (d.kind === "packed") return k === "packed" || k === "auto";
+    if (d.kind === "gray") return k === "gray" || k === "auto";
+    return (k === "color" || k === "auto") && !mv;
+  }
+
+  /* ---------------- naming ---------------- */
+  const clean = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  const baseName = () => clean((P() || {}).name || "Flipbook").slice(0, 32) || "Flipbook";
+  function resolveName(pattern, g) {
+    let s = String(pattern || "T_{name}");
+    if (g.isImg) s = s.replace(/_?\{cols\}x\{rows\}/g, "").replace(/_?\{frames\}/g, "");
+    s = s.replace(/\{name\}/g, baseName()).replace(/\{cols\}/g, g.cols).replace(/\{rows\}/g, g.rows).replace(/\{frames\}/g, g.frames).replace(/\{size\}/g, g.cell || "");
+    return s.replace(/[^A-Za-z0-9_\-]+/g, "_").replace(/__+/g, "_").replace(/^_|_$/g, "").slice(0, 80) || "T_" + baseName();
+  }
+
+  /* ---------------- import sheet ---------------- */
+  const SECTIONS = [];   // user sections (pack / motionvec / manager)
+  const f2 = x => (Math.round(x * 100) / 100).toString();
+  function texBlock(f, maxSize, neverStream) {
+    const t = TEX[f.kind] || TEX.color;
+    return {
+      json: { file: f.name, content: f.kind, width: f.width, height: f.height, compressionSettings: t.comp, compressionEnum: t.enumC, sRGB: t.srgb,
+              lodGroup: SHARED.group, lodGroupEnum: SHARED.enumG, mipGenSettings: SHARED.mips, mipGenEnum: SHARED.enumM, neverStream: !!neverStream,
+              maximumTextureSize: maxSize || 0, samplerType: t.sampler },
+      lines: [
+        `${f.name}${f.width ? ` (${f.width} x ${f.height})` : ""} - ${t.label}`,
+        `  Compression Settings : ${t.comp}`,
+        `  sRGB                 : ${t.srgb ? "on" : "off"}`,
+        `  Sampler Type (in the material): ${t.sampler}`,
+        `  Note: ${t.note}`
+      ]
+    };
+  }
+  const sharedLines = (maxSize, neverStream) => [
+    `All textures above:`,
+    `  Texture Group        : ${SHARED.group}`,
+    `  Mip Gen Settings     : ${SHARED.mips} (Effects = simple average). If frames bleed into each other far away, try NoMipmaps.`,
+    `  Never Stream         : ${neverStream ? "on (suggested: a flipbook is small and should not show blurry mips while it streams in)" : "off (let it stream on low-memory devices)"}`,
+    `  Maximum Texture Size : ${maxSize ? maxSize : "0 (keep the file size)"}`];
+  function builtinSections(c) {
+    const S = [], prof = c.profile || {}, n = c.frames, dur = c.fps > 0 ? n / c.fps : 0, kind = c.kind;
+    S.push({ id: "texture", title: "TEXTURE SETTINGS (Texture editor > Details)", lines: [].concat(...c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).lines), sharedLines(prof.maxSheet || 0, prof.neverStream !== false)),
+             json: c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).json) });
+    if (!c.isImg) {
+      S.push({ id: "flipbook", title: "FLIPBOOK", lines: [
+        `Grid: ${c.cols} columns x ${c.rows} rows = ${n} frames, read left to right, then top to bottom (frame 0 = top-left).`,
+        `Made at ${c.fps} fps: one cycle lasts ${f2(dur)} s. ${c.loop ? "It loops: the last frame joins the first one." : "One-shot: plays once, start to end."}`],
+        json: { columns: c.cols, rows: c.rows, frames: n, order: "left-to-right, top-to-bottom", fps: c.fps, durationSeconds: +dur.toFixed(4), loop: !!c.loop } });
+      const blend = !(live(c.mv) || c.files.some(f => f.kind === "mv"));
+      S.push({ id: "niagara", title: "NIAGARA (sprite emitter)", lines: [
+        `Sprite Renderer > Sub UV > Sub Image Size: X = ${c.cols}, Y = ${c.rows}   (X = columns, Y = rows; it is a frame count, not pixels)`,
+        `Sprite Renderer > Sub UV > Sub UV Blending Enabled: ${blend ? "on (smoother playback; also tick Blend on the Particle SubUV node)" : "see the motion-vector section"}`,
+        `Particle Update > Sub UV Animation:`,
+        `  SubUV Animation Mode: Linear (plays the frames once over the particle's life)`,
+        `  Start Frame: 0   End Frame: ${n - 1}`,
+        `  Particle Lifetime for the speed you see here: ${f2(dur)} s (Initialize Particle > Lifetime)`,
+        c.loop ? `  Long-lived looping particle: SubUV Animation Mode = Infinite Loop at ${c.fps} frames per second (mode and input names to verify on your UE version).` : `  One-shot: keep Linear; a shorter Lifetime plays it faster.`,
+        `Mesh renderer instead of sprites: Mesh Renderer > Sub UV > Sub Image Size has the same meaning (to verify).`],
+        json: { spriteRenderer: { subImageSize: { x: c.cols, y: c.rows }, subUVBlendingEnabled: blend },
+                subUVAnimation: { module: "Sub UV Animation", group: "Particle Update", subUVAnimationMode: "Linear", startFrame: 0, endFrame: n - 1,
+                                  loopAlternative: c.loop ? { subUVAnimationMode: "Infinite Loop", framesPerSecond: c.fps, toVerify: true } : null },
+                particleLifetimeSeconds: +dur.toFixed(4) } });
+    }
+    const add = alphaMode() === "black", t = TEX[kind] || TEX.color;
+    const mat = kind === "packed" || kind === "gray" ? [
+        `Material: Surface, Blend Mode ${add ? "Additive" : "Translucent"}, Shading Model Unlit, tick Usage > Used with Niagara Sprites.`,
+        `${c.isImg ? "Texture Sample" : "Particle SubUV"} node: Texture = ${c.name}, Sampler Type = ${t.sampler}${c.isImg ? "" : ", Blend ticked"}.`,
+        `Color: Particle Color.RGB x your tint (Vector Parameter) -> Emissive Color.`,
+        `Erosion: Dynamic Parameter (Param1 = erosion 0..1) -> mask: SmoothStep(Param1, Param1 + 0.1, mask) -> x Particle Color.A -> Opacity.`,
+        `In Niagara add the Dynamic Material Parameters module and drive Param1 with a curve over Normalized Age.`
+      ] : [
+        `Material: Surface, Blend Mode ${add ? "Additive" : "Translucent"}, Shading Model Unlit, tick Usage > Used with Niagara Sprites.`,
+        c.isImg ? `Texture Sample node: Texture = ${c.name}, Sampler Type = ${t.sampler}.` : `Particle SubUV node: Texture = ${c.name}, Sampler Type = ${t.sampler}, Blend ticked (matches Sub UV Blending Enabled). It reads Sub Image Size from the emitter.`,
+        `RGB x Particle Color.RGB -> Emissive Color.${add ? "" : "  A x Particle Color.A -> Opacity."}`,
+        `Optional erosion: Dynamic Parameter (Param1) -> SmoothStep(Param1, Param1 + 0.1, alpha) before Opacity; drive it from Dynamic Material Parameters in Niagara.`,
+        c.isImg ? null : `Without Niagara (mesh, UI): Flipbook material function with Number of Rows = ${c.rows}, Number of Columns = ${c.cols}, Animation Phase = Frac(Time x ${f2(c.fps / Math.max(1, n))}) (input names to verify).`
+      ].filter(Boolean);
+    S.push({ id: "material", title: "MATERIAL (quick recipe)", lines: mat, json: { blendMode: add ? "Additive" : "Translucent", shadingModel: "Unlit", node: c.isImg ? "Texture Sample" : "Particle SubUV", samplerType: t.sampler, steps: mat } });
+    const pk = c.pack;
+    if (live(pk)) {
+      const ch = normChannels(pk);
+      S.push({ id: "channels", title: "CHANNELS", lines: ch.length ? ch.map(x => `${x.ch}: ${x.label}`) : ["Packed texture (channel list not given by the pack module)."], json: ch });
+    }
+    if (live(c.mv) || kind === "mv" || c.files.some(f => f.kind === "mv")) {
+      const m = c.mv || {};
+      S.push({ id: "motionvec", title: "MOTION VECTORS", lines: Array.isArray(m.lines) && m.lines.length ? m.lines : Array.isArray(m.materialRecipe) && m.materialRecipe.length ? [`Motion-vector sheet: ${(c.files.find(f => f.kind === "mv") || {}).name || "(not exported: tick the motion-vector extra)"}.`, "With motion vectors, use the Custom node below instead of the Particle SubUV node above, and leave Sub UV Blending off.", ...m.materialRecipe] : [
+        `Motion-vector sheet: ${(c.files.find(f => f.kind === "mv") || {}).name || "(not exported: tick the motion-vector extra)"}.`,
+        `Material setup: provided by the motion-vector module (it adds its own lines through AF.unreal.sections).`],
+        json: m.json || m });
+    }
+    return S;
+  }
+  function normChannels(pk) {
+    const src = pk.channels || pk, out = [];
+    if (Array.isArray(src)) src.forEach((x, i) => out.push({ ch: String(x.ch || x.channel || "RGBA"[i] || i), label: String(x.label || x.desc || x.source || x.name || x) }));
+    else ["R", "G", "B", "A"].forEach(k => { const v = src[k] != null ? src[k] : src[k.toLowerCase()]; if (v != null) out.push({ ch: k, label: typeof v === "string" ? v : String(v.label || v.desc || v.source || v.name || JSON.stringify(v)) }); });
+    return out;
+  }
+  function buildSheet(c) {
+    const own = SECTIONS.map(fn => safe(() => fn(c))).filter(s => s && s.title);
+    const ids = new Set(own.map(s => s.id).filter(Boolean));
+    const secs = builtinSections(c).filter(s => !ids.has(s.id)).concat(own);
+    const hdr = [`${c.name} - Unreal import sheet (Atelier Flipbook, profile "${(c.profile || {}).name || "-"}")`,
+      `Files: ${c.files.map(f => f.name).join(", ")}`,
+      `Import: drag the PNG file(s) into the Content Browser, open each texture and set what is listed below. "(to verify)" = check the name on your UE version.`];
+    const txt = hdr.concat(...secs.map(s => ["", s.title].concat(s.lines.map(l => "  " + l)))).join("\r\n") + "\r\n";
+    const json = { generator: "Atelier Flipbook", sheetVersion: 1, name: c.name, profile: (c.profile || {}).name || null, isTexture: !!c.isImg, files: c.files.map(f => ({ name: f.name, content: f.kind || null, width: f.width || null, height: f.height || null })) };
+    secs.forEach(s => { json[s.id || s.title] = s.json != null ? s.json : s.lines; });
+    return { txt, json: JSON.stringify(json, null, 2) };
+  }
+  function niagaraText(g) {
+    const n = g.frames, dur = g.fps > 0 ? n / g.fps : 0;
+    if (g.isImg) return `Texture (not a flipbook): no Sub UV settings needed.`;
+    return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: on`, `Sub UV Animation > SubUV Animation Mode: Linear`, `Start Frame: 0, End Frame: ${n - 1}`, `Particle Lifetime: ${f2(dur)} s (${n} frames at ${g.fps} fps${g.loop ? ", loops" : ""})`].join("\n");
+  }
+
+  /* ---------------- mesh export: machine-readable hints ---------------- */
+  function meshFiles(a) {
+    const o = a.o || {}, m = a.mesh || {}, tris = m.indices ? m.indices.length / 3 : 0, verts = m.positions ? m.positions.length / 3 : 0;
+    const j = { generator: "Atelier Flipbook", sheetVersion: 1, asset: a.base, type: "Static Mesh", files: [a.wantGlb && a.base + ".glb", a.wantObj && a.base + ".obj"].filter(Boolean),
+      triangles: tris, vertices: verts, units: "centimeters (glTF: meters, converted by Unreal)", scale: +o.scale || 1, front: o.front === "x" ? "+X" : "+Y",
+      objUpAxis: a.wantObj ? (o.up === "z" ? "Z" : "Y") : null, normals: !!o.normals, uvs: !!o.uvs, uv2: !!(o.uv2 && m.uv2 && m.uv2.length), vertexColors: !!(o.colors && m.colors && m.colors.length),
+      materialSlot: "M_" + String(a.base).replace(/^SM_/, ""),
+      importSuggestions: { importUniformScale: 1, keepFileNormals: true, generateLightmapUVs: false, collision: "none (VFX mesh)", nanite: false,
+        notes: ["Option names differ between the legacy FBX dialog and Interchange (to verify per UE version).", "Translucent VFX materials cannot use Nanite: keep Build Nanite off.", "Lightmap UVs and collision are not needed for Niagara meshes."] } };
+    return [{ name: a.base + "_unreal.json", data: new TextEncoder().encode(JSON.stringify(j, null, 2)) }];
+  }
+
+  /* ---------------- dialog UI ---------------- */
+  const STYLE = `
+.fxu-top { display: grid; gap: 6px; }
+.fxu-pr { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.fxu-pr select { flex: 1; min-width: 0; }
+.fxu-pr .btn.icon { width: 28px; height: 28px; flex: none; font-size: 15px; }
+.fxu-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 98px; min-height: 22px; }
+.fxu-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
+  color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line); transition: background .15s, transform .15s; }
+.fxu-pill:hover { background: rgba(154,136,255,.26); }
+.fxu-pill:active { transform: translateY(1px); }
+.fxu-ok { font-size: 11.5px; font-weight: 700; color: var(--mint); }
+.fxu-x { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-left: 98px; }
+.fxu-res { padding-left: 98px; margin: -4px 0 0; }
+.fxu-res code { font-family: var(--mono); font-size: 11px; color: var(--fg); }
+.fxu-act { display: flex; flex-wrap: wrap; gap: 8px; padding-left: 98px; }
+.fxu-act .btn { padding: 5px 11px; font-size: 12px; }
+.fxu-save { display: flex; gap: 6px; padding-left: 98px; }
+.fxu-save input { flex: 1; min-width: 0; }
+@media (max-width: 520px) { .fxu-sug, .fxu-x, .fxu-res, .fxu-act, .fxu-save { padding-left: 0; } }`;
+  function css() { if (document.getElementById("fxu-css")) return; const s = document.createElement("style"); s.id = "fxu-css"; s.textContent = STYLE; document.head.appendChild(s); }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const toast = m => { try { AF.app.toast(m); } catch (e) {} };
+  async function copyText(t) {
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(t); return true; } } catch (e) {}
+    try { const ta = document.createElement("textarea"); ta.value = t; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); const ok = document.execCommand("copy"); ta.remove(); return ok; } catch (e) { return false; }
+  }
+
+  function mount(m, host) {
+    css();
+    const box = m.querySelector(".box"), sz = m.querySelector("#exSize"), qq = m.querySelector("#exQ"), info = m.querySelector("#exInfo"), go = m.querySelector("#exGo");
+    if (!box || !sz || !qq || !go) return null;
+    const p = P() || {};
+    const g = { cols: host.cols || 1, rows: host.rows || 1, frames: host.frames || 1, isImg: !!host.isImg, fps: p.fps || 30, loop: p.mode === "loop", get cell() { return +sz.value; } };
+    const st = { prof: null }, ttl = box.querySelector(":scope > b"), ttl0 = ttl ? ttl.textContent : "";
+    const d = detect(), store = readStore();
+    st.prof = profileById(store.last) || profileById(d.profile) || BUILTIN[0];
+
+    const top = document.createElement("div"); top.className = "fxu-top";
+    top.innerHTML = `<div class="row wide" data-tip="Export profile: size, smoothing, file name, extras and import sheet prepared in advance. Pick one and press Export. Your own profiles are saved in this browser."><label for="fxuProf">Profile</label>
+      <div class="fxu-pr"><select id="fxuProf"></select><button class="btn icon" id="fxuDel" type="button" aria-label="Delete this profile" data-tip="Delete this saved profile (built-in profiles cannot be deleted).">×</button></div></div>
+      <div class="fxu-sug" id="fxuSug"></div>`;
+    box.insertBefore(top, box.children[1]);
+    const mid = document.createElement("div"); mid.style.cssText = "display:grid;gap:8px";
+    mid.innerHTML = `<div class="row wide" data-tip="File name. Unreal convention: T_ prefix for textures. Tokens: {name} project name, {cols} {rows} grid, {frames} frame count, {size} frame size. e.g. T_{name}_{cols}x{rows}."><label for="fxuName">File name</label><input type="text" id="fxuName" spellcheck="false" autocomplete="off"></div>
+      <p class="hint fxu-res" id="fxuRes"></p>
+      <div class="fxu-x" id="fxuX"></div>
+      <div class="fxu-act"><button class="btn" type="button" id="fxuCopy" data-tip="Copies Sub Image Size, Sub UV Animation mode, start / end frame and particle lifetime, ready to type into Niagara.">Copy Niagara values</button>
+        <button class="btn" type="button" id="fxuSave" data-tip="Save the current size, smoothing, file name, extras and import sheet choice as your own profile.">Save as profile…</button></div>
+      <div class="fxu-save" id="fxuSaveRow" hidden><input type="text" id="fxuPName" maxlength="40" placeholder="Profile name, e.g. My smoke 2K" aria-label="Profile name"><button class="btn primary" type="button" id="fxuSaveOk">Save</button><button class="btn" type="button" id="fxuSaveNo">Cancel</button></div>`;
+    box.insertBefore(mid, info || go.parentElement);
+    const q = s => m.querySelector(s), sel = q("#fxuProf"), name = q("#fxuName"), res = q("#fxuRes"), xs = q("#fxuX"), sug = q("#fxuSug");
+
+    const extraCtx = () => ({ name: resolveName(name.value, g), base: baseName(), fileName: sfx => "T_" + baseName() + (sfx ? "_" + sfx : ""), cell: +sz.value, quality: +qq.value,
+      cols: g.cols, rows: g.rows, frames: g.frames, fps: g.fps, loop: g.loop, isImg: g.isImg, P: P(), exportAt: host.exportAt, profile: st.prof, kind: mainKind(st.prof) });
+    const extras = () => AF.exportExtras.filter(x => x && x.id && typeof x.files === "function" && (!x.when || safe(() => x.when(extraCtx())) !== false));
+    function fillProfiles() {
+      const us = userProfiles();
+      sel.innerHTML = `<optgroup label="Built-in">${BUILTIN.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("")}</optgroup>` + (us.length ? `<optgroup label="My profiles">${us.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</optgroup>` : "");
+      sel.value = st.prof.id;
+    }
+    function renderExtras(checked) {
+      const list = extras();
+      xs.innerHTML = `<label class="check" data-tip="Adds ${esc("<name>")}_Unreal.txt (for you) and ${esc("<name>")}_unreal.json (for scripts): texture settings, Niagara Sub UV values and a material recipe."><input type="checkbox" data-x="__sheet"> Unreal import sheet</label>` +
+        list.map(x => `<label class="check" data-tip="${esc(x.tip || x.label)}"><input type="checkbox" data-x="${esc(x.id)}"> ${esc(x.label || x.id)}</label>`).join("");
+      xs.querySelector('[data-x="__sheet"]').checked = checked.sheet;
+      list.forEach(x => { const cb = xs.querySelector(`[data-x="${CSS.escape(x.id)}"]`); if (cb) cb.checked = checked.ids(x); });
+      xs.querySelectorAll("input").forEach(cb => cb.addEventListener("change", upd));
+    }
+    const chosen = () => [...xs.querySelectorAll("input[data-x]")].filter(c => c.checked && c.dataset.x !== "__sheet").map(c => c.dataset.x);
+    const sheetOn = () => { const c = xs.querySelector('[data-x="__sheet"]'); return !!(c && c.checked); };
+    function apply(prof, keepName) {
+      st.prof = prof; sel.value = prof.id;
+      const opts = [...sz.options].map(o => +o.value);
+      let cell = null;
+      if (prof.maxSheet) cell = opts.filter(c => Math.max(g.cols, g.rows) * c <= prof.maxSheet).pop() || opts[0];
+      else if (prof.cell && opts.includes(prof.cell)) cell = prof.cell;
+      if (cell != null && +sz.value !== cell) { sz.value = cell; sz.dispatchEvent(new Event("change")); }
+      if (prof.quality && [...qq.options].some(o => +o.value === prof.quality)) qq.value = prof.quality;
+      if (!keepName) name.value = prof.pattern || "T_{name}";
+      const pats = (prof.extras || []).map(s => String(s).toLowerCase());
+      renderExtras({ sheet: prof.sheet !== false, ids: x => prof.user ? pats.includes(x.id.toLowerCase()) : pats.some(s => x.id.toLowerCase().includes(s)) || (!!x.on && safe(() => x.on(extraCtx())) === true) });
+      q("#fxuDel").hidden = !prof.user;
+      upd();
+    }
+    function upd() {
+      const n = resolveName(name.value, g), xn = chosen().length, files = 1 + xn + (sheetOn() ? 2 : 0);
+      res.innerHTML = `Saved as <code>${esc(n)}${files > 1 ? ".zip" : ".png"}</code>` + (files > 1 ? ` · ${files} files inside (${["PNG", xn ? xn + " extra" + (xn > 1 ? "s" : "") : "", sheetOn() ? "import sheet .txt + .json" : ""].filter(Boolean).join(", ")})` : "");
+      if (!go.disabled) go.textContent = files > 1 ? "Export .zip" : "Export PNG";
+      if (ttl) ttl.textContent = ttl0.replace(/\(PNG\)/, files > 1 ? "(.zip)" : "(PNG)");
+      const dd = detect(), sp = profileById(dd.profile);
+      sug.innerHTML = sp && sp.id !== st.prof.id && !fits(st.prof, dd) ? `<button type="button" class="fxu-pill" id="fxuPill" data-tip="Suggested because ${esc(dd.why)}. Click to apply this profile.">✦ Suggested: ${esc(sp.name)}</button>`
+        : `<span class="fxu-ok" data-tip="This profile fits what your graph makes (${esc(dd.why)}).">✓ Fits your graph</span>`;
+      const pill = q("#fxuPill"); if (pill) pill.onclick = () => { apply(sp); setLast(sp.id); };
+    }
+    fillProfiles(); apply(st.prof);
+    sel.onchange = () => { const pr = profileById(sel.value); if (pr) { apply(pr); setLast(pr.id); } };
+    name.addEventListener("input", upd);
+    q("#fxuDel").onclick = () => { if (!st.prof.user) return; deleteProfile(st.prof.id); toast("Profile deleted: " + st.prof.name); st.prof = profileById(detect().profile) || BUILTIN[0]; fillProfiles(); apply(st.prof); };
+    q("#fxuCopy").onclick = async () => { const ok = await copyText(niagaraText(g)); toast(ok ? "Niagara values copied" : "Copy failed: your browser blocked the clipboard"); };
+    const row = q("#fxuSaveRow"), pn = q("#fxuPName");
+    q("#fxuSave").onclick = () => { row.hidden = false; pn.value = st.prof.user ? st.prof.name : ""; pn.focus(); };
+    q("#fxuSaveNo").onclick = () => { row.hidden = true; };
+    const doSave = () => {
+      const nm = pn.value.trim().slice(0, 40); if (!nm) { pn.focus(); return; }
+      const ex = userProfiles().find(p => p.name.toLowerCase() === nm.toLowerCase());
+      const pr = { id: ex ? ex.id : "u-" + Date.now().toString(36), name: nm, user: true, kind: st.prof.kind || "auto", pattern: name.value.trim() || "T_{name}", cell: +sz.value, quality: +qq.value,
+        maxSheet: st.prof.maxSheet || 0, extras: chosen(), sheet: sheetOn(), neverStream: st.prof.neverStream !== false, tip: "Your profile." };
+      const ok = saveProfile(pr); st.prof = pr; fillProfiles(); apply(pr, true); row.hidden = true;
+      toast(ok ? "Profile saved: " + nm : "Could not save the profile (browser storage is blocked)");
+    };
+    q("#fxuSaveOk").onclick = doSave;
+    pn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSave(); } if (e.key === "Escape") { e.stopPropagation(); row.hidden = true; } });
+
+    return {
+      get profile() { return st.prof; },
+      async finish(png, o) {
+        o = o || {};
+        const ctx = Object.assign(extraCtx(), { cell: o.cell || +sz.value, quality: o.quality || +qq.value, png });
+        const nm = ctx.name, kind = ctx.kind, files = [{ name: nm + ".png", blob: png, kind }];
+        const ids = chosen(), list = extras().filter(x => ids.includes(x.id));
+        for (const x of list) {
+          if (o.job && o.job.abort) throw new Error("cancelled");
+          const r = await x.files(ctx);
+          (Array.isArray(r) ? r : []).forEach(f => { if (!f || !f.name) return; let fn = f.name, k = 2; while (files.some(g => g.name === fn)) fn = f.name.replace(/(\.[^.]*)?$/, m => "_" + k++ + m); f = Object.assign({}, f, { name: fn }); files.push(Object.assign({}, f, { kind: f.ue && f.ue.kind || (/\.png$/i.test(f.name) ? kind : null) })); });
+        }
+        if (sheetOn()) {
+          const meta = [];
+          for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
+          const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
+          files.push({ name: nm + "_Unreal.txt", data: sh.txt }, { name: nm + "_unreal.json", data: sh.json });
+        }
+        setLast(st.prof.id);
+        const out = files.length > 1 ? { name: nm + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
+        AF.unreal._last = { name: out.name, files: files.map(f => f.name), blob: out.blob };
+        return out;
+      }
+    };
+  }
+
+  AF.exportUI = { mount };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, resolveName, _last: null };
+})();

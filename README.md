@@ -1,0 +1,62 @@
+# Atelier Flipbook
+
+Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
+
+Ce dépôt contient la **version 28** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+![Onglet Flipbook avec l'exemple Flame](docs/captures/onglet-flipbook-flamme.png)
+
+## Liens
+
+| Ressource | Lien |
+| --- | --- |
+| L'outil en ligne (artefact) | https://claude.ai/artifact/WyKr9rLG1ECJHXLrp5UP5y |
+| Synthèse complète (historique, décisions, idées) | https://claude.ai/artifact/BEd271bF2SWGLtqKKY52La |
+| Journal du projet (Notion) | https://app.notion.com/p/41b05934a21a81e1a73ef8bbb5f6c947 |
+| Tutoriel parallax « Un ciel en profondeur » | https://claude.ai/artifact/YTZpFKW883Qjpv3sBnQrFr |
+
+## Lancer l'outil en local
+
+Les modules sont chargés par `index.html` : il faut un petit serveur web (ouvrir le fichier directement ne suffit pas).
+
+```bash
+cd atelier-flipbook
+python3 -m http.server 8000
+# puis ouvrir http://localhost:8000 dans Chrome ou Edge (WebGL2 requis)
+```
+
+En local, l'export de fichiers passe par le navigateur ; certaines fonctions prévues pour l'artefact (téléchargements) peuvent se comporter un peu différemment.
+
+## Contenu
+
+| Fichier | Rôle |
+| --- | --- |
+| `atelier-flipbook/index.html` | Application principale : graphe compilé en un seul shader WebGL2, filtres multi-passes, onglets, accueil, export, seamless |
+| `mesh-core.js`, `mesh-geo.js`, `mesh-uv.js`, `mesh-view.js` | Onglet Mesh : formes, curves, sweep, modificateurs, UV (dont polaires), vue 3D, export OBJ / GLB |
+| `nodes-extra.js` | 14 nodes de texture (Voronoi, Warped Noise, Streaks, Twirl…) |
+| `presets-texture.js`, `presets-mesh.js` | Les exemples (dont la glace de sol RGBA pour le parallax) |
+| `fx-pack.js` | Channel Pack RGBA |
+| `fx-matprev.js` | Aperçu façon matériau Unreal (Gradient Map, emissive, Translucent/Additive) |
+| `fx-unreal.js` | Fiche d'import Unreal et profils d'export |
+| `fx-motionvec.js` | Motion vectors du flipbook |
+| `fx-erosion.js`, `fx-curves.js`, `fx-splash.js` | Node Erosion, courbes « valeur dans le temps », node Splash |
+| `docs/captures/` | Captures de l'outil v28 (accueil, flamme, glace RGBA, normal map de glace) |
+
+## Fonctionnalités principales
+
+- Trois onglets : **Flipbook** (planche animée, Loop / One-shot, lissage 2×/4×), **Texture** (image seule jusqu'à 4096 px), **Mesh**.
+- Plus de 90 nodes : générateurs, UV, maths, temps, filtres (flous, Dilate/Erode, Distance Field…), Erosion, Splash, Channel Pack.
+- Animation de n'importe quel réglage (◇), courbes sur les nodes, aperçu d'un node au double-clic.
+- **Seamless** : Off / Tileable graph / Blend edges, avec Preview 2×2.
+- Export PNG jusqu'à 8192 px avec fiche d'import Unreal (compression, sRGB, valeurs Niagara SubUV, recette du matériau), motion vectors, export OBJ / GLB.
+- Une bulle d'aide sur chaque réglage ; raccourcis du Material Editor d'Unreal (Alt+clic sur un fil, Q, double-clic…).
+
+## Glace de sol (v28)
+
+![Exemple Ice floor layers](docs/captures/glace-calques-rgba.png)
+
+L'exemple « Ice floor layers (RGBA, parallax) » range un calque par canal : R = fissures de surface (profondeur ≈ 0,02), G = fractures profondes (≈ 0,08), B = bulles et voile gelé (≈ 0,2), A = hauteur. Dans Unreal : import en Masks (no sRGB) et Wrap, trois appels à `MF_ParallaxUV`, occlusion G × (1 − R) puis B × (1 − R) × (1 − G), résultat dans Base Color, normal map « Ice floor normal » dans Normal, Roughness 0,05 à 0,15.
+
+## Ce qui n'est pas dans ce dépôt
+
+Les tests Playwright, les sauvegardes intermédiaires et les rapports de travail de la session d'origine n'ont jamais été poussés et sont perdus. Les anciennes versions restent dans l'historique des versions de l'artefact.
