@@ -1976,6 +1976,7 @@ function openNodeMenu(cx, cy, id) {
     ["Break all links", "Alt+click", () => { beginEdit(); P.links = P.links.filter(l => l.from !== id && l.to !== id); structChanged(); }],
     [n.preview ? "Hide preview" : "Show preview", "", () => { beginEdit(); n.preview = !n.preview; renderNodes(); }],
     ["Put in a frame", "C", () => frameSel()],
+    ...(sel.size > 1 ? [["Align top", "Shift+W", () => alignSel("top")], ["Align left", "Shift+A", () => alignSel("left")], ["Spread horizontally", "", () => alignSel("hspread")], ["Spread vertically", "", () => alignSel("vspread")]] : []),
     ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
     ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
     ["Delete", "Del", () => deleteSel()]];
@@ -2019,6 +2020,7 @@ window.addEventListener("keydown", e => {
   else if (k === "home") { e.preventDefault(); fitAll(false); }
   else if (k === "f" && !ctrl) { if (sel.size) fitAll(true); }
   else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
+  else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && !ctrl) { straighten(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
   else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
@@ -2051,6 +2053,19 @@ graph.addEventListener("pointermove", e => {
 const endTouch = e => { touches.delete(e.pointerId); if (drag && drag.kind === "pinch" && touches.size < 2) drag = null; };
 graph.addEventListener("pointerup", endTouch); graph.addEventListener("pointercancel", endTouch);
 window.addEventListener("keyup", e => { keysDown.delete(e.key.toLowerCase()); if (e.key === "Alt") graph.classList.remove("alt"); });
+/* Shift+W / A / S / D: align the selection's top / left / bottom / right edges (Unreal Material Editor) */
+function alignSel(side) {
+  const ns = [...sel].map(node).filter(Boolean); if (ns.length < 2) return toast("Select two nodes or more to align them (Shift+W A S D).");
+  beginEdit(); const h = n => { const el = nodeEls.get(n.id); return el ? el.offsetHeight : 120; };
+  if (side === "top") { const v = Math.min(...ns.map(n => n.y)); ns.forEach(n => n.y = v); }
+  if (side === "bottom") { const v = Math.max(...ns.map(n => n.y + h(n))); ns.forEach(n => n.y = v - h(n)); }
+  if (side === "left") { const v = Math.min(...ns.map(n => n.x)); ns.forEach(n => n.x = v); }
+  if (side === "right") { const v = Math.max(...ns.map(n => n.x + NODE_W(n))); ns.forEach(n => n.x = v - NODE_W(n)); }
+  if (side === "hspread" || side === "vspread") {   // even spacing between the first and the last
+    const k = side === "hspread" ? "x" : "y", o = ns.slice().sort((a, b) => a[k] - b[k]), a = o[0][k], z = o[o.length - 1][k];
+    o.forEach((n, i) => n[k] = Math.round(a + (z - a) * i / (o.length - 1))); }
+  renderNodes(); schedulePersist();
+}
 function straighten() {
   const ids = [...sel]; if (!ids.length) return toast("Select nodes to straighten (Q).");
   beginEdit();
@@ -2558,6 +2573,7 @@ function showHelp() {
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
+  <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
   <kbd>Right-click a setting's name</kbd><span>Pin it to Quick controls (top left of the graph): your key settings from every node in one place, like Substance's exposed parameters</span>
   <kbd>Ctrl+B</kbd><span>Bypass the selected nodes: their first input goes straight through, to compare with and without them (again to turn back on)</span>
   <kbd>C</kbd><span>Put the selection in a frame (drag its title bar to move everything inside, double-click it to rename)</span>
