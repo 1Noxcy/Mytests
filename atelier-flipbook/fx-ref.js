@@ -14,14 +14,17 @@
 .refbar select { font-size: 11.5px; padding: 2px 6px; }
 .refbar input[type=range] { width: 80px; }
 .refbar button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 4px; }
-.vh .pill.on { color: #10131c; background: #5fe0c4; }
+.stools { position: absolute; top: 10px; left: 18px; display: flex; gap: 4px; z-index: 5; }
+.stools .pill { font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: rgba(29,33,48,.9); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 8px; }
+.stools .pill:hover { color: var(--fg); } .stools .pill.on { color: #10131c; background: #5fe0c4; border-color: transparent; }
 .stage.refdrop { outline: 2px dashed #5fe0c4; outline-offset: -6px; }`;
   document.head.appendChild(css);
   stage.style.position = "relative";
   const btn = document.createElement("button"); btn.className = "pill"; btn.textContent = "Ref"; btn.style.cursor = "pointer";
   btn.dataset.tip = "Reference image: put a capture or a GIF of the VFX you want to match over the result (or drop it on the view). Display only: never saved or exported.";
   const file = document.createElement("input"); file.type = "file"; file.accept = "image/*"; file.hidden = true;
-  const bg = vh.querySelector("#bg"); vh.insertBefore(btn, bg); vh.appendChild(file);
+  let tools = stage.querySelector(".stools"); if (!tools) { tools = document.createElement("div"); tools.className = "stools"; stage.appendChild(tools); }
+  tools.appendChild(btn); vh.appendChild(file);
   const wrap = document.createElement("div"); wrap.className = "refwrap"; wrap.hidden = true;
   const img = document.createElement("img"); img.alt = "Reference"; wrap.appendChild(img);
   const line = document.createElement("div"); line.className = "refline"; line.hidden = true;
