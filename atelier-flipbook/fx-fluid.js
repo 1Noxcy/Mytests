@@ -1,0 +1,178 @@
+/* fx-fluid.js — "Fluid Sim (Smoke / Fire)": a real 2D smoke simulation (stable fluids: buoyancy, vorticity, pressure
+ * projection) run once in a Web Worker, stored as a small sheet inside the node (n.img), then replayed over the animation
+ * like Flipbook Sample. Outputs Density (smoke) and Heat (temperature, for fire ramps).
+ * The simulation reruns by itself (debounced) when one of its settings changes; the sheet is saved with the project.
+ */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+
+  const SIM_KEYS = ["src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed"];
+
+  /* ---------- the solver (runs in a worker) ---------- */
+  const workerSrc = `
+self.onmessage = e => {
+  const o = e.data, N = o.res, F = o.frames, S = 2, NN = N * N;
+  let u = new Float32Array(NN), v = new Float32Array(NN), d = new Float32Array(NN), T = new Float32Array(NN);
+  let u0 = new Float32Array(NN), v0 = new Float32Array(NN), d0 = new Float32Array(NN), T0 = new Float32Array(NN);
+  const p = new Float32Array(NN), div = new Float32Array(NN), w = new Float32Array(NN);
+  const I = (x, y) => x + y * N;
+  let s = (o.seed * 2654435761 + 12345) >>> 0; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const G = 6, gx = new Float32Array((G + 1) * (G + 1) * 4); for (let i = 0; i < gx.length; i++) gx[i] = rnd() * 2 - 1;   // coarse random force field, 4 keyframes
+  const noise = (x, y, k) => { const fx = x * G, fy = y * G, ix = Math.min(G - 1, Math.floor(fx)), iy = Math.min(G - 1, Math.floor(fy)), tx = fx - ix, ty = fy - iy, b = k * (G + 1) * (G + 1);
+    const a = gx[b + ix + iy * (G + 1)], c = gx[b + ix + 1 + iy * (G + 1)], dd = gx[b + ix + (iy + 1) * (G + 1)], f = gx[b + ix + 1 + (iy + 1) * (G + 1)];
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty); return (a + (c - a) * sx) + ((dd + (f - dd) * sx) - (a + (c - a) * sx)) * sy; };
+  const samp = (f, x, y) => { x = Math.max(0, Math.min(N - 1.001, x)); y = Math.max(0, Math.min(N - 1.001, y)); const ix = x | 0, iy = y | 0, tx = x - ix, ty = y - iy, k = I(ix, iy);
+    return (f[k] * (1 - tx) + f[k + 1] * tx) * (1 - ty) + (f[k + N] * (1 - tx) + f[k + N + 1] * tx) * ty; };
+  const advect = (dst, src, dt) => { for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); dst[k] = samp(src, x - u[k] * dt, y - v[k] * dt); } };
+  const edges = f => { for (let i = 0; i < N; i++) { f[I(i, 0)] = 0; f[I(i, N - 1)] = 0; f[I(0, i)] = 0; f[I(N - 1, i)] = 0; } };
+  const out = new Uint8ClampedArray(F * NN * 2);
+  const dt = o.speed * N / 128 / S, srcR = o.rad * N, cx = N * 0.5, cy = o.src === 2 ? N * 0.5 : o.src === 1 ? N * 0.08 : N * 0.16;
+  const steps = F * S;
+  for (let st = 0; st < steps; st++) {
+    const t = st / steps, kf = Math.min(3, Math.floor(t * 4));
+    /* sources */
+    if (t < o.inject) {
+      const fl = 0.7 + 0.3 * Math.sin(st * 0.7 + o.seed);
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        let dx = (x - cx) / srcR, dy = (y - cy) / srcR; if (o.src === 1) { dx /= 2.2; dy *= 1.6; }
+        const r2 = dx * dx + dy * dy; if (r2 > 1) continue;
+        const m = (1 - r2) * fl * (0.6 + 0.4 * noise(x / N, y / N, kf)), k = I(x, y);
+        d[k] += o.rate * m * dt; T[k] += o.rate * m * dt;
+        if (o.src === 2) { const l = Math.sqrt(r2) + 1e-3; u[k] += dx / l * 8 * m * dt; v[k] += dy / l * 8 * m * dt; }
+        else v[k] += 0.8 * m * dt * o.rate;
+      }
+    }
+    /* forces: buoyancy, weight, wind, turbulence */
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y);
+      v[k] += (o.buoy * T[k] - o.weight * d[k]) * dt * 0.5;
+      u[k] += o.wind * 0.05 * dt;
+      if (o.turb > 0) { u[k] += o.turb * noise(x / N, y / N, kf) * dt * 0.6 * Math.min(1, d[k] * 4); v[k] += o.turb * noise(y / N, x / N, (kf + 1) & 3) * dt * 0.6 * Math.min(1, d[k] * 4); } }
+    /* vorticity confinement */
+    if (o.vort > 0) {
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); w[k] = (v[k + 1] - v[k - 1] - u[k + N] + u[k - N]) * 0.5; }
+      for (let y = 2; y < N - 2; y++) for (let x = 2; x < N - 2; x++) { const k = I(x, y);
+        let nx = (Math.abs(w[k + 1]) - Math.abs(w[k - 1])) * 0.5, ny = (Math.abs(w[k + N]) - Math.abs(w[k - N])) * 0.5; const l = Math.hypot(nx, ny) + 1e-5; nx /= l; ny /= l;
+        u[k] += o.vort * ny * w[k] * dt; v[k] -= o.vort * nx * w[k] * dt; }
+    }
+    /* advect velocity */
+    u0.set(u); v0.set(v); { const tu = u, tv = v; u = u0; v = v0; u0 = tu; v0 = tv; }   // u,v now hold the copies (sources for sampling)
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y), px = x - u[k] * dt, py = y - v[k] * dt; u0[k] = samp(u, px, py); v0[k] = samp(v, px, py); }
+    { const tu = u, tv = v; u = u0; v = v0; u0 = tu; v0 = tv; }
+    edges(u); edges(v);
+    /* project */
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); div[k] = -0.5 * (u[k + 1] - u[k - 1] + v[k + N] - v[k - N]); p[k] = 0; }
+    for (let it = 0; it < 24; it++) for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); p[k] = (div[k] + p[k - 1] + p[k + 1] + p[k - N] + p[k + N]) * 0.25; }
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y); u[k] -= 0.5 * (p[k + 1] - p[k - 1]); v[k] -= 0.5 * (p[k + N] - p[k - N]); }
+    edges(u); edges(v);
+    /* advect density and heat, then fade */
+    advect(d0, d, dt); advect(T0, T, dt); { let x = d; d = d0; d0 = x; x = T; T = T0; T0 = x; }
+    const kd = Math.max(0, 1 - o.diss * 0.02 * dt), kt = Math.max(0, 1 - o.cool * 0.06 * dt);
+    for (let k = 0; k < NN; k++) { d[k] *= kd; T[k] *= kt; }
+    edges(d); edges(T);
+    if ((st + 1) % S === 0) { const f = (st + 1) / S - 1, base = f * NN * 2;
+      for (let k = 0; k < NN; k++) { out[base + k * 2] = Math.min(255, d[k] * 255); out[base + k * 2 + 1] = Math.min(255, T[k] * 255); }
+      self.postMessage({ progress: (f + 1) / F }); }
+  }
+  self.postMessage({ done: true, data: out }, [out.buffer]);
+};`;
+  let workerUrl = null;
+  function simulate(o, onProgress) {
+    return new Promise((res, rej) => {
+      if (!workerUrl) workerUrl = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+      const w = new Worker(workerUrl);
+      w.onmessage = e => { if (e.data.progress != null && onProgress) onProgress(e.data.progress); if (e.data.done) { w.terminate(); res(e.data.data); } };
+      w.onerror = e => { w.terminate(); rej(new Error(e.message || "simulation failed")); };
+      w.postMessage(o);
+    });
+  }
+  function sheetFrom(data, N, F) {
+    const cols = Math.ceil(Math.sqrt(F)), rows = Math.ceil(F / cols), c = document.createElement("canvas"); c.width = cols * N; c.height = rows * N;
+    const g = c.getContext("2d"), im = g.createImageData(c.width, c.height), px = im.data;
+    for (let f = 0; f < F; f++) { const ox = (f % cols) * N, oy = Math.floor(f / cols) * N, base = f * N * N * 2;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const s = base + (x + y * N) * 2, di = ((oy + N - 1 - y) * c.width + ox + x) * 4;
+        px[di] = data[s]; px[di + 1] = data[s + 1]; px[di + 2] = 0; px[di + 3] = 255; } }
+    g.putImageData(im, 0, 0); return { url: c.toDataURL("image/png"), cols, rows };
+  }
+
+  /* ---------- the node ---------- */
+  AF.registerTextureNodes(H => {
+    const { R, S, UVIN } = H, HIDE = { when: () => false };
+    return {
+      vg_fluid: { title: "Fluid Sim (Smoke / Fire)", cat: "gen", usesImage: true, kw: "fluid simulation sim smoke fire explosion plume embergen navier stokes buoyancy vorticity fumée feu simulation fluide",
+        desc: "A real smoke simulation, like a tiny EmberGen: hot gas rises (buoyancy), curls (vorticity), gets pushed by turbulence and wind, cools and fades. It runs once in the background when you change a Sim setting, then replays over the animation. Density = the smoke, Heat = the temperature (put a fire ramp on it). One-shot effects: puffs, explosions, chimneys.",
+        inputs: [UVIN || { n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "f", label: "Density" }, { n: "heat", t: "f", label: "Heat" }],
+        params: [
+          S("src", "Source", [["0", "Puff (bottom)"], ["1", "Ground (wide)"], ["2", "Burst (center)"]], "0", "Where the gas comes from. Burst pushes it outward, like an explosion."),
+          R("rad", "Source size", 0.03, 0.4, 0.005, 0.1, "Radius of the source."),
+          R("inject", "Emit for", 0.02, 1, 0.01, 0.35, "Part of the life during which gas is added. 1 = all the time (a chimney)."),
+          R("rate", "Emit rate", 0.1, 6, 0.05, 1.6, "How much gas and heat comes out."),
+          R("buoy", "Buoyancy", 0, 4, 0.01, 1.2, "How fast hot gas rises."),
+          R("weight", "Weight", 0, 2, 0.01, 0.15, "Thick smoke falls back a little."),
+          R("vort", "Vorticity", 0, 3, 0.01, 0.9, "Curls and small swirls."),
+          R("turb", "Turbulence", 0, 4, 0.01, 1, "Random pushes that break the plume."),
+          R("wind", "Wind", -3, 3, 0.01, 0, "Side push."),
+          R("diss", "Smoke fade", 0, 4, 0.01, 0.6, "How fast the smoke thins out."),
+          R("cool", "Cooling", 0, 4, 0.01, 1, "How fast the heat goes away (the fire part shrinks)."),
+          S("res", "Sim resolution", [["64", "64 (fast)"], ["96", "96"], ["128", "128 (detailed)"]], "96", "Detail of the simulation. 128 takes a few seconds."),
+          S("frames", "Sim frames", [["16", "16"], ["32", "32"], ["64", "64"]], "32", "Frames stored in the node; they are retimed to your grid with blending."),
+          R("speed", "Sim speed", 0.25, 3, 0.05, 1, "Time scale of the simulation."),
+          R("seed", "Seed", 0, 99, 1, 1, "Another simulation."),
+          Object.assign({ t: "text", k: "simSig", label: "", def: "" }, HIDE),
+          R("simCols", "Sheet columns", 1, 16, 1, 1, "", HIDE), R("simRows", "Sheet rows", 1, 16, 1, 1, "", HIDE), R("simF", "Sheet frames", 1, 256, 1, 1, "", HIDE)],
+        code: c => { const e = `fbs_sample(uImg${c.id}, ${c.in("uv")}, vec4(${c.p("simCols")},${c.p("simRows")},${c.p("simF")},0.), vec4(1.,1.,${c.hasImg ? "1." : "0."},1.))`;
+          return { out: `(${e}).r`, heat: `(${e}).g` }; } }
+    };
+  });
+  setTimeout(() => start(), 0);
+
+  /* ---------- watcher: reruns the simulation when a Sim setting changes ---------- */
+  let running = null, timer = 0;
+  const sigOf = n => SIM_KEYS.map(k => n.p[k]).join("|");
+  function start() {
+    setInterval(() => {
+      const A = AF.app; if (!A || !A.P || A.P.kind === "mesh" || running) return;
+      const n = A.P.nodes.find(m => m.type === "vg_fluid" && (m.p.simSig !== sigOf(m) || !m.img)); if (!n) return;
+      const sig = sigOf(n);
+      if (timer && timer.sig === sig && timer.id === n.id) { if (performance.now() - timer.t < 450) return; }
+      else { timer = { sig, id: n.id, t: performance.now() }; return; }
+      timer = 0; run(n, sig);
+    }, 150);
+  }
+  async function run(n, sig) {
+    const A = AF.app, o = {}; SIM_KEYS.forEach(k => o[k] = +n.p[k]); o.src = +n.p.src || 0; o.res = +n.p.res || 96; o.frames = +n.p.frames || 32;
+    running = n.id; const t0 = performance.now(); let last = 0;
+    try {
+      const data = await simulate(o, f => { if (performance.now() - last > 400) { last = performance.now(); A.toast(`Fluid sim… ${Math.round(f * 100)}%`); } });
+      const s = sheetFrom(data, o.res, o.frames);
+      const cur = A.P.nodes.find(m => m.id === n.id); if (!cur || sigOf(cur) !== sig) return;   // changed again meanwhile: the watcher runs it again
+      cur.img = s.url; cur.p.simSig = sig; cur.p.simCols = s.cols; cur.p.simRows = s.rows; cur.p.simF = o.frames;
+      A.structChanged(); if (performance.now() - t0 > 900) A.toast("Fluid sim ready.");
+    } catch (e) { A.toast("Fluid sim failed: " + e.message); n.p.simSig = sig; }
+    finally { running = null; }
+  }
+  AF.fluid = { simulate, sigOf };
+
+  /* ---------- presets ---------- */
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.fluidFirePuff = () => ({ name: "Fluid sim: fire puff 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_fluid", x: 0, y: 0, preview: true, p: { src: "0", rad: 0.13, inject: 0.4, rate: 2, buoy: 1.2, weight: 0.15, vort: 1, turb: 1.2, wind: 0, diss: 0.6, cool: 0.9, res: "96", frames: "32", speed: 1.4, seed: 1 } },
+      { id: 2, type: "output", x: 320, y: 0, preview: true, p: { lo: 0, hi: 0.8, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#2a2422"], [0.3, "#6a3420"], [0.55, "#e0480e"], [0.8, "#ffb43c"], [1, "#fff6d8"]] } }
+    ],
+    links: [{ from: 1, fo: "heat", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+  FP.fluidSmokeColumn = () => ({ name: "Fluid sim: smoke column 4×4 (Lighting)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_fluid", x: 0, y: 0, preview: true, p: { src: "1", rad: 0.12, inject: 1, rate: 0.55, buoy: 1, weight: 0.1, vort: 1.2, turb: 1.4, wind: 0.4, diss: 0.5, cool: 1.5, res: "96", frames: "32", speed: 1, seed: 4 } },
+      { id: 2, type: "st_light", x: 300, y: 0, preview: true, p: { az: 120, el: 40, bump: 10, mode: "1", amb: 0.3, mask: true } },
+      { id: 3, type: "output", x: 600, y: 0, preview: true, p: { lo: 0, hi: 0.85, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#1d1f26"], [0.6, "#7d8088"], [1, "#e8e9ee"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }, { from: 1, fo: "out", to: 3, ti: "alpha" }] });
+  FP.fluidExplosion = () => ({ name: "Fluid sim: explosion 4×4 (Burst)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_fluid", x: 0, y: 0, preview: true, p: { src: "2", rad: 0.12, inject: 0.12, rate: 5, buoy: 0.7, weight: 0.05, vort: 1.4, turb: 1.8, wind: 0, diss: 0.8, cool: 1.2, res: "96", frames: "32", speed: 1.5, seed: 7 } },
+      { id: 2, type: "output", x: 320, y: 0, preview: true, p: { lo: 0, hi: 0.75, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#1a1716"], [0.3, "#55301c"], [0.55, "#ea4a10"], [0.8, "#ffc04a"], [1, "#fffbe8"]] } }
+    ],
+    links: [{ from: 1, fo: "heat", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+})();
