@@ -426,3 +426,85 @@ float st_light(sampler2D h, vec2 uv, vec4 P, vec4 Q, float tile){ vec2 e=1.5/vec
     ],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 5 (v34): Glow, Pixelate, Smooth Union, Wave ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* masks are treated as metaball fields: Smoothness blends the hard operation (max / min) with the field one (sum / product), so empty stays empty */
+float st_sop(float a, float b, float m, float k){ k=clamp(k,0.,1.); return m<0.5 ? mix(max(a,b), a+b, k) : m<1.5 ? max(mix(min(a,1.-b), a*(1.-b)*(1.-b), k),0.) : mix(min(a,b), a*b, k); }
+/* A = type (0 sine, 1 triangle, 2 square, 3 saw), frequency, phase, speed (cycles per loop) ; B = sharpness (square) */
+float st_wave(float x, vec4 A, float sharp){ float t=x*A.y+A.z+A.w*uT; float f=fract(t);
+  if(A.x<0.5) return 0.5+0.5*sin(6.2831853*t);
+  if(A.x<1.5) return 1.-abs(f*2.-1.);
+  if(A.x<2.5){ float s=max(sharp,1e-3); return smoothstep(0.5-s,0.5+s,abs(f-0.5)*-2.+1.); }
+  return f; }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S, FX_Q, FX_TILE } = H;
+    return {
+      st_glow: { title: "Glow (Bloom)", cat: "fx", kw: "glow bloom halo shine bright light emissive energy lueur halo",
+        desc: "Adds a soft halo around the bright parts, like the bloom of an emissive material. Threshold picks what glows, Radius sets the halo size, Intensity its strength. The core stays sharp: the energy look of magic, lasers and sparks.",
+        inputs: [{ n: "x", t: "f", label: "In" }], outputs: [{ n: "out", t: "f", label: "" }, { n: "glow", t: "f", label: "Glow only" }],
+        params: [R("thr", "Threshold", 0, 0.99, 0.01, 0.4, "Only values above this glow. 0 = everything glows."),
+          R("radius", "Radius", 0.5, 128, 0.5, 16, "Size of the halo, in pixels of a 512 px frame. The slider stops at 64: type a bigger value if you need it.", { softMax: 64 }),
+          R("amt", "Intensity", 0, 8, 0.05, 1.5, "Strength of the halo."),
+          R("core", "Keep the input", 0, 1, 0.01, 1, "1 = input + halo. 0 = halo only on the main output."), FX_Q, FX_TILE],
+        fx: c => {
+          const A = c.input("x"), N = () => 8 << (+c.val("quality") || 0), t = c.p("tile");
+          const k = R => Math.max(1, Math.min(8, Math.ceil(Math.max(0, +c.val("radius") || 0) / 512 * R.base / N())));
+          const size = R => Math.ceil(R.base / k(R));
+          const BP = c.stage([A], `float v=fxS(${c.tx(A)}, vUv, ${t}).r; float b=max(v-${c.p("thr")},0.)/max(1.-${c.p("thr")},1e-3); outC=vec4(b,b,b,1.);`);
+          const B = c.stage([BP], `outC = fxReduce(${c.tx(BP)}, vUv, ${t});`, { size, iters: R => [[k(R), 0, 0, 0]] });
+          const Hh = c.stage([B], `outC = fxGauss(${c.tx(B)}, vUv, vec2(1.,0.), ${c.p("radius")}, ${c.p("quality")}, ${t});`, { size });
+          const V = c.stage([Hh], `outC = fxGauss(${c.tx(Hh)}, vUv, vec2(0.,1.), ${c.p("radius")}, ${c.p("quality")}, ${t});`, { size });
+          const g = `(fxS(${c.tx(V)}, vUv, ${t}).r*${c.p("amt")})`;
+          return c.out([A, V], { out: `(fxS(${c.tx(A)}, vUv, ${t}).r*${c.p("core")}+${g})`, glow: g });
+        } },
+      st_pixel: { title: "Pixelate", cat: "coord", kw: "pixelate pixel mosaic quantize retro 8bit low res steps pixels",
+        desc: "Snaps the UVs to a grid of big pixels: retro / pixel-art VFX, or a stepped look. Put it before the nodes you want pixelated.",
+        inputs: [{ n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "v", label: "UV" }],
+        params: [R("nx", "Pixels X", 2, 256, 1, 32, "Number of pixels across.", { softMax: 128 }), R("ny", "Pixels Y", 2, 256, 1, 32, "Number of pixels down.", { softMax: 128 })],
+        code: c => `((floor(${c.in("uv")}*vec2(${c.p("nx")},${c.p("ny")}))+0.5)/vec2(${c.p("nx")},${c.p("ny")}))` },
+      st_smooth: { title: "Smooth Union", cat: "blend", kw: "smooth union merge metaball blob liquid melt subtract intersect combine fusion douce",
+        desc: "Merges two masks with a soft, liquid joint, like metaballs: two drops that touch melt into one. Also Subtract and Intersect with a rounded seam. Smoothness 0 = plain Max / Min.",
+        inputs: [{ n: "a", t: "f", label: "A", def: 0 }, { n: "b", t: "f", label: "B", def: 0 }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("mode", "Operation", [["0", "Union (A + B)"], ["1", "Subtract (A − B)"], ["2", "Intersect (A ∩ B)"]], "0", "How the two masks are combined."),
+          R("k", "Smoothness", 0, 1, 0.01, 0.3, "0 = plain Max / Min. 1 = the masks add up like metaball fields, so close blobs grow a liquid bridge. Works best on soft masks (Edge blur on the shapes), followed by a Histogram Scan or Threshold to get a clean edge.")],
+        code: c => `st_sop(${c.in("a")}, ${c.in("b")}, ${c.p("mode")}, ${c.p("k")})` },
+      st_wave: { title: "Wave (Sine)", cat: "math", kw: "sine sin wave triangle square saw oscillate pulse stripes repeat onde",
+        desc: "Turns a value into a repeating wave: Sine, Triangle, Square or Saw. Plug a gradient or a UV channel for stripes and rings; Speed makes it move, whole numbers loop perfectly.",
+        inputs: [{ n: "x", t: "f", label: "X", def: 0 }], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("kind", "Wave", [["0", "Sine"], ["1", "Triangle"], ["2", "Square"], ["3", "Saw"]], "0", "Shape of the wave."),
+          R("freq", "Frequency", 0, 64, 0.1, 4, "Number of repeats for X going from 0 to 1.", { softMax: 32 }),
+          R("phase", "Phase", -1, 1, 0.01, 0, "Slides the wave."),
+          R("speed", "Speed", -8, 8, 1, 0, "Cycles per loop of the flipbook. Whole numbers loop seamlessly."),
+          R("sharp", "Edge softness", 0.001, 0.5, 0.001, 0.02, "Softness of the square wave edges.", { when: p => p.kind === "2" })],
+        code: c => `st_wave(${c.in("x")}, vec4(${c.p("kind")},${c.p("freq")},${c.p("phase")},${c.p("speed")}), ${c.p("sharp")})` }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  TP.metaballs = () => ({ name: "Liquid blobs (Smooth Union)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.17, soft: 0.22, inner: 0, offX: -0.13, offY: 0.06 } },
+      { id: 2, type: "shape", x: 0, y: 300, preview: true, p: { shape: "circle", size: 0.12, soft: 0.22, inner: 0, offX: 0.19, offY: -0.1 } },
+      { id: 3, type: "st_smooth", x: 280, y: 140, preview: true, p: { mode: "0", k: 1 } },
+      { id: 4, type: "st_hscan", x: 540, y: 140, preview: true, p: { pos: 0.5, con: 0.9 } },
+      { id: 5, type: "output", x: 800, y: 140, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
+    ],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.energyRings = () => ({ name: "Energy rings 4×4 (Wave + Glow)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "gradient", x: 0, y: 0, preview: true, p: { kind: "radial" } },
+      { id: 2, type: "st_wave", x: 260, y: 0, preview: true, p: { kind: "2", freq: 5, phase: 0, speed: -1, sharp: 0.08 } },
+      { id: 3, type: "shape", x: 260, y: 300, preview: true, p: { shape: "circle", size: 0.42, soft: 0.25, inner: 0 } },
+      { id: 4, type: "mul", x: 520, y: 120, preview: true, p: {} },
+      { id: 5, type: "st_glow", x: 760, y: 120, preview: true, p: { thr: 0.3, radius: 14, amt: 1.6, core: 1 } },
+      { id: 6, type: "output", x: 1020, y: 120, preview: true, p: { lo: 0.02, hi: 1.2, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#06102a"], [0.35, "#1e5bff"], [0.7, "#7fe8ff"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
+})();
