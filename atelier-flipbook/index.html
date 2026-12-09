@@ -126,6 +126,11 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .gtools .btn { background: rgba(29,33,48,.92); backdrop-filter: blur(6px); }
 .mmap { position: absolute; right: 12px; bottom: 12px; width: 200px; height: 130px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(19,21,30,.9); backdrop-filter: blur(6px); z-index: 5; cursor: crosshair; box-shadow: 0 12px 30px -16px rgba(0,0,0,.9); }
 .mmap[hidden] { display: none; } .graphwrap.drawer-open .mmap { right: 354px; }
+.gfind { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); background: rgba(23,26,37,.97); border: 1px solid var(--line-2); border-radius: 14px; z-index: 8; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9); padding: 8px; display: grid; gap: 6px; }
+.gfind input { background: rgba(255,255,255,.04); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; color: inherit; font: inherit; }
+.gfind input:focus { outline: none; border-color: #5fe0c4; } .gfind ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.gfind li { padding: 6px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 13px; } .gfind li.on, .gfind li:hover { background: rgba(95,224,196,.1); }
+.gfind li .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); } .gfind li small { margin-left: auto; color: var(--dim); font-size: 11px; }
 .gzoom { position: absolute; left: 12px; bottom: 12px; font-family: var(--mono); font-size: 11px; color: var(--dim); z-index: 5; pointer-events: none; }
 .ghint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(29,33,48,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; color: var(--muted); font-size: 12px; z-index: 5; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 
@@ -1542,6 +1547,32 @@ function renderFrames() {
   $("frames").innerHTML = P.frames.map(f => `<div class="gframe" data-id="${f.id}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px;--fc:${FCOL[f.color]}">
     <div class="fh" data-tip="Drag to move the frame and every node inside. Double-click the title to rename."><span class="ft">${escH(f.title)}</span><button class="fb" data-fact="col" aria-label="Frame color" title="Change color"><span class="sw"></span></button><button class="fb" data-fact="del" aria-label="Delete frame" title="Delete the frame (its nodes stay)">×</button></div><div class="fr" title="Resize"></div></div>`).join("");
 }
+
+/* Find in graph (Ctrl+F, Unreal habit): type part of a node name, a parameter value or a frame title; Enter jumps to it */
+function openFind() {
+  let box = document.querySelector(".gfind"); if (box) { box.querySelector("input").select(); return; }
+  box = document.createElement("div"); box.className = "gfind"; box.innerHTML = `<input type="search" placeholder="Find in this graph: node name, type, comment…" aria-label="Find in this graph" autocomplete="off"><ul></ul>`;
+  $("graph").parentElement.appendChild(box);
+  const inp = box.querySelector("input"), ul = box.querySelector("ul"); let idx = 0, list = [];
+  const close = () => box.remove();
+  const go = it => { if (!it) return; if (it.frame) { const f = it.frame, r = graph.getBoundingClientRect(); view.x = r.width / 2 - (f.x + f.w / 2) * view.z; view.y = r.height / 2 - (f.y + f.h / 2) * view.z; applyView(); return; }
+    sel = new Set([it.n.id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderWires(); renderDrawer(); fitAll(true); };
+  const draw = () => { const q = inp.value.trim().toLowerCase();
+    list = P.nodes.map(n => ({ n, text: (nodeTitle(n) + " " + n.type + " " + (DEFS[n.type].kw || "") + " " + (n.p && n.p.oname || "")).toLowerCase() }))
+      .filter(it => !q || it.text.includes(q)).sort((a, b) => (a.text.indexOf(q) - b.text.indexOf(q)) || (a.n.y - b.n.y) || (a.n.x - b.n.x));
+    (P.frames || []).forEach(f => { const t = String(f.title || f.name || "").toLowerCase(); if (t && (!q || t.includes(q))) list.unshift({ frame: f, text: t }); });
+    idx = Math.min(idx, Math.max(0, list.length - 1));
+    ul.innerHTML = list.slice(0, 60).map((it, i) => it.frame ? `<li data-i="${i}" class="${i === idx ? "on" : ""}" style="--cat:#a78bfa"><span class="dot"></span>${escH(it.frame.title || it.frame.name)}<small>frame</small></li>`
+      : `<li data-i="${i}" class="${i === idx ? "on" : ""}" style="--cat:${CATS[DEFS[it.n.type].cat].color}"><span class="dot"></span>${escH(nodeTitle(it.n))}${it.n.bypass ? " <small>bypassed</small>" : ""}<small>#${it.n.id}</small></li>`).join("") || `<li>No node matches.</li>`;
+    ul.querySelectorAll("li[data-i]").forEach(li => { li.onclick = () => { idx = +li.dataset.i; go(list[idx]); draw(); }; }); };
+  inp.oninput = () => { idx = 0; draw(); if (list[0]) go(list[0]); };
+  inp.onkeydown = e => { e.stopPropagation();
+    if (e.key === "Escape") { close(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); idx = Math.max(0, Math.min(list.length - 1, idx + (e.key === "ArrowDown" ? 1 : -1))); draw(); go(list[idx]); }
+    if (e.key === "Enter") { e.preventDefault(); if (list.length) { if (e.shiftKey) idx = (idx - 1 + list.length) % list.length; else if (document.activeElement === inp && ul.dataset.went === "1") idx = (idx + 1) % list.length; ul.dataset.went = "1"; draw(); go(list[idx]); } } };
+  draw(); requestAnimationFrame(() => inp.focus());
+  setTimeout(() => document.addEventListener("pointerdown", function h(e) { if (!box.contains(e.target)) { close(); document.removeEventListener("pointerdown", h, true); } }, true), 0);
+}
 function frameSel() {
   const ns = [...sel].map(node).filter(Boolean);
   if (!ns.length) return toast("Select nodes first, then press C to put them in a frame.");
@@ -2084,6 +2115,7 @@ window.addEventListener("keydown", e => {
   const dlg = topDialog();
   if (dlg) { if (k === "escape") { e.preventDefault(); closeDialog(dlg); } return; }
   if (ctrl && k === "s") { e.preventDefault(); $("saveProj").click(); return; }
+  if (ctrl && k === "f" && !typing) { e.preventDefault(); openFind(); return; }
   if (ctrl && k === "z" && !e.shiftKey) { if (typing && tag !== "select") return; e.preventDefault(); undo(); return; }
   if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) { if (typing) return; e.preventDefault(); redoFn(); return; }
   if (typing) return;
@@ -2722,6 +2754,7 @@ function showHelp() {
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
+  <kbd>Ctrl + F</kbd><span>Find a node or a frame in the graph (Enter: next match)</span>
   <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
   <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
