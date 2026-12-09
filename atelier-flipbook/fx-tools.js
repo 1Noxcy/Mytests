@@ -1623,3 +1623,87 @@ float vg_ripple(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [1, "#ffffff"]] } }],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 23 (v73): Substance-style Height Blend, Bricks / Tiles, Scratches ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* height blend: B is laid over A where it is taller (B + offset > A); returns (height, mask) */
+vec2 st_hblend(float a, float b, float op, float off, float con){
+  float d=(b+off)-a, w=max(1.-con,0.002)*0.5;
+  float m=smoothstep(-w,w,d)*clamp(op,0.,1.);
+  return vec2(mix(a,b+off,m), m); }
+/* bricks: A = columns, rows, row offset, gap ; B = bevel, height variation, seed, mode (0 height, 1 random gray) */
+vec3 st_bricks(vec2 uv, vec4 A, vec4 B){
+  float cols=max(floor(A.x+0.5),1.), rows=max(floor(A.y+0.5),1.);
+  vec2 p=fract(uv)*vec2(cols,rows); float row=floor(p.y); p.x+=A.z*mod(row,2.);
+  vec2 id=floor(p); id.x=mod(id.x,cols); vec2 f=fract(p);
+  float d=min(min(f.x,1.-f.x)/cols, min(f.y,1.-f.y)/rows);
+  float body=smoothstep(A.w*0.5, A.w*0.5+B.x+1e-4, d);
+  vec4 h=st_hash(id+vec2(3.,7.), B.z);
+  float hgt=body*(1.-B.y*h.x);
+  return vec3(hgt, h.y, step(1e-4,body)); }
+/* scratches: A = count, length, width, angle (deg) ; B = angle spread (deg), seed, intensity variation, softness */
+float st_scratch(vec2 uv, vec4 A, vec4 B){
+  float v=0.; int N=int(clamp(floor(A.x+0.5),1.,96.));
+  for(int i=0;i<96;i++){ if(i>=N) break;
+    vec4 h=st_hash(vec2(float(i),11.), B.y), g=st_hash(vec2(float(i),29.), B.y);
+    float an=radians(A.w+(h.z-0.5)*B.x); vec2 dir=vec2(cos(an),sin(an));
+    vec2 c=h.xy, d=uv-c; d-=floor(d+0.5);   /* tiles */
+    float len=A.y*(0.4+0.6*g.x), t=clamp(dot(d,dir),-len*0.5,len*0.5);
+    float dist=length(d-dir*t), w=A.z*(0.5+g.y);
+    float taper=1.-pow(abs(t)/(len*0.5+1e-5),2.);
+    float s=(1.-smoothstep(w*(1.-B.w), w+1e-5, dist))*taper*(1.-B.z*g.z);
+    v=max(v,s); }
+  return clamp(v,0.,1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S } = H;
+    return {
+      st_hblend: { title: "Height Blend", cat: "blend", kw: "height blend merge layer substance mix heightmap combine mélange hauteur",
+        desc: "Substance's Height Blend: lays height B over height A only where B (plus Offset) is taller, with a soft or sharp seam. Mask output: where B wins, to blend the colors the same way.",
+        inputs: [{ n: "a", t: "f", label: "Height A", def: 0 }, { n: "b", t: "f", label: "Height B", def: 0 }, { n: "op", t: "f", label: "Opacity", def: 1 }],
+        outputs: [{ n: "out", t: "f", label: "Height" }, { n: "mask", t: "f", label: "Mask" }],
+        params: [R("off", "Height offset", -1, 1, 0.005, 0, "Raises or lowers B before the blend: more or less of B shows."),
+          R("con", "Contrast", 0, 1, 0.005, 0.9, "Sharpness of the seam between A and B.")],
+        code: c => { const e = `st_hblend(${c.in("a")}, ${c.in("b")}, ${c.in("op")}, ${c.p("off")}, ${c.p("con")})`; return { out: `${e}.x`, mask: `${e}.y` }; } },
+      st_bricks: { title: "Bricks / Tiles", cat: "gen", kw: "bricks tiles pavers floor wall stones grid pattern dalles briques carrelage substance tile generator",
+        desc: "Tileable bricks or floor tiles with a bevel, an offset every other row and random heights. Random output: one gray per tile, for colors or a Flood-Fill-like variation. Mask: the tiles without the joints.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Height" }, { n: "rnd", t: "f", label: "Random" }, { n: "mask", t: "f", label: "Mask" }],
+        params: [R("cols", "Columns", 1, 32, 1, 4, "Tiles across (whole number, so it tiles)."), R("rows", "Rows", 1, 64, 1, 8, "Tiles down."),
+          R("off", "Row offset", 0, 1, 0.01, 0.5, "Shift of every other row: 0.5 for bricks, 0 for a grid."), R("gap", "Gap", 0, 0.1, 0.001, 0.012, "Width of the joints."),
+          R("bev", "Bevel", 0, 0.1, 0.001, 0.02, "Rounded edge of each tile."), R("hvar", "Height variation", 0, 1, 0.01, 0.3, "Random height per tile."),
+          R("seed", "Seed", 0, 99, 1, 1, "Other random heights.")],
+        code: c => { const e = `st_bricks(vUv, vec4(${c.p("cols")},${c.p("rows")},${c.p("off")},${c.p("gap")}), vec4(${c.p("bev")},${c.p("hvar")},${c.p("seed")},0.))`; return { out: `${e}.x`, rnd: `${e}.y`, mask: `${e}.z` }; } },
+      st_scratch: { title: "Scratches", cat: "gen", kw: "scratches scratch fibers lines wear ice skate marks rayures usure glace patin",
+        desc: "Thin tileable scratches with tapered ends, mostly in one direction: wear on metal, skate marks on ice, worn floors. Plug it into the roughness or subtract it from a height.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("n", "Count", 1, 96, 1, 40, "How many scratches."), R("len", "Length", 0.02, 1, 0.005, 0.35, "Length of the longest ones."),
+          R("w", "Width", 0.0005, 0.02, 0.0005, 0.002, "Thickness."), R("ang", "Angle", -180, 180, 1, 20, "Main direction, in degrees."),
+          R("spread", "Angle spread", 0, 180, 1, 40, "How much the directions vary."), R("ivar", "Intensity variation", 0, 1, 0.01, 0.6, "Some scratches fainter than others."),
+          R("soft", "Softness", 0, 1, 0.01, 0.4, "Soft or crisp edges."), R("seed", "Seed", 0, 99, 1, 6, "Other scratches.")],
+        code: c => `st_scratch(vUv, vec4(${c.p("n")},${c.p("len")},${c.p("w")},${c.p("ang")}), vec4(${c.p("spread")},${c.p("seed")},${c.p("ivar")},${c.p("soft")}))` }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  const OUT = (mode, ramp) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: mode, ramp: ramp || GRAY, nstr: 6, ngreen: "dx", ntile: true });
+  TP.pavers = () => ({ name: "Stone pavers (height + scratches, tileable)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
+      { id: 2, type: "st_scratch", x: 0, y: 260, preview: true, p: { n: 40, len: 0.35, w: 0.002, ang: 20, spread: 40, ivar: 0.6, soft: 0.4, seed: 6 } },
+      { id: 3, type: "sub", x: 280, y: 100, preview: true, p: {} },
+      { id: 4, type: "output", x: 540, y: 100, preview: true, p: OUT("gray") }],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
+  TP.scratchedIce = () => ({ name: "Scratched ice (skate marks, tileable)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "st_scratch", x: 0, y: 0, preview: true, p: { n: 80, len: 0.6, w: 0.0015, ang: 10, spread: 25, ivar: 0.7, soft: 0.5, seed: 9 } },
+      { id: 3, type: "noise", x: 0, y: 260, preview: true, p: { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 4 } },
+      { id: 6, type: "constant", x: 0, y: 480, preview: false, p: { value: 0.6 } },
+      { id: 4, type: "mul", x: 280, y: 260, preview: true, p: {} },
+      { id: 5, type: "max", x: 540, y: 100, preview: true, p: {} },
+      { id: 2, type: "output", x: 800, y: 100, preview: true, p: OUT("black", [[0, "#0d2a44"], [0.4, "#5aa9d6"], [1, "#f4fbff"]]) }],
+    links: [{ from: 3, fo: "out", to: 4, ti: "a" }, { from: 6, fo: "out", to: 4, ti: "b" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" }, { from: 5, fo: "out", to: 2, ti: "value" }] });
+})();
