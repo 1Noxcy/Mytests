@@ -1399,11 +1399,13 @@ function renderCell(f, c) {
 }
 /* Variations mode: frame f gets every Seed setting + 7f (one random variation per frame) */
 let varyBuf = null;
+let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
 function varySeeds(data, f) {
-  if (!P.vary || isImg() || P.kind !== "texture" || !f) return data;
+  const sh = (P.vary && !isImg() ? f * 7 : 0) + seedShift;
+  if (P.kind !== "texture" || !sh) return data;
   if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
   varyBuf.set(data);
-  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += f * 7; } });
+  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
   return varyBuf;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
@@ -1943,6 +1945,7 @@ function openNodeMenu(cx, cy, id) {
     [n.preview ? "Hide preview" : "Show preview", "", () => { beginEdit(); n.preview = !n.preview; renderNodes(); }],
     ["Put in a frame", "C", () => frameSel()],
     ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
+    ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -2759,6 +2762,13 @@ AF.app = {
   tip: "Also saves the Output's color ramp as a 256×1 PNG (…_Ramp.png). For gradient mapping in Unreal: export the flipbook with the gray ramp, then color it in the material by sampling this strip (U = gray value, Clamp). One flipbook, many color variants.",
   when: () => P.kind !== "mesh" && !!outputNode() && outputNode().p.alphaMode !== "normal",
   files: async c => [{ name: c.name + "_Ramp.png", blob: await rampPNG(outputNode().p.ramp), ue: { kind: "color" } }] });
+(AF.exportExtras = AF.exportExtras || []).push({ id: "seeds", label: "Seed variations (4 more files)", on: () => false,
+  tip: "Also exports 4 other versions of the same graph, with every Seed changed (…_v2.png to …_v5.png): 5 different sparks, splashes or bolts in one click, to pick at random in Niagara or to choose from.",
+  when: () => P.kind !== "mesh" && P.nodes.some(n => DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k))),
+  files: async c => { const res = [];
+    try { for (let k = 1; k <= 4; k++) { seedShift = k * 13; res.push({ name: c.name + "_v" + (k + 1) + ".png", blob: await exportAt(c.cell, c.quality, {}) }); } }
+    finally { seedShift = 0; version++; }
+    return res; } });
 try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e) { console.error("mesh view", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart();
