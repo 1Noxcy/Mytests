@@ -1906,7 +1906,7 @@ float st_wear(sampler2D s, vec2 uv, vec4 A, float seed, float tile){
   const AF = window.AF = window.AF || {};
   const TP = AF.texturePresets = AF.texturePresets || {};
   const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.frozenLake = () => ({ name: "Frozen lake floor: color + normal + roughness (tileable set)", cell: 1024, output: "image", seam: "wrap",
+  TP.frozenLake = () => ({ name: "Frozen lake floor: color + normal + roughness + height (tileable set)", cell: 1024, output: "image", seam: "wrap",
     nodes: [
       { id: 1, type: "ax_cells", x: 0, y: 0, preview: true, p: { kind: "crack", freq: 4, jit: 1, thick: 0.015, soft: 0.01, evolve: 0, seed: 3 } },
       { id: 2, type: "st_scratch", x: 0, y: 280, preview: true, p: { n: 70, len: 0.6, w: 0.0018, ang: 15, spread: 30, ivar: 0.7, soft: 0.5, seed: 9 } },
@@ -1918,10 +1918,11 @@ float st_wear(sampler2D s, vec2 uv, vec4 A, float seed, float tile){
       { id: 8, type: "oneminus", x: 560, y: 60, preview: true, p: {} },
       { id: 9, type: "output", x: 840, y: 470, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#071c30"], [0.35, "#1f6f9e"], [0.7, "#8fd3f0"], [1, "#f4fcff"]], oname: "BaseColor" } },
       { id: 10, type: "output", x: 840, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 4, ngreen: "dx", ntile: true, ramp: GRAY, oname: "N" } },
-      { id: 11, type: "output", x: 840, y: 940, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "R" } }],
+      { id: 11, type: "output", x: 840, y: 940, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "R" } },
+      { id: 12, type: "output", x: 1120, y: 470, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "H" } }],
     links: [{ from: 1, fo: "out", to: 4, ti: "a" }, { from: 2, fo: "out", to: 4, ti: "b" }, { from: 3, fo: "out", to: 6, ti: "a" }, { from: 5, fo: "out", to: 6, ti: "b" },
       { from: 6, fo: "out", to: 7, ti: "a" }, { from: 4, fo: "out", to: 7, ti: "b" }, { from: 4, fo: "out", to: 8, ti: "x" },
-      { from: 7, fo: "out", to: 9, ti: "value" }, { from: 8, fo: "out", to: 10, ti: "value" }, { from: 4, fo: "out", to: 11, ti: "value" }] });
+      { from: 7, fo: "out", to: 9, ti: "value" }, { from: 8, fo: "out", to: 10, ti: "value" }, { from: 4, fo: "out", to: 11, ti: "value" }, { from: 7, fo: "out", to: 12, ti: "value" }] });
 })();
 
 /* ---- block 28 (v79): Scorch Mark (decal), Falling Leaves / Petals ---- */
