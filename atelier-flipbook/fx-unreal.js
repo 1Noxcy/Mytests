@@ -320,7 +320,7 @@
     }
     function renderExtras(checked) {
       const list = extras();
-      xs.innerHTML = `<label class="check" data-tip="Adds ${esc("<name>")}_Unreal.txt (for you) and ${esc("<name>")}_unreal.json (for scripts): texture settings, Niagara Sub UV values and a material recipe."><input type="checkbox" data-x="__sheet"> Unreal import sheet</label>` +
+      xs.innerHTML = `<label class="check" data-tip="Adds ${esc("<name>")}_Unreal.txt (for you) and ${esc("<name>")}_unreal.json (for scripts): texture settings, Niagara Sub UV values and a material recipe. Plus ${esc("<name>")}_import_unreal.py: run it in Unreal (Execute Python Script) to import every PNG with the right settings."><input type="checkbox" data-x="__sheet"> Unreal import sheet</label>` +
         list.map(x => `<label class="check" data-tip="${esc(x.tip || x.label)}"><input type="checkbox" data-x="${esc(x.id)}"> ${esc(x.label || x.id)}</label>`).join("");
       xs.querySelector('[data-x="__sheet"]').checked = checked.sheet;
       list.forEach(x => { const cb = xs.querySelector(`[data-x="${CSS.escape(x.id)}"]`); if (cb) cb.checked = checked.ids(x); });
@@ -387,7 +387,7 @@
           const meta = [];
           for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
           const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
-          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json });
+          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta) });
         }
         setLast(st.prof.id);
         const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
@@ -397,6 +397,52 @@
     };
   }
 
+  /* Editor Python script: imports every PNG of the zip and applies its texture settings (compression, sRGB, Effects group, clamp for ramps) */
+  function pyScript(meta) {
+    const PYC = { color: "TC_DEFAULT", gray: "TC_GRAYSCALE", packed: "TC_MASKS", mv: "TC_VECTOR_DISPLACEMENTMAP", normal: "TC_NORMALMAP" };
+    const rows = meta.filter(f => /\.png$/i.test(f.name)).map(f => { const k = TEX[f.kind] ? f.kind : "color", t = TEX[k];
+      return `    (${JSON.stringify(f.name)}, "${PYC[k]}", ${t.srgb ? "True" : "False"}, ${/_Ramp\.png$/i.test(f.name) ? "True" : "False"}),`; });
+    return [
+      "# Atelier Flipbook - Unreal import script (Editor Python).",
+      "# 1. Unzip this folder.  2. In Unreal: Edit > Plugins > enable \"Python Editor Script Plugin\" (restart once).",
+      "# 3. Tools > Execute Python Script... (or File > Execute Python Script) and pick this file.",
+      "# It imports the PNGs next to this file into DEST and sets their texture settings. Names of the Python API to verify on your UE version.",
+      "import os",
+      "import unreal",
+      "",
+      "DEST = \"/Game/VFX/Textures\"   # change the Content Browser folder here",
+      "HERE = os.path.dirname(os.path.abspath(__file__)) if \"__file__\" in globals() else r\"C:/path/to/the/unzipped/folder\"",
+      "",
+      "# file, compression, sRGB, clamp (ramps)",
+      "FILES = [", ...rows, "]",
+      "",
+      "tasks = []",
+      "for name, comp, srgb, clamp in FILES:",
+      "    t = unreal.AssetImportTask()",
+      "    t.set_editor_property(\"filename\", os.path.join(HERE, name))",
+      "    t.set_editor_property(\"destination_path\", DEST)",
+      "    t.set_editor_property(\"automated\", True)",
+      "    t.set_editor_property(\"replace_existing\", True)",
+      "    t.set_editor_property(\"save\", False)",
+      "    tasks.append(t)",
+      "unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)",
+      "",
+      "for (name, comp, srgb, clamp), t in zip(FILES, tasks):",
+      "    for path in t.get_editor_property(\"imported_object_paths\"):",
+      "        tex = unreal.EditorAssetLibrary.load_asset(path)",
+      "        if not isinstance(tex, unreal.Texture2D):",
+      "            continue",
+      "        tex.set_editor_property(\"compression_settings\", getattr(unreal.TextureCompressionSettings, comp))",
+      "        tex.set_editor_property(\"srgb\", srgb)",
+      "        tex.set_editor_property(\"lod_group\", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)",
+      "        if clamp:",
+      "            tex.set_editor_property(\"address_x\", unreal.TextureAddress.TA_CLAMP)",
+      "            tex.set_editor_property(\"address_y\", unreal.TextureAddress.TA_CLAMP)",
+      "        unreal.EditorAssetLibrary.save_asset(path)",
+      "        unreal.log(\"Atelier Flipbook: imported \" + path)",
+      ""].join("\r\n");
+  }
+
   AF.exportUI = { mount };
-  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, resolveName, _last: null };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, resolveName, _last: null };
 })();
