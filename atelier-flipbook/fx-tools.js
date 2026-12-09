@@ -987,3 +987,70 @@ float st_mit(sampler2D s, vec2 uv, vec4 P){
     ],
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
+
+/* ---- block 14 (v53): Beam / Trail strip, Shockwave Ring ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  AF.registerTextureGlsl(`
+/* beam: A = core width, glow width, strands (whole), wobble ; B = scroll speed (whole = loops), detail (whole), end fade, seed ; C = breakup, 0,0,0 */
+vec2 vg_beam(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float sp=floor(B.x+0.5), D=max(floor(B.y+0.5),1.), y=uv.y-0.5, core=0., glow=0.;
+  for(int i=0;i<6;i++){ if(float(i)>=max(A.z,1.)) break; float fi=float(i);
+    float off=(fbm(vec3(uv.x*D-uT*sp, fi*3.1, 0.2), vec3(D, 1e4, 1e4), 3., B.w+fi)-0.5)*A.w*2.;
+    float d=abs(y-off*(0.3+0.7*fi/max(A.z-1.,1.)));
+    core=max(core, 1.-smoothstep(0., A.x*(fi==0.?1.:0.5), d)); glow+=exp(-d*d/max(A.y*A.y,1e-5))*(fi==0.?1.:0.4); }
+  float br=fbm(vec3(uv.x*D*2.-uT*sp*2., y*6., 0.7), vec3(D*2., 1e4, 1e4), 4., B.w+9.);
+  float m=mix(1., smoothstep(0.25,0.75,br), C.x);
+  float ends=smoothstep(0., B.z+1e-4, uv.x)*smoothstep(0., B.z+1e-4, 1.-uv.x);
+  return vec2(clamp((core+glow*0.6)*m*ends,0.,1.), clamp(core*ends,0.,1.)); }
+/* shockwave ring over the life: A = start radius, end radius, start width, end width ; B = noise, detail, seed, softness ; C = fade from, 0,0,0 ; out x = ring, y = distortion (signed, centered at 0.5) */
+vec2 vg_shock(vec2 uv, vec4 A, vec4 B, vec4 C){
+  float t=clamp(uT,0.,1.), e=1.-pow(1.-t,2.5), r=mix(A.x,A.y,e), w=mix(A.z,A.w,t);
+  vec2 p=uv-0.5; float a=atan(p.y,p.x), d=length(p);
+  float n=fbm(vec3(cos(a)*B.y, sin(a)*B.y, t*2.), vec3(1e4), 3., B.z)-0.5;
+  float x=(d-r-n*B.x*w*2.)/max(w,1e-4);
+  float ring=(1.-smoothstep(1.-B.w-1e-3, 1., abs(x)))*(1.-smoothstep(C.x,1.,t));
+  float dist=0.5+0.5*clamp(-x,-1.,1.)*ring;
+  return vec2(clamp(ring,0.,1.), dist); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return {
+      vg_beam: { title: "Beam / Trail Strip", cat: "gen", anim: true, kw: "beam laser trail ribbon strip electric energy ray tileable rayon laser traînée",
+        desc: "A horizontal energy beam that tiles left to right (for ribbon / beam emitters in Niagara): a bright core, a glow, extra wobbly strands and breakup. Speed and Detail are whole numbers so it scrolls in a perfect loop. Second output: the core alone.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Beam" }, { n: "core", t: "f", label: "Core" }],
+        params: [R("cw", "Core width", 0.002, 0.2, 0.001, 0.025, "Half-thickness of the bright core."), R("gw", "Glow width", 0.005, 0.4, 0.001, 0.08, "Size of the soft glow."),
+          R("strands", "Strands", 1, 6, 1, 3, "Number of wobbly lines."), R("wob", "Wobble", 0, 0.5, 0.005, 0.12, "How far the strands snake up and down."),
+          R("speed", "Scroll speed", -8, 8, 1, 2, "Scrolls per loop (whole number)."), R("det", "Detail", 1, 12, 1, 3, "Waves along the strip (whole number keeps the tiling)."),
+          R("brk", "Breakup", 0, 1, 0.01, 0.3, "Gaps along the beam."), R("ends", "End fade", 0, 0.5, 0.005, 0, "Fade at the left and right ends. Keep 0 for a tiling ribbon."),
+          R("seed", "Seed", 0, 99, 1, 2, "Another beam.")],
+        code: c => { const e = `vg_beam(vUv, vec4(${c.p("cw")},${c.p("gw")},${c.p("strands")},${c.p("wob")}), vec4(${c.p("speed")},${c.p("det")},${c.p("ends")},${c.p("seed")}), vec4(${c.p("brk")},0.,0.,0.))`;
+          return { out: `${e}.x`, core: `${e}.y` }; } },
+      vg_shock: { title: "Shockwave Ring", cat: "gen", anim: true, kw: "shockwave ring wave impact blast pulse distortion onde de choc anneau",
+        desc: "A ring that bursts outward over the life (one-shot), gets thinner and fades. The Distortion output is a signed push (0.5 = none) to feed a refraction / UV offset in Unreal.",
+        inputs: [], outputs: [{ n: "out", t: "f", label: "Ring" }, { n: "dist", t: "f", label: "Distortion" }],
+        params: [R("r0", "Start radius", 0, 0.4, 0.005, 0.04, "Radius at the start."), R("r1", "End radius", 0.1, 0.7, 0.005, 0.46, "Radius at the end."),
+          R("w0", "Start width", 0.005, 0.3, 0.001, 0.08, "Ring thickness at the start."), R("w1", "End width", 0.001, 0.3, 0.001, 0.01, "Ring thickness at the end."),
+          R("noise", "Noise", 0, 1, 0.01, 0.35, "Wobbles the ring."), R("det", "Detail", 1, 16, 0.5, 5, "Number of wobbles around."),
+          R("soft", "Softness", 0, 1, 0.01, 0.7, "0 = hard ring, 1 = soft glow."), R("fade", "Fade from", 0, 1, 0.01, 0.5, "When it starts to vanish."),
+          R("seed", "Seed", 0, 99, 1, 1, "Another wobble.")],
+        code: c => { const e = `vg_shock(vUv, vec4(${c.p("r0")},${c.p("r1")},${c.p("w0")},${c.p("w1")}), vec4(${c.p("noise")},${c.p("det")},${c.p("seed")},${c.p("soft")}), vec4(${c.p("fade")},0.,0.,0.))`;
+          return { out: `${e}.x`, dist: `${e}.y` }; } }
+    };
+  });
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  FP.laserBeam = () => ({ name: "Laser beam strip 4×4 (tiles in U, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_beam", x: 0, y: 0, preview: true, p: { cw: 0.025, gw: 0.08, strands: 3, wob: 0.12, speed: 2, det: 3, brk: 0.3, ends: 0, seed: 2 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#1d4fff"], [0.8, "#7fe8ff"], [1, "#ffffff"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  FP.shockRing = () => ({ name: "Shockwave ring 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
+    nodes: [
+      { id: 1, type: "vg_shock", x: 0, y: 0, preview: true, p: { r0: 0.04, r1: 0.46, w0: 0.08, w1: 0.01, noise: 0.35, det: 5, soft: 0.7, fade: 0.5, seed: 1 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#ff8a3c"], [1, "#fff2d6"]] } }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
