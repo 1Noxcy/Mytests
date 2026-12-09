@@ -745,6 +745,83 @@ void main(){
   const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
   /* store-only zip (no compression) */
+  /* ======================= Vertex Animation Texture (VAT) =======================
+   * Evaluates the mesh at every frame of the timeline, keeps the vertex order (fixed topology), and writes:
+   *  <base>.glb          the rest pose (the frame where the mesh is biggest), UV channel 1 = (vertex index + 0.5) / count, 0.5
+   *  <base>_VAT_P.png    16-bit RGBA: one column per vertex, one row per frame (top = first frame); RGB = offset from the rest pose,
+   *                      in Unreal axes (X fwd, Y right, Z up) and cm, remapped from [Min, Max] to [0, 1]
+   *  <base>_VAT_N.png    8-bit: the normal of each vertex at each frame, Unreal axes, * 0.5 + 0.5
+   *  <base>_VAT.txt      bounds + material / Niagara recipe */
+  async function png16(w, h, u16) {   // RGBA, 16 bits per channel (big-endian as PNG wants)
+    const stride = w * 8 + 1, raw = new Uint8Array(stride * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w * 4; x++) { const v = u16[(y * w * 4) + x], o = y * stride + 1 + x * 2; raw[o] = v >> 8; raw[o + 1] = v & 255; }
+    return pngWrap(w, h, raw, 16);
+  }
+  async function png8(w, h, u8) { const stride = w * 4 + 1, raw = new Uint8Array(stride * h); for (let y = 0; y < h; y++) raw.set(u8.subarray(y * w * 4, (y + 1) * w * 4), y * stride + 1); return pngWrap(w, h, raw, 8); }
+  async function pngWrap(w, h, raw, depth) {
+    const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+    const chunk = (type, data) => { const b = new Uint8Array(12 + data.length), dv = new DataView(b.buffer); dv.setUint32(0, data.length); for (let i = 0; i < 4; i++) b[4 + i] = type.charCodeAt(i); b.set(data, 8);
+      dv.setUint32(8 + data.length, crc32(b.subarray(4, 8 + data.length))); return b; };
+    const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer); dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = depth; ihdr[9] = 6;
+    const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", new Uint8Array(0))];
+    const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out;
+  }
+  function meshAt(t) {
+    evaluate(t);
+    const P = app.P, out = P.nodes.find(n => n.type === "meshout"), l = out && P.links.find(k => k.to === out.id && k.ti === "mesh");
+    if (!l) throw new Error("Plug a mesh into the Mesh Output node first.");
+    const e = lastEval.errors.get(l.from); if (e) throw new Error(`${titleOf(l.from)}: ${e}`);
+    const v = lastEval.values.get(l.from), m = v ? v[l.fo] : null; if (!AF.mesh.isMesh(m) || !m.indices.length) throw new Error("The Mesh Output has no mesh at some frame.");
+    return m;
+  }
+  async function buildVAT(o) {
+    const P = app.P, N = Math.max(2, P.meshFrames | 0), loop = P.meshLoop !== false, frames = [];
+    try { for (let f = 0; f < N; f++) { const m = meshAt(loop ? f / N : f / (N - 1));
+        frames.push({ pos: Float32Array.from(m.positions), nrm: m.normals && m.normals.length === m.positions.length ? Float32Array.from(m.normals) : AF.mesh.computeNormals({ positions: m.positions, indices: m.indices }).normals, m }); } }
+    finally { try { evaluate(app.frameT(app.frame)); } catch (e) {} evVer = -1; dirty = true; }
+    const nv = frames[0].pos.length / 3, idx0 = frames[0].m.indices;
+    if (nv > 8192) throw new Error(`VAT supports up to 8192 vertices (this mesh has ${nv}). Lower the segments.`);
+    for (const fr of frames) { const I = fr.m.indices; if (fr.pos.length !== nv * 3 || I.length !== idx0.length || I.some((v, i) => v !== idx0[i])) throw new Error("The number of vertices changes during the animation (an animated Segments or Count?). A VAT needs the same vertices on every frame."); }
+    const size = fr => { const b = AF.mesh.bounds({ positions: fr.pos, indices: idx0 }); return Math.hypot(b.size[0], b.size[1], b.size[2]); };
+    let rest = 0; frames.forEach((fr, i) => { if (size(fr) > size(frames[rest]) + 1e-6) rest = i; });
+    const A = ueAxesInternal(o.front), sc = +o.scale || 1, ue = (x, y, z) => [(A.X[0] * x + A.X[1] * y + A.X[2] * z) * sc, (A.Y[0] * x + A.Y[1] * y + A.Y[2] * z) * sc, (A.Z[0] * x + A.Z[1] * y + A.Z[2] * z) * sc];
+    const R = frames[rest].pos, off = new Float32Array(N * nv * 3), mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    frames.forEach((fr, f) => { for (let i = 0; i < nv; i++) { const d = ue(fr.pos[i * 3] - R[i * 3], fr.pos[i * 3 + 1] - R[i * 3 + 1], fr.pos[i * 3 + 2] - R[i * 3 + 2]);
+      for (let k = 0; k < 3; k++) { off[(f * nv + i) * 3 + k] = d[k]; if (d[k] < mn[k]) mn[k] = d[k]; if (d[k] > mx[k]) mx[k] = d[k]; } } });
+    for (let k = 0; k < 3; k++) if (!(mx[k] - mn[k] > 1e-4)) { mn[k] -= 0.5; mx[k] += 0.5; }
+    const P16 = new Uint16Array(N * nv * 4), N8 = new Uint8Array(N * nv * 4);
+    frames.forEach((fr, f) => { for (let i = 0; i < nv; i++) { const q = f * nv + i;
+      for (let k = 0; k < 3; k++) P16[q * 4 + k] = Math.round((off[q * 3 + k] - mn[k]) / (mx[k] - mn[k]) * 65535);
+      P16[q * 4 + 3] = 65535;
+      const n = ue(fr.nrm[i * 3], fr.nrm[i * 3 + 1], fr.nrm[i * 3 + 2]), l = Math.hypot(n[0], n[1], n[2]) || 1;
+      for (let k = 0; k < 3; k++) N8[q * 4 + k] = Math.round((n[k] / l * 0.5 + 0.5) * 255); N8[q * 4 + 3] = 255; } });
+    const base = (o.name || meshBaseName()).replace(/[^A-Za-z0-9_\-]+/g, "_").slice(0, 64) || "SM_Mesh", tb = base.replace(/^SM_/, "T_");
+    const m0 = frames[rest].m, uv2 = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { uv2[i * 2] = (i + 0.5) / nv; uv2[i * 2 + 1] = 0.5; }
+    const restMesh = Object.assign({}, m0, { positions: frames[rest].pos, normals: frames[rest].nrm, uv2 });
+    const glb = buildGLB(restMesh, Object.assign({}, o, { normals: true, uvs: true, uv2: true }), base), enc = new TextEncoder(), f2 = v => (Math.round(v * 1000) / 1000).toFixed(3);
+    const fps = Math.max(1, +app.P.fps || 30), dur = N / fps;
+    const notes = [`${base} - Vertex Animation Texture from Atelier Flipbook`, ``, `FILES`,
+      `- ${base}.glb: the mesh at rest (frame ${rest + 1} of ${N}). UV channel 1 holds the vertex index: U = (index + 0.5) / ${nv}.`,
+      `- ${tb}_VAT_P.png: ${nv} x ${N} px, 16-bit RGBA. Column = vertex, row = frame (top row = frame 1). RGB = offset from the rest pose in cm, Unreal axes.`,
+      `- ${tb}_VAT_N.png: ${nv} x ${N} px, 8-bit. RGB = vertex normal (Unreal axes) * 0.5 + 0.5.`, ``,
+      `OFFSET BOUNDS (cm, Unreal axes): offset = Min + RGB * (Max - Min)`,
+      `  Min = (${mn.map(f2).join(", ")})`, `  Max = (${mx.map(f2).join(", ")})`, ``,
+      `TEXTURE SETTINGS (both textures)`,
+      `  sRGB off · Filter: Nearest · Mip Gen Settings: NoMipmaps · Never Stream on · Address: Clamp`,
+      `  _VAT_P: Compression = HDR (RGBA16F) or "Uncompressed" (keeps the 16 bits; to verify per version). _VAT_N: VectorDisplacementmap (RGBA8).`, ``,
+      `MATERIAL (World Position Offset)`,
+      `  1. Frame: Time * ${fps} (fps), Floor, then Fmod by ${N} ${loop ? "(loops)" : "(or clamp to " + (N - 1) + " for a one-shot)"}. In Niagara, drive it with a Dynamic Parameter instead.`,
+      `  2. UV for the textures: U = TexCoord[1].x, V = (Frame + 0.5) / ${N}.`,
+      `  3. Texture Sample _VAT_P (Sampler Type: Linear Color) -> RGB -> Lerp(Min, Max, RGB) per channel = offset in cm (local space).`,
+      `  4. Transform Vector (Local -> World) if the mesh is rotated or scaled, then plug into World Position Offset.`,
+      `  5. Normals: Texture Sample _VAT_N -> RGB * 2 - 1 -> Transform Vector (Local -> World) -> Normal, with "Tangent Space Normal" unticked.`,
+      `  6. Raise the Bounds Scale of the mesh high enough that it is not culled when it moves.`, ``,
+      `NIAGARA`, `  Mesh Renderer with ${base}. Dynamic Parameter: Param 0 = frame (e.g. NormalizedAge * ${N}), plug it in step 1 instead of Time.`,
+      `  Duration of the animation at ${fps} fps: ${dur.toFixed(2)} s.`, ``,
+      `Axes: same as the mesh export (front faces Unreal ${o.front === "x" ? "+X" : "+Y"}, Z up). To verify in Unreal before production.`].join("\r\n") + "\r\n";
+    const files = [{ name: base + ".glb", data: glb }, { name: tb + "_VAT_P.png", data: await png16(nv, N, P16) }, { name: tb + "_VAT_N.png", data: await png8(nv, N, N8) }, { name: base + "_VAT.txt", data: enc.encode(notes) }];
+    return { blob: zipStore(files), filename: base + "_VAT.zip", files: files.map(f => ({ name: f.name, size: f.data.length })), bounds: { min: mn, max: mx }, nv, frames: N, rest };
+  }
   function zipStore(files) {
     const enc = new TextEncoder(), now = new Date(), parts = [], cen = [];
     const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), date = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -954,7 +1031,7 @@ void main(){
         <li>UVs are converted to each format's origin (OBJ bottom-left, glTF top-left), so textures land as shown here (to verify).</li>
         <li>Up and front are already converted (Z-up). If it comes in lying down, use <code>Import Rotation</code> X = 90 (to verify per version).</li>
         <li>Red faces here = back faces: make the material <code>Two Sided</code> or tick Flip faces.</li></ol></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button><button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
+      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button>${animated ? `<button class="btn" id="mvVat" data-tip="Vertex Animation Texture: plays this animated mesh in Unreal without a skeleton (Niagara mesh particles, props). Exports the mesh at rest + a 16-bit position texture and a normal texture (one column per vertex, one row per frame of the timeline) + the material recipe. Uses the scale and front settings above.">Export VAT (.zip)</button>` : ""}<button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
     document.body.appendChild(md);
     const q = s => md.querySelector(s);
     q("#mvName").value = meshBaseName(); q("#mvFmt").value = o.fmt; q("#mvScale").value = o.scale; q("#mvFront").value = o.front; q("#mvUp").value = o.up;
@@ -979,6 +1056,11 @@ void main(){
       try { const r2 = buildExport(Object.assign({}, o, { name: q("#mvName").value.trim() })); close(); await app.offer(r2.filename, r2.blob); }
       catch (e) { go.disabled = false; go.textContent = "Export .zip"; app.toast("Export failed: " + e.message); }
     };
+    if (q("#mvVat")) q("#mvVat").onclick = async () => {
+      read(); S.exp = Object.assign({}, o); saveS(); const b2 = q("#mvVat"); b2.disabled = true; b2.textContent = "Baking…";
+      try { const r3 = await buildVAT(Object.assign({}, o, { name: q("#mvName").value.trim() })); close(); app.toast(`VAT: ${r3.nv} vertices × ${r3.frames} frames`); await app.offer(r3.filename, r3.blob); }
+      catch (e) { b2.disabled = false; b2.textContent = "Export VAT (.zip)"; app.toast("VAT failed: " + e.message); }
+    };
     setTimeout(() => q("#mvGo").focus(), 0);
   }
 
@@ -986,6 +1068,6 @@ void main(){
     mount, pump, setPreview, exportDialog,
     resetUVView() { uvViewSt = null; uvDirty = true; },   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
-    _debug: { buildExport, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
+    _debug: { buildExport, buildVAT, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
 })();
