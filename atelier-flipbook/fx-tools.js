@@ -1827,3 +1827,75 @@ float vg_symbols(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#000000"], [0.5, "#2fd47a"], [1, "#eaffd9"]]) }],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 26 (v77): Curvature, Highpass, Edge Wear (Substance-style height tools) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  if (!AF.registerTextureNodes) return;
+  (AF.fxGlsl = AF.fxGlsl || []).push(`
+/* curvature from a height map: A = radius (uv), strength, mode (0 both, 1 convex, 2 concave), 0 */
+float st_curv(sampler2D s, vec2 uv, vec4 A, float tile){
+  float h0=fxS(s,uv,tile).r, sum=0.;
+  for(int i=0;i<8;i++){ float a=float(i)/8.*6.2831853; vec2 d=vec2(cos(a),sin(a))*A.x;
+    sum+=fxS(s,uv+d,tile).r+fxS(s,uv+d*0.5,tile).r; }
+  float c=(h0-sum/16.)*A.y*8.;
+  if(A.z>1.5) return clamp(-c,0.,1.); if(A.z>0.5) return clamp(c,0.,1.);
+  return clamp(0.5+c*0.5,0.,1.); }
+/* highpass: the detail left once the large shapes are removed; A = radius (uv), contrast */
+float st_hpass(sampler2D s, vec2 uv, vec4 A, float tile){
+  float h0=fxS(s,uv,tile).r, sum=0., n=0.;
+  for(int i=0;i<12;i++){ float a=float(i)/12.*6.2831853; vec2 d=vec2(cos(a),sin(a));
+    for(int j=1;j<=3;j++){ sum+=fxS(s,uv+d*A.x*float(j)/3.,tile).r; n+=1.; } }
+  return clamp(0.5+(h0-sum/n)*A.y,0.,1.); }
+/* edge wear: convex edges of a height map, broken up by noise; A = radius (uv), amount, noise scale, breakup ; seed in A2 */
+float st_wear(sampler2D s, vec2 uv, vec4 A, float seed, float tile){
+  float c=clamp(st_curv(s,uv,vec4(A.x,4.,1.,0.),tile),0.,1.);
+  vec2 q=uv*A.z; vec2 i=floor(q), f=fract(q); f=f*f*(3.-2.*f);
+  float per=max(floor(A.z+0.5),1.);
+  #define WH(o) fract(sin(dot(mod(i+o,per),vec2(127.1,311.7))+seed*13.7)*43758.5453)
+  float n=mix(mix(WH(vec2(0.,0.)),WH(vec2(1.,0.)),f.x),mix(WH(vec2(0.,1.)),WH(vec2(1.,1.)),f.x),f.y);
+  #undef WH
+  return clamp(smoothstep(1.-A.y, 1.-A.y+0.25, c+(n-0.5)*A.w), 0., 1.); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R, S, FXIN, FX_TILE } = H;
+    const IN = FXIN || { n: "x", t: "f", label: "Height" };
+    return {
+      st_curv: { title: "Curvature", cat: "fx", kw: "curvature convex concave edges cavity height substance courbure arêtes creux",
+        desc: "Finds the bumps and the hollows of a height map, like Substance's Curvature: convex edges light up, creases go dark. Use it for edge highlights, dirt in the cracks, or wear.",
+        inputs: [IN], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [S("mode", "Output", [["0", "Both (0.5 = flat)"], ["1", "Convex (edges)"], ["2", "Concave (cavities)"]], "0", "Which part to keep."),
+          R("radius", "Radius", 0.5, 32, 0.5, 3, "Size of the details it reacts to, in pixels of a 512 px frame."),
+          R("str", "Strength", 0, 40, 0.1, 8, "Contrast of the result."), FX_TILE],
+        fx: c => { const A = c.input("x"); return c.out([A], `st_curv(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("str")}, ${c.p("mode")}, 0.), ${c.p("tile")})`); } },
+      st_hpass: { title: "Highpass", cat: "fx", kw: "highpass high pass detail local contrast flatten remove large shapes passe-haut",
+        desc: "Keeps only the small details of a texture and flattens the large shapes (gray = flat). Good to even out a photo-like height, or to sharpen details before a normal map.",
+        inputs: [IN], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("radius", "Radius", 1, 64, 0.5, 8, "Details bigger than this are removed, in pixels of a 512 px frame."),
+          R("con", "Contrast", 0.1, 20, 0.1, 2, "How strong the details come out."), FX_TILE],
+        fx: c => { const A = c.input("x"); return c.out([A], `st_hpass(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("con")}, 0., 0.), ${c.p("tile")})`); } },
+      st_wear: { title: "Edge Wear", cat: "fx", kw: "edge wear damage chipped worn edges mask substance usure arêtes abîmées",
+        desc: "A mask of worn, chipped edges from a height map: the convex edges, broken up by noise. Lerp a lighter color or a metal over your base with it.",
+        inputs: [IN], outputs: [{ n: "out", t: "f", label: "" }],
+        params: [R("radius", "Radius", 0.5, 16, 0.5, 2.5, "Width of the worn band, in pixels of a 512 px frame."),
+          R("amt", "Amount", 0, 1, 0.01, 0.55, "How much of the edges is worn."),
+          R("scale", "Noise scale", 2, 128, 1, 48, "Size of the chips (whole number, it tiles)."),
+          R("brk", "Breakup", 0, 2, 0.01, 0.9, "How broken the worn band is."), R("seed", "Seed", 0, 99, 1, 2, "Another breakup."), FX_TILE],
+        fx: c => { const A = c.input("x"); return c.out([A], `st_wear(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("amt")}, ${c.p("scale")}, ${c.p("brk")}), ${c.p("seed")}, ${c.p("tile")})`); } }
+    };
+  });
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  TP.paversWear = () => ({ name: "Pavers: curvature + edge wear (tileable)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
+      { id: 2, type: "st_wear", x: 280, y: 0, preview: true, p: { radius: 2.5, amt: 0.55, scale: 48, brk: 0.9, seed: 2, tile: true } },
+      { id: 3, type: "st_curv", x: 280, y: 260, preview: true, p: { mode: "2", radius: 3, str: 8, tile: true } },
+      { id: 4, type: "sub", x: 800, y: 120, preview: true, p: {} },
+      { id: 5, type: "output", x: 1060, y: 120, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#1c1712"], [0.45, "#6d6152"], [0.8, "#b9ab95"], [1, "#efe6d6"]] } },
+      { id: 6, type: "add", x: 540, y: -120, preview: true, p: {} },
+      { id: 7, type: "constant", x: 280, y: -200, preview: false, p: { value: 0.55 } },
+      { id: 8, type: "mul", x: 800, y: -120, preview: true, p: {} }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 1, fo: "out", to: 3, ti: "x" }, { from: 1, fo: "out", to: 6, ti: "a" }, { from: 2, fo: "out", to: 6, ti: "b" },
+      { from: 6, fo: "out", to: 8, ti: "a" }, { from: 7, fo: "out", to: 8, ti: "b" }, { from: 8, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+})();
