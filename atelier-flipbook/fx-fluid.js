@@ -34,7 +34,9 @@
     /* sources */
     if (t < o.inject) {
       const fl = 0.7 + 0.3 * Math.sin(st * 0.7 + o.seed);
-      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      if (o.mask) { for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const k = I(x, y), mm = o.mask[k]; if (mm <= 0.01) continue;   // source drawn by the graph
+          const m = mm * fl * (0.6 + 0.4 * noise(x / N, y / N, kf)); d[k] += o.rate * m * dt; T[k] += o.rate * m * dt; v[k] += 0.8 * m * dt * o.rate; } }
+      else for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
         let dx = (x - cx) / srcR, dy = (y - cy) / srcR; if (o.src === 1) { dx /= 2.2; dy *= 1.6; }
         const r2 = dx * dx + dy * dy; if (r2 > 1) continue;
         const m = (1 - r2) * fl * (0.6 + 0.4 * noise(x / N, y / N, kf)), k = I(x, y);
@@ -104,8 +106,8 @@
     const { R, S, UVIN } = H, HIDE = { when: () => false };
     return {
       vg_fluid: { title: "Fluid Sim (Smoke / Fire)", cat: "gen", usesImage: true, kw: "fluid simulation sim smoke fire explosion plume embergen navier stokes buoyancy vorticity fumée feu simulation fluide",
-        desc: "A real smoke simulation, like a tiny EmberGen: hot gas rises (buoyancy), curls (vorticity), gets pushed by turbulence and wind, cools and fades. It runs once in the background when you change a Sim setting, then replays over the animation. Density = the smoke, Heat = the temperature (put a fire ramp on it). One-shot effects: puffs, explosions, chimneys.",
-        inputs: [UVIN || { n: "uv", t: "v", label: "UV" }], outputs: [{ n: "out", t: "f", label: "Density" }, { n: "heat", t: "f", label: "Heat" }],
+        desc: "A real smoke simulation (plug any mask in Source shape to emit from it: a logo, a ring, a crack…; its node preview is used), like a tiny EmberGen: hot gas rises (buoyancy), curls (vorticity), gets pushed by turbulence and wind, cools and fades. It runs once in the background when you change a Sim setting, then replays over the animation. Density = the smoke, Heat = the temperature (put a fire ramp on it). One-shot effects: puffs, explosions, chimneys.",
+        inputs: [UVIN || { n: "uv", t: "v", label: "UV" }, { n: "src", t: "f", label: "Source shape (optional)" }], outputs: [{ n: "out", t: "f", label: "Density" }, { n: "heat", t: "f", label: "Heat" }],
         params: [
           S("src", "Source", [["0", "Puff (bottom)"], ["1", "Ground (wide)"], ["2", "Burst (center)"]], "0", "Where the gas comes from. Burst pushes it outward, like an explosion."),
           R("rad", "Source size", 0.03, 0.4, 0.005, 0.1, "Radius of the source."),
@@ -132,7 +134,12 @@
 
   /* ---------- watcher: reruns the simulation when a Sim setting changes ---------- */
   let running = null, timer = 0;
-  const sigOf = n => SIM_KEYS.map(k => n.p[k]).join("|");
+  const maskCanvas = n => { const A = AF.app, l = A.linkTo(n.id, "src"); if (!l) return null; const el = A.nodeEls.get(l.from), cv = el && el.querySelector("canvas.nprev"); return cv || null; };
+  const maskHash = n => { const A = AF.app, l = A.linkTo(n.id, "src"); if (!l) return "-"; const seen = new Set(), st = [l.from], parts = [];
+    while (st.length) { const id = st.pop(); if (seen.has(id)) continue; seen.add(id); const m = A.node(id); if (!m) continue; parts.push(id + m.type + JSON.stringify(m.p) + (m.img ? m.img.length : 0) + (m.bypass ? "b" : ""));
+      A.P.links.forEach(k => { if (k.to === id) { st.push(k.from); parts.push(k.from + ">" + k.fo + ">" + id + k.ti); } }); }
+    let h = 0; const str = parts.sort().join(";"); for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0; return h.toString(36); };   // upstream graph, not pixels (an animated source would never settle)
+  const sigOf = n => SIM_KEYS.map(k => n.p[k]).join("|") + "|m" + maskHash(n);
   function start() {
     setInterval(() => {
       const A = AF.app; if (!A || !A.P || A.P.kind === "mesh" || running) return;
@@ -145,6 +152,8 @@
   }
   async function run(n, sig) {
     const A = AF.app, o = {}; SIM_KEYS.forEach(k => o[k] = +n.p[k]); o.src = +n.p.src || 0; o.res = +n.p.res || 96; o.frames = +n.p.frames || 32;
+    const mc = maskCanvas(n); if (mc) { const N = o.res, c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"); g.drawImage(mc, 0, 0, N, N);
+      const px = g.getImageData(0, 0, N, N).data, m = new Float32Array(N * N); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) m[x + (N - 1 - y) * N] = px[(y * N + x) * 4] / 255 * px[(y * N + x) * 4 + 3] / 255; o.mask = m; }
     running = n.id; const t0 = performance.now(); let last = 0;
     try {
       const data = await simulate(o, f => { if (performance.now() - last > 400) { last = performance.now(); A.toast(`Fluid sim… ${Math.round(f * 100)}%`); } });
@@ -178,4 +187,14 @@
       { id: 2, type: "output", x: 320, y: 0, preview: true, p: { lo: 0, hi: 0.75, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#1a1716"], [0.3, "#55301c"], [0.55, "#ea4a10"], [0.8, "#ffc04a"], [1, "#fffbe8"]] } }
     ],
     links: [{ from: 1, fo: "heat", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
+})();
+(function () {
+  const FP = (window.AF || {}).flipbookPresets; if (!FP) return;
+  FP.fluidRingFire = () => ({ name: "Fluid sim: fire from a ring (Source shape)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
+    nodes: [
+      { id: 3, type: "shape", x: -300, y: 120, preview: true, p: { shape: "ring", size: 0.28, soft: 0.02, thick: 0.03 } },
+      { id: 1, type: "vg_fluid", x: 0, y: 0, preview: true, p: { src: "0", rad: 0.1, inject: 0.4, rate: 0.6, buoy: 1.3, weight: 0.1, vort: 1.1, turb: 1.2, wind: 0, diss: 0.7, cool: 1.1, res: "96", frames: "32", speed: 1.2, seed: 2 } },
+      { id: 2, type: "output", x: 320, y: 0, preview: true, p: { lo: 0, hi: 0.8, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#1d1a2a"], [0.3, "#3b2a8a"], [0.55, "#7a4dff"], [0.8, "#4fe3d0"], [1, "#f2fffd"]] } }
+    ],
+    links: [{ from: 3, fo: "out", to: 1, ti: "src" }, { from: 1, fo: "heat", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
 })();
