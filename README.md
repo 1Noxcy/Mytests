@@ -2,7 +2,17 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 82** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v83 : deux sortes de flipbooks (9 décembre 2026)
+
+- Le menu **Type** de la barre du haut sépare clairement :
+  - **Séquence** (Loop ou One-shot) : les cases sont les images d'une animation, l'ordre compte.
+  - **Atlas aléatoire** : chaque case est une variante indépendante (2×2, 4×4…), le moteur en pioche une au hasard pour chaque particule (fumée, électricité, étincelles).
+- Réglages de l'atlas (panneau de la sortie) : Moment, décalage de moment par case, rotation / miroir aléatoire par case, seed d'atlas.
+- L'aperçu joue l'atlas dans un ordre aléatoire, comme dans le moteur. L'aide Unreal donne le mode Random du Sub UV et la version matériau (Particle Random).
+- Exemples : « Smoke puffs atlas 2×2 » et « Electric arcs atlas 2×2 ».
+- Correction : la vitesse (FPS) d'un projet chargé n'était plus vérifiée.
 
 ## Nouveautés v66 à v82 (9 décembre 2026)
 

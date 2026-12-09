@@ -419,7 +419,7 @@ float st_light(sampler2D h, vec2 uv, vec4 P, vec4 Q, float tile){ vec2 e=1.5/vec
     ],
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
   const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.sparkVariations = () => ({ name: "Lightning variations 4×2 (Variations mode)", cols: 4, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, fps: 12, quality: 2,
+  FP.sparkVariations = () => ({ name: "Lightning variations 4×2 (Random atlas)", cols: 4, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, fps: 12, quality: 2,
     nodes: [
       { id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.5, ay: 0.9, bx: 0.5, by: 0.1, amp: 0.15, freq: 4, rough: 0.6, thick: 0.012, glowW: 0.03, glowA: 0.5, branches: 3, blen: 0.4, seed: 1, flick: 0, taper: true } },
       { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.03, alphaMode: "gray", ramp: GRAY } }
@@ -1999,4 +1999,21 @@ float vg_leaves(vec2 uv, vec4 A, vec4 B){
     nodes: [{ id: 1, type: "vg_scorch", x: 0, y: 0, preview: true, p: { rad: 0.38, rough: 0.6, det: 5, streak: 0.8, rim: 0, burn: 0, seed: 3 } },
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "color", acut: 0, ramp: [[0, "#0d0a08"], [1, "#2a2018"]] } }],
     links: [{ from: 1, fo: "out", to: 2, ti: "alpha" }, { from: 1, fo: "out", to: 2, ti: "value" }] });
+})();
+
+/* ---- block 29 (v83): Random atlas examples (2×2 like hand-made smoke / electricity sheets: any cell, any order) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
+  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
+  FP.smokeAtlas = () => ({ name: "Smoke puffs atlas 2×2 (Random atlas)", cols: 2, rows: 2, cell: 256, mode: "oneshot", vary: true, stillT: 0.42, varyMoment: 0.25, fps: 8, quality: 2,
+    nodes: [{ id: 1, type: "vg_smoke", x: 0, y: 0, preview: true, p: { r0: 0.12, r1: 0.42, det: 3, turb: 0.7, fade: 0.9, ease: 0.6, swirl: 0.6, rise: 0, seed: 2 } },
+      { id: 2, type: "gblur", x: 280, y: 0, preview: true, p: {} },
+      { id: 3, type: "output", x: 560, y: 0, preview: true, p: { lo: 0.05, hi: 0.6, gamma: 1, poster: 0, edge: 0.04, alphaMode: "gray", ramp: GRAY } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
+  FP.electricAtlas = () => ({ name: "Electric arcs atlas 2×2 (Random atlas)", cols: 2, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, varyMoment: 0, varyTurn: true, fps: 12, quality: 2,
+    nodes: [{ id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.2, ay: 0.75, bx: 0.8, by: 0.25, amp: 0.32, freq: 3, rough: 0.75, thick: 0.01, glowW: 0.02, glowA: 0.35, branches: 3, blen: 0.45, seed: 4, flick: 0, taper: true } },
+      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.04, alphaMode: "gray", ramp: GRAY } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();

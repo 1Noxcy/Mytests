@@ -353,7 +353,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
     <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
     <div class="tb-group" id="cellGroup" data-tip="Size of one frame while you work. Bigger looks sharper but renders slower. The final export size is chosen separately in Export."><span class="tb-label">Frame</span>
       <select id="cell" aria-label="Frame size"><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select></div>
-    <div class="tb-group" id="modeGroup" data-tip="Loop: the last frame joins the first one (fire, smoke, auras). One-shot: plays once from start to end (explosions, impacts). Variations: every frame is the same moment with a different random seed (8 different sparks, rocks or splats in one sheet), for Niagara's random Sub UV."><span class="tb-label opt">Mode</span><select id="mode" aria-label="Animation mode"><option value="loop">Loop</option><option value="oneshot">One-shot</option><option value="vary">Variations</option></select></div>
+    <div class="tb-group" id="modeGroup" data-tip="Two kinds of flipbook. Sequence: the frames are an animation and their order matters (Loop: the last frame joins the first one, for fire, auras; One-shot: plays once, for explosions, impacts). Random atlas: every cell is a separate variation (2×2, 4×4…), the engine picks any cell at random for each particle: smoke puffs, electric arcs, sparks, rocks."><span class="tb-label opt">Type</span><select id="mode" aria-label="Flipbook type"><optgroup label="Sequence (frames played in order)"><option value="loop">Sequence · Loop</option><option value="oneshot">Sequence · One-shot</option></optgroup><optgroup label="Random atlas (any cell, in any order)"><option value="vary">Random atlas</option></optgroup></select></div>
     <div class="tb-group" id="qualityGroup" data-tip="Anti-aliasing. Each frame is rendered 2× or 4× bigger, then shrunk down, so edges stay smooth instead of jagged. Costs more GPU time, not more file size."><span class="tb-label opt">Smoothing</span><select id="quality" aria-label="Smoothing"><option value="1">Off 1×</option><option value="2">Smooth 2×</option><option value="4">Very smooth 4×</option></select><span class="busy" id="busy" title="Rendering…" aria-hidden="true"></span></div>
     <div class="spacer"></div>
     <div class="tb-actions">
@@ -747,7 +747,9 @@ let view = { x: 40, y: 40, z: 0.8 };
 function normalize(d) {
   const pick = (v, ok, def) => ok.includes(+v) ? +v : def, GRIDS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16];
   d.cols = pick(d.cols, GRIDS, 8); d.rows = pick(d.rows, GRIDS, 8); d.cell = pick(d.cell, [64, 128, 256, 512, 1024, 2048], 512); d.quality = pick(d.quality, [1, 2, 4], 2);
-  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.vary = !!d.vary;   // vary: every frame = a new random seed (variation sheet) d.fps = Math.max(1, Math.min(120, +d.fps || 30));
+  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.vary = !!d.vary;   // vary: random atlas, every cell = an independent variation (new seed), picked at random by the engine
+  d.fps = Math.max(1, Math.min(120, +d.fps || 30));
+  d.varyMoment = Number.isFinite(+d.varyMoment) ? Math.max(0, Math.min(1, +d.varyMoment)) : 0; d.varySeed = Math.max(0, Math.min(999, Math.round(+d.varySeed || 0))); d.varyTurn = !!d.varyTurn;
   d.stillT = Number.isFinite(+d.stillT) ? Math.max(0, Math.min(1, +d.stillT)) : 0.5; d.name = String(d.name || "Flipbook").slice(0, 60);
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
@@ -1181,7 +1183,7 @@ const VS = `#version 300 es
 in vec2 aPos; out vec2 vUv; void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.,1.); }`;
 const DOWN_FS = `#version 300 es
 precision highp float; out vec4 outC;
-uniform sampler2D uSrc; uniform int uSS; uniform vec2 uOrigin; uniform int uStr; uniform vec3 uSeam; uniform int uBig;
+uniform sampler2D uSrc; uniform int uSS; uniform vec2 uOrigin; uniform int uStr; uniform vec3 uSeam; uniform int uBig; uniform int uDih;
 /* Seamless "Blend edges": near the U edges blend with the image shifted by half a frame in U, then the same in V
    (one axis after the other, so the shifted copies never bring their own seam into the blend zone) */
 float swt(float x){ float e=min(x,1.-x); return 1.-smoothstep(0.,uSeam.y,e); }
@@ -1193,8 +1195,10 @@ vec4 sU(ivec2 p){ int h=uBig/2; p=(p%uBig+uBig)%uBig; float u=(float(p.x)+0.5)/f
   return sbl(texelFetch(uSrc,p,0), texelFetch(uSrc,ivec2((p.x+h)%uBig,p.y),0), swt(u)); }
 vec4 fetchS(ivec2 p){ if(uSeam.x<0.5) return texelFetch(uSrc,p,0); int h=uBig/2; float v=(float(p.y)+0.5)/float(uBig);
   return sbl(sU(p), sU(ivec2(p.x,p.y+h)), swt(v)); }
+/* random atlas "Random turn / flip": one of the 8 quarter-turns and mirrors of the square, per cell (lossless, nothing is cropped) */
+ivec2 dih(ivec2 q){ int m=uBig-1; if((uDih&1)!=0) q.x=m-q.x; if((uDih&2)!=0) q.y=m-q.y; if((uDih&4)!=0) q=q.yx; return q; }
 void main(){ ivec2 base=ivec2(gl_FragCoord.xy-uOrigin)*uSS; vec4 acc=vec4(0.);
-  for(int j=0;j<4;j++){ if(j>=uSS) break; for(int i=0;i<4;i++){ if(i>=uSS) break; vec4 c=fetchS(base+ivec2(i,j)); acc+= uStr==1 ? c : vec4(c.rgb*c.a,c.a); } }
+  for(int j=0;j<4;j++){ if(j>=uSS) break; for(int i=0;i<4;i++){ if(i>=uSS) break; vec4 c=fetchS(dih(base+ivec2(i,j))); acc+= uStr==1 ? c : vec4(c.rgb*c.a,c.a); } }
   float n=float(uSS*uSS); outC = uStr==1 ? acc/n : (acc.a>1e-5 ? vec4(acc.rgb/acc.a, acc.a/n) : vec4(0.)); }`;   // uStr: packed masks, every channel is data
 
 function makeGL(canvas) {
@@ -1361,6 +1365,8 @@ const frameCount = () => GC() * GR();
 const nFrames = () => P.kind === "mesh" ? P.meshFrames : frameCount();   // frames of the current timeline
 const animLoop = () => P.kind === "mesh" ? P.meshLoop : P.mode === "loop";
 const frameT = f => { if (P.kind === "mesh") { const n = P.meshFrames; return P.meshLoop ? f / n : (n > 1 ? f / (n - 1) : 0); }
+  if (P.vary && !isImg() && P.varyMoment > 0) {   // random atlas: each cell also taken at its own moment around Moment
+    const h = Math.abs(Math.sin((f + 1) * 12.9898 + (P.varySeed || 0) * 78.233) * 43758.5453) % 1; return Math.max(0, Math.min(1, P.stillT + (h - 0.5) * P.varyMoment)); }
   if (isImg() || P.vary) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
 const sheetDims = () => ({ W: GC() * P.cell, H: GR() * P.cell });
 let INTERNAL_MAX = 2048;
@@ -1424,6 +1430,10 @@ function ensureSheet() {
   if (glc.width !== W || glc.height !== H) { glc.width = W; glc.height = H; }
   if (sig !== sheetKey || cellVer.length !== frameCount()) { sheetKey = sig; cellVer = new Array(frameCount()).fill(-1); }
 }
+function cellTurn(f) {   // random atlas: which quarter-turn / mirror this cell gets (0 = as drawn). Never on normal maps or packed data: it would scramble their directions
+  if (!P.vary || isImg() || !P.varyTurn || f === 0) return 0; const o = outputNode(); if (o && o.p.alphaMode === "normal") return 0;
+  return 1 + Math.floor((Math.abs(Math.sin((f + 1) * 91.345 + (P.varySeed || 0) * 47.13) * 43758.5453) % 1) * 7);
+}
 function renderCell(f, c) {
   const { H } = sheetDims(), cell = P.cell, ss = effSS(P.quality || 2), big = cell * ss; lastSS = ss;
   ensureHi(big);
@@ -1439,6 +1449,7 @@ function renderCell(f, c) {
   gl.useProgram(progD.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tH.tex);
   gl.uniform1i(progD.locs.uSrc, 0); gl.uniform1i(progD.locs.uSS, ss); if (progD.locs.uStr) gl.uniform1i(progD.locs.uStr, c.built.straight ? 1 : 0); gl.uniform2f(progD.locs.uOrigin, ox, oy);
   if (progD.locs.uSeam) { gl.uniform3f(progD.locs.uSeam, P.seam === "blend" ? 1 : 0, P.seamW, P.seamStyle === "soft" ? 0 : 1); gl.uniform1i(progD.locs.uBig, big); }
+  if (progD.locs.uDih) gl.uniform1i(progD.locs.uDih, cellTurn(f));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   cellVer[f] = version;
 }
@@ -1446,7 +1457,7 @@ function renderCell(f, c) {
 let varyBuf = null;
 let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
 function varySeeds(data, f) {
-  const sh = (P.vary && !isImg() ? f * 7 : 0) + seedShift;
+  const sh = (P.vary && !isImg() ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
   if (P.kind !== "texture" || !sh) return data;
   if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
   varyBuf.set(data);
@@ -2484,7 +2495,16 @@ function renderDrawerBody() {
     box.appendChild(section("Final levels", true, rows.filter((_, i) => i < 5).concat([hintEl("Bring the two thresholds close together for a <b>sharp</b> edge. <b>Edge fade</b> keeps each frame empty along its border so frames don't bleed into each other with mipmaps.")])));
     box.appendChild(section("Color and alpha", true, rows.slice(5).concat([fieldRow({ t: "ramp", tip: "The color ramp (gradient map): dark values take the left color, bright values the right one. Click a dot to change a color." }, n.p, n, onChange), hintEl("<b>Hard alpha</b>: opaque cut-out (toon look). <b>Grayscale</b>: you color it later in Unreal. Plug the <b>Alpha</b> input to drive transparency separately.")])));
     const pj = [fieldRow({ k: "name", t: "text", label: "Name", tip: "Project name. It is also used for the exported file name." }, P, null, () => schedulePersist())];
-    if (isImg() || P.vary) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
+    if (isImg()) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
+    if (P.vary && !isImg()) {   // Random atlas: every cell is its own variation, the engine picks one at random per particle
+      const vcb = () => { version++; markDown(null); schedulePersist(); };
+      box.appendChild(section("Random atlas", true, [
+        hintEl("<b>Random atlas</b>: every cell is a <b>separate variation</b> of the same effect (new random seed per cell), not a step of an animation. In Unreal, each particle picks one cell at random: <code>Sub UV Animation Mode: Random</code>, or a <code>Particle Random</code> into the SubUV index in the material."),
+        fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "The moment of the animation shown in every cell, from 0 (start) to 1 (end). For a one-shot effect, pick the moment where it looks best." }, P, null, vcb),
+        fieldRow({ k: "varyMoment", t: "range", label: "Moment spread", min: 0, max: 1, step: 0.01, tip: "Each cell is also taken at its own random moment around Moment. 0 = all cells at the same moment (only the seed changes). Useful for graphs without a Seed: smoke puffs, noise that moves." }, P, null, vcb),
+        fieldRow({ k: "varyTurn", t: "check", label: "Random turn / flip", tip: "Turns or mirrors each cell (quarter turns, flips), so the same shape points another way: electric arcs, cracks, sparks look far more varied. The first cell stays as drawn. Ignored for normal maps." }, P, null, vcb),
+        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb)]));
+    }
     const seamCb = () => { version++; markDown(null); schedulePersist(); renderDrawer(); };
     pj.push(fieldRow({ k: "seam", t: "select", label: "Seamless", opts: [["off", "Off"], ["wrap", "Tileable graph"], ["blend", "Blend edges"]], tip: "Makes every frame tile without a visible seam (the right edge continues on the left, the top on the bottom). Tileable graph: filters and particles wrap around the edges and Edge fade is turned off: perfect for graphs made of Noise, Voronoi, Grid… (true seamless, nothing blended). Blend edges: works with anything (shapes, splashes, rotations): the borders are cross-faded with the frame shifted by half, like Photoshop's Offset trick. Flipbook: each frame tiles on itself (never onto its neighbour), great for animated noise used as distortion, panning masks or erosion in Niagara. For sprite flipbooks (fire, impacts) keep Off." }, P, null, seamCb));
     if (P.seam === "blend") pj.push(fieldRow({ k: "seamStyle", t: "select", label: "Blend style", opts: [["sharp", "Sharp (height blend)"], ["soft", "Soft (cross-fade)"]], tip: "Sharp: inside the blend zone the brighter part wins, like a height blend in an Unreal material: shapes and drops stay crisp, no see-through ghosts. Soft: a plain cross-fade, smoother on noise and clouds but shapes look doubled." }, P, null, seamCb));
@@ -2492,7 +2512,7 @@ function renderDrawerBody() {
     if (P.seam !== "off") pj.push(fieldRow({ k: "seamTile", t: "check", label: "Preview 2×2", tip: "Shows the result tiled 2 × 2 in the preview, to check that no seam is visible." }, P, null, seamCb));
     box.appendChild(section("Project", true, pj));
     const ue = document.createElement("div"); ue.className = "ue"; const { W, H } = sheetDims();
-    ue.innerHTML = isImg() ? `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> · <code>${fileBase()}.png</code></span><span>Use it like any texture: <code>Texture Sample</code> node in a material.</span>` : `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> (export size may differ) · <code>${fileBase()}.png</code></span><span>Niagara: Sprite Renderer → <code>Sub Image Size ${GC()} × ${GR()}</code> + <code>Sub UV Animation</code> module</span><span>Material: <code>Flipbook</code> or <code>Particle SubUV</code> node</span>`;
+    ue.innerHTML = isImg() ? `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> · <code>${fileBase()}.png</code></span><span>Use it like any texture: <code>Texture Sample</code> node in a material.</span>` : `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> (export size may differ) · <code>${fileBase()}.png</code></span><span>Niagara: Sprite Renderer → <code>Sub Image Size ${GC()} × ${GR()}</code> + <code>Sub UV Animation</code> module${P.vary ? ` in <code>Random</code> mode (one cell per particle, Change Image Every 0 = keep it its whole life)` : ""}</span><span>Material: ${P.vary ? `<code>Particle SubUV</code> node, or <code>Flipbook</code> with a <code>Particle Random</code> × ${frameCount()} (floor) as the frame` : `<code>Flipbook</code> or <code>Particle SubUV</code> node`}</span>`;
     if (AF.pack) AF.pack.decorateUe(ue);   // packed mask: sRGB off, Masks, R = … G = …
     box.appendChild(ue);
   } else {
@@ -2576,7 +2596,9 @@ let meshTlKey = "";
 function tick(ts) {
   const dt = ts - lastTs; lastTs = ts;
   if (dt > 40) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
-  if (playing && ts - lastTick >= 1000 / Math.max(1, P.fps)) { lastTick = ts; frame = (frame + 1) % nFrames(); }
+  if (playing && ts - lastTick >= 1000 / Math.max(1, P.fps)) { lastTick = ts; const nf = nFrames();
+    if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
+    else frame = (frame + 1) % nf; }
   syncAnimRows(false);
   if (P.kind === "mesh") {
     if (infoVer !== version) { infoVer = version; updateInfo(); }
@@ -2615,7 +2637,7 @@ function updateInfo() {
   $("shInfo").textContent = `${GC()}×${GR()} · ${W}×${H}`;
   const out = outputNode(), comp = out && (out.p.alphaMode === "gray" || (AF.pack && AF.pack.isPacked())) ? "Masks (no sRGB)" : out && out.p.alphaMode === "normal" ? "Normalmap" : "Default (BC7)";
   $("ueLine").innerHTML = isImg() ? `Unreal: <code>single texture</code> <code>${comp}</code>` : `Unreal: <code>Sub Image Size ${GC()} × ${GR()}</code> <code>${frameCount()} ${P.vary ? "variations · Sub UV Random" : "frames"}</code> <code>${comp}</code>`;
-  $("shTitle").textContent = isImg() ? "Image" : "Flipbook";
+  $("shTitle").textContent = isImg() ? "Image" : P.vary ? "Random atlas" : "Flipbook · Sequence";
   $("fcount").hidden = false; $("fps").hidden = isImg(); $("fpsLabel").hidden = isImg(); $("gridToggle").hidden = frameCount() <= 1;
 }
 
