@@ -1434,3 +1434,32 @@ vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
       { id: 2, type: "output", x: 540, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#c9a227"], [1, "#fff6cf"]] } }],
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "edge", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
 })();
+
+/* ---- block 20 (v67): Texture presets that use the new nodes ---- */
+(function () {
+  const AF = window.AF; if (!AF) return;
+  const TP = AF.texturePresets = AF.texturePresets || {};
+  const RAMP = (r) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: r });
+  TP.lavaCracks = () => ({ name: "Lava cracks (tileable, glow)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "ax_cells", x: 0, y: 0, preview: true, p: { kind: "crack", freq: 5, jit: 1 } },
+      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 6, oct: 4, evolve: 0, seed: 11 } },
+      { id: 3, type: "distort", x: 280, y: 120, preview: true, p: { strength: 0.025, mode: "center", angle: 90, tile: true } },
+      { id: 4, type: "st_glow", x: 560, y: 120, preview: true, p: { thr: 0.2, radius: 18, amt: 1.6, core: 1, tile: true } },
+      { id: 5, type: "output", x: 840, y: 120, preview: true, p: RAMP([[0, "#0b0605"], [0.25, "#4a0d04"], [0.55, "#e0400c"], [0.8, "#ffb028"], [1, "#fff4c0"]]) }
+    ],
+    links: [{ from: 1, fo: "out", to: 3, ti: "src" }, { from: 2, fo: "out", to: 3, ti: "map" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
+  TP.causticsTex = () => ({ name: "Caustics (tileable texture)", cell: 1024, output: "image", seam: "wrap",
+    nodes: [
+      { id: 1, type: "vg_caustics", x: 0, y: 0, preview: true, p: { scale: 5, speed: 1, width: 0.22, sharp: 1.6, warp: 0.45, layers: 2, seed: 3 } },
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: RAMP([[0, "#000000"], [1, "#ffffff"]]) }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+  TP.magicCircleTex = () => ({ name: "Magic circle decal (glow)", cell: 1024, output: "image",
+    nodes: [
+      { id: 1, type: "vg_magic", x: 0, y: 0, preview: true, p: { rings: 2, glyphs: 24, spin: 0, w: 0.008, star: 7, inner: 0.22, gs: 0.05, seed: 8 } },
+      { id: 2, type: "st_glow", x: 280, y: 0, preview: true, p: { thr: 0.2, radius: 8, amt: 1.2, core: 1 } },
+      { id: 3, type: "output", x: 560, y: 0, preview: true, p: RAMP([[0, "#000000"], [0.4, "#6a2cff"], [0.8, "#c9b6ff"], [1, "#ffffff"]]) }
+    ],
+    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
+})();
