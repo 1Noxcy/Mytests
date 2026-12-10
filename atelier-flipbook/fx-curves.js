@@ -60,9 +60,10 @@
     for (let i = 0; i <= N; i++) { const v = +spec.f(i / N); ys[i] = Number.isFinite(v) ? v : 0; lo = Math.min(lo, ys[i]); hi = Math.max(hi, ys[i]); }
     if (spec.lo !== undefined) lo = Math.min(lo, spec.lo); if (spec.hi !== undefined) hi = Math.max(hi, spec.hi);
     if (hi - lo < 1e-6) { lo -= 0.5; hi += 0.5; }
+    if (spec.pad) { const e = (hi - lo) * spec.pad; lo -= e; hi += e; }   // room above / below the curve to place new keys
     const pt = 6 + (pl.labels ? 11 : 0), pb = 6, pL = 6, pR = 6;   // CSS px
     const X = a => pL + (cw - pL - pR) * a, Y = v => ch - pb - (ch - pt - pb) * (v - lo) / (hi - lo);
-    pl.map = { X, Y, lo, pt, pb, ch };
+    pl.map = { X, Y, lo, hi, pt, pb, pL, pR, cw, ch };
     x.save(); x.scale(dpr, dpr);
     x.strokeStyle = COL.grid; x.lineWidth = 1; x.beginPath();
     [0, 0.5, 1].forEach(a => { x.moveTo(X(a), pt); x.lineTo(X(a), ch - pb); });
@@ -71,6 +72,9 @@
     x.beginPath(); for (let i = 0; i <= N; i++) { const px = X(i / N), py = Y(ys[i]); i ? x.lineTo(px, py) : x.moveTo(px, py); }
     x.lineWidth = 2; x.strokeStyle = COL.line; x.lineJoin = "round"; x.stroke();
     x.lineTo(X(1), ch - pb); x.lineTo(X(0), ch - pb); x.closePath(); x.fillStyle = COL.fill; x.fill();
+    if (spec.keys) { const ks = spec.keys(); if (ks && ks.length) {   // keyframes: small diamonds on the curve
+      x.fillStyle = "#ffd479"; x.strokeStyle = "rgba(17,19,27,.9)"; x.lineWidth = 1;
+      ks.forEach(kv => { const px = X(kv[0]), py = Y(kv[1]); x.beginPath(); x.moveTo(px, py - 4.5); x.lineTo(px + 4.5, py); x.lineTo(px, py + 4.5); x.lineTo(px - 4.5, py); x.closePath(); x.fill(); x.stroke(); }); } }
     x.restore();
     Object.assign(pl.ln.style, { top: pt + "px", height: (ch - pt - pb) + "px" });
   }
@@ -96,7 +100,7 @@
 .cv-card { margin: 2px 14px 10px; display: grid; gap: 4px; }
 .cv-card .cv-host { height: 82px; border-radius: var(--r-sm, 9px); border: 1px solid var(--line, #2a2f3f); }
 .cv-card .cv-cap { font-size: 11px; color: var(--muted, #959cb2); }
-.anim-ed .cv-host.cv-anim { height: 58px; border-radius: 8px; border: 1px solid var(--line, #2a2f3f); }`;
+.anim-ed .cv-host.cv-anim { height: 84px; border-radius: 8px; border: 1px solid var(--line, #2a2f3f); cursor: crosshair; }`;
   document.head.appendChild(st);
 
   /* ---------- node overlays (re-synced only when the graph changes) ---------- */
@@ -131,10 +135,18 @@
   }
   /* stopwatch editor: the curve of one animated setting */
   const animPlots = new Set();
-  function anim(n, f, k) {
+  function anim(n, f, k, onAddKey) {
     const host = document.createElement("div"); host.className = "cv-anim";
-    host.dataset.tip = "The animated value over the whole animation (left = first frame, right = last). The green dot is the current frame.";
-    const pl = makePlot(host, true); pl.spec = { label: f.label || k, f: t => pv(n, k, t) }; animPlots.add(pl); dirtyPlots = true; return host;
+    host.dataset.tip = "The animated value over the whole animation (left = first frame, right = last). The green dot is the current frame." + (onAddKey ? " Double-click anywhere on the graph to add a key there (time and value), like in Unreal's curve editor. Double-click a key to move it to the clicked value." : "");
+    const pl = makePlot(host, true);
+    pl.spec = { label: f.label || k, f: t => pv(n, k, t), pad: onAddKey ? 0.2 : 0, keys: () => n.anim && n.anim[k] && n.anim[k].mode === "keys" ? n.anim[k].keys : null };
+    if (onAddKey) host.addEventListener("dblclick", e => {
+      e.preventDefault(); e.stopPropagation(); const m = pl.map; if (!m) return;
+      const r = pl.cv.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+      const t = clamp01((px - m.pL) / Math.max(1, m.cw - m.pL - m.pR)), v = m.lo + (m.hi - m.lo) * (m.ch - m.pb - py) / Math.max(1, m.ch - m.pt - m.pb);
+      onAddKey(t, v);
+    });
+    animPlots.add(pl); dirtyPlots = true; return host;
   }
 
   /* ---------- loop: curves on graph change, dots on frame change ---------- */

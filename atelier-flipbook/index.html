@@ -783,6 +783,7 @@ function cleanParams(type, raw) {
 }
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
+    .map(n => AF.migrateMeshNode ? AF.migrateMeshNode(n) : n)   // v89: Transform node moved to Unreal axes
     .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
       expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
   const ids = new Set(g.nodes.map(n => n.id));
@@ -2287,6 +2288,27 @@ function animEdit(n, k, x) {
   if (kv) { kv[1] = x; return false; }
   s.keys.push([t, x]); s.keys.sort((a, b) => a[0] - b[0]); return true;
 }
+/* double-click on the curve: a key at that time and value. A From/To animation first becomes keyframes that keep its shape
+   (a key on every From and To of each cycle), so the click only adds a point to the curve already seen. */
+function animSnapT(t) { if (P.kind === "texture" && isImg()) return Math.round(t * 1000) / 1000; const n = nFrames(); return Math.min(frameT(tToFrame(t)), animLoop() ? (n - 1) / n : 1); }
+function animAddKeyAt(n, f, k, t, v) {
+  const s = n.anim && n.anim[k]; if (!s) return;
+  const step = f.step || 0.01; v = Math.max(f.min, Math.min(f.max, v)); v = step >= 1 ? Math.round(v / step) * step : +(Math.round(v / step) * step).toFixed(4);
+  t = animSnapT(t); beginEdit();
+  if (s.mode !== "keys") {
+    const ts = new Set(), cyc = s.mode === "linear" ? 1 : Math.max(1, Math.round(s.cycles) || 1);
+    if (s.mode === "linear") { ts.add(0); ts.add(1); }
+    else for (let j = 0; j < 2 * cyc; j++) { let u = (j / (2 * cyc) - (+s.phase || 0) / cyc) % 1; if (u < 0) u += 1; ts.add(u); }
+    if (!animLoop()) ts.add(1);
+    const keys = [...ts].map(u => animSnapT(u)).filter((u, i, a) => a.indexOf(u) === i).map(u => [u, +AF.anim.sample(s, u, animLoop(), f).toFixed(4)]);
+    s.ease = s.ease === "linear" && s.mode !== "osc" ? "linear" : "smooth"; s.mode = "keys"; s.keys = keys.sort((a, b) => a[0] - b[0]);
+    if (animLoop()) s.keys = s.keys.filter(kv => kv[0] < 1);
+  }
+  const kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
+  if (kv) kv[1] = v; else { s.keys.push([t, v]); s.keys.sort((a, b) => a[0] - b[0]); }
+  if (P.kind === "texture" && isImg()) { P.stillT = t; } else frame = tToFrame(t);
+  playing = false; setPlayIcon(); paramChanged(true, n.id);
+}
 function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
   const commit = rebuild => { paramChanged(rebuild, n.id); if (!rebuild) syncAnimRows(true); };
@@ -2338,7 +2360,7 @@ function animEditor(n, f, k, row) {
   if (s.mode === "linear") { msg.className = "warn"; msg.textContent = "Linear does not loop: the last frame jumps back to From. Use Ping-pong or Oscillate for a seamless loop."; }
   else if (s.mode === "keys") { msg.className = "tip2"; msg.textContent = animLoop() ? "Loop is on: the last key flows back into the first one." : "Pause, go to a frame, move the slider: it sets a key there."; }
   else { msg.className = "tip2"; msg.textContent = "Whole cycles keep the loop seamless: the last frame joins the first one."; }
-  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k)); } catch (e) {}   // curve of the animated value (fx-curves.js)
+  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, (t, v) => animAddKeyAt(n, f, k, t, v))); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
   ed.appendChild(msg);
   return ed;
 }

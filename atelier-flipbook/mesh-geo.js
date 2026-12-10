@@ -487,7 +487,50 @@
   AF.registerMeshNodes(H => {
     const { R, S, C } = H;
     const EASES = H.EASES || [["lin", "Linear"], ["in", "Ease in"], ["out", "Ease out"], ["inout", "Ease in-out"]];
-    const AXES = [["x", "X"], ["y", "Y"], ["z", "Z"]];
+    /* The mesh workspace computes in Y-up axes (internal) ; the 3D view, the export and the Transform node speak Unreal axes
+       (X forward, Y right, Z up), the export's default "Front faces Unreal +X": Unreal = M · internal with
+       UE X = internal Z, UE Y = −internal X, UE Z = internal Y (M is a mirror: Unreal is left-handed). */
+    const M_UE = [0, 0, 1, -1, 0, 0, 0, 1, 0];
+    const mul3 = (a, b) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return r; };
+    const tr3 = a => [a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]];
+    const rotZYX = (rx, ry, rz) => {   // R = Rz · Ry · Rx, right-hand formulas in the axes they are written in
+      const cx = Math.cos(rx), sx = Math.sin(rx), cy = Math.cos(ry), sy = Math.sin(ry), cz = Math.cos(rz), sz = Math.sin(rz);
+      return [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx, sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx, -sy, cy * sx, cy * cx];
+    };
+    // Transform given in Unreal axes -> matrices that act on internal coordinates
+    function xformUE(q) {
+      const R = rotZYX(q.urx * D2R, q.ury * D2R, q.urz * D2R), S = [q.usx, 0, 0, 0, q.usy, 0, 0, 0, q.usz];
+      const iS = [q.usx ? 1 / q.usx : 0, 0, 0, 0, q.usy ? 1 / q.usy : 0, 0, 0, 0, q.usz ? 1 / q.usz : 0];
+      const Mt = tr3(M_UE), A = mul3(Mt, mul3(mul3(R, S), M_UE)), B = mul3(Mt, mul3(mul3(R, iS), M_UE));
+      const T = [q.ux, q.uy, q.uz], t = [Mt[0] * T[0] + Mt[1] * T[1] + Mt[2] * T[2], Mt[3] * T[0] + Mt[4] * T[1] + Mt[5] * T[2], Mt[6] * T[0] + Mt[7] * T[1] + Mt[8] * T[2]];
+      return { A, B, t, det: q.usx * q.usy * q.usz };
+    }
+    /* Projects saved before v89 stored the Transform in internal axes (tx, ty = up, tz, rx, ry, rz, sx, sy, sz). Converted once on load. */
+    AF.migrateMeshNode = n => {
+      if (!n || n.type !== "mxform" || !n.p || typeof n.p !== "object") return n;
+      const p = n.p, old = ["tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz"].some(k => k in p);
+      if (!old || ["ux", "uy", "uz", "urx", "ury", "urz", "usx", "usy", "usz"].some(k => k in p)) return n;
+      const v = (k, d) => Number.isFinite(+p[k]) ? +p[k] : d, q = Object.assign({}, p);
+      ["tx", "ty", "tz", "rx", "ry", "rz", "sx", "sy", "sz"].forEach(k => delete q[k]);
+      q.ux = v("tz", 0); q.uy = -v("tx", 0); q.uz = v("ty", 0);
+      q.usx = v("sz", 1); q.usy = v("sx", 1); q.usz = v("sy", 1);
+      const rx = v("rx", 0), ry = v("ry", 0), rz = v("rz", 0), nz = [rx, ry, rz].filter(a => a).length;
+      if (nz <= 1) { q.urx = -rz; q.ury = rx; q.urz = -ry; }   // one axis: exact (a mirror flips the turning sense)
+      else {   // several axes: same final orientation, decomposed again in Unreal order
+        const R = mul3(M_UE, mul3(rotZYX(rx * D2R, ry * D2R, rz * D2R), tr3(M_UE)));
+        const r = a => Math.round(a / D2R * 1000) / 1000;
+        q.ury = r(Math.asin(Math.max(-1, Math.min(1, -R[6])))); q.urx = r(Math.atan2(R[7], R[8])); q.urz = r(Math.atan2(R[3], R[0]));
+      }
+      const MAP = { tx: ["uy", -1], ty: ["uz", 1], tz: ["ux", 1], rx: ["ury", 1], ry: ["urz", -1], rz: ["urx", -1], sx: ["usy", 1], sy: ["usz", 1], sz: ["usx", 1] };
+      const out = Object.assign({}, n, { p: q });
+      if (n.anim && typeof n.anim === "object") { out.anim = {};
+        Object.keys(n.anim).forEach(k => { const m = MAP[k], a = n.anim[k]; if (!m) { out.anim[k] = a; return; }
+          const g = m[1], b = Object.assign({}, a); if (g < 0) { b.a = -(+a.a || 0); b.b = -(+a.b || 0); b.keys = Array.isArray(a.keys) ? a.keys.map(kv => [kv[0], -kv[1]]) : []; }
+          out.anim[m[0]] = b; }); }
+      if (Array.isArray(n.expose)) out.expose = n.expose.map(k => MAP[k] ? MAP[k][0] : k);
+      return out;
+    };
+    const AXES = [["z", "X (forward)"], ["x", "Y (side)"], ["y", "Z (up)"]];   // values = internal axes, labels = Unreal axes
     const MESH_IN = [{ n: "mesh", t: "m", label: "Mesh" }], MESH_OUT = [{ n: "out", t: "m", label: "Mesh" }], CURVE_OUT = [{ n: "out", t: "c", label: "Curve" }];
     const sweepF = (k, label, def, tip) => R(k, label, -360, 360, 1, def, tip);
     const defs = {
@@ -497,7 +540,7 @@
         params: [R("w", "Width", 1, 1000, 1, 100, "Width in centimeters. 100 = 1 m."), R("h", "Height", 1, 1000, 1, 100, "Height in centimeters."),
           R("sx", "Segments X", 1, 256, 1, 1, "Subdivisions across the width. Raise it (16+) before bending or twisting the plane."),
           R("sy", "Segments Y", 1, 256, 1, 1, "Subdivisions across the height."),
-          S("orient", "Facing", [["front", "Front (faces +Z)"], ["up", "Up (lies flat, faces +Y)"]], "front", "Front stands like a card facing the camera; Up lies on the ground like a decal.")],
+          S("orient", "Facing", [["front", "Front (stands up, faces Unreal +X)"], ["up", "Up (lies flat, faces Unreal +Z)"]], "front", "Front stands like a card facing the camera; Up lies on the ground like a decal.")],
         eval: c => {
           const w = num(c.p("w"), 100), h = num(c.p("h"), 100), sx = clampI(c.p("sx"), 1, 256), sy = clampI(c.p("sy"), 1, 256), up = c.p("orient") === "up";
           const mb = new MB((sx + 1) * (sy + 1), sx * sy * 6);
@@ -516,7 +559,7 @@
           R("rings", "Rings", 1, 64, 1, 1, "Divisions from the inside to the outside. More rings = smoother bending or noise."),
           sweepF("start", "Start angle", 0, "Where the arc starts, in degrees (0 = +X)."),
           R("sweep", "Angle sweep", 1, 360, 1, 360, "How much of the circle is built, in degrees. 360 = full, 120 = a slice."),
-          S("orient", "Facing", [["up", "Up (lies flat, faces +Y)"], ["front", "Front (faces +Z)"]], "up", "Up lies on the ground (shockwave); Front stands facing the camera."),
+          S("orient", "Facing", [["up", "Up (lies flat, faces Unreal +Z)"], ["front", "Front (stands up, faces Unreal +X)"]], "up", "Up lies on the ground (shockwave); Front stands facing the camera."),
           S("uvmode", "UV layout", [["planar", "Planar (0..1 square)"], ["radial", "Radial (U around, V outward)"], ["polar", "Polar rectangle (center at top)"]], "planar", "Planar maps a texture flat onto the disc. Radial and Polar unroll the circle into a rectangle: U goes around, V goes from the center to the edge, so a texture can scroll outward (shockwaves, impacts). Radial: center at V = 0 (bottom). Polar: center at V = 1 (top), like a Blender unwrap.")],
         eval: c => {
           const ro = Math.max(0.01, num(c.p("ro"), 100)), ri = Math.min(ro, Math.max(0, num(c.p("ri"), 0))), seg = clampI(c.p("seg"), 3, 256), rings = clampI(c.p("rings"), 1, 64);
@@ -530,11 +573,11 @@
           mb.grid(0, seg, rings, true, ri <= 1e-6, false); return mb.done();
         } },
       mcylinder: { title: "Cylinder / Cone", cat: "mprim", kw: "cylinder tube cone beam pipe column funnel tornado",
-        desc: "A tube along +Y. Different top and bottom radii make a cone or funnel. UVs: U around 0..1 (seam at the back), V bottom → top; caps planar.",
+        desc: "A tube along +Z (up). Different top and bottom radii make a cone or funnel. UVs: U around 0..1 (seam at the back), V bottom → top; caps planar.",
         inputs: [], outputs: MESH_OUT,
         params: [R("rb", "Bottom radius", 0, 1000, 0.5, 25, "Radius at the bottom in cm. 0 = pointed cone."),
           R("rt", "Top radius", 0, 1000, 0.5, 25, "Radius at the top in cm. Bigger than the bottom = funnel (tornado)."),
-          R("h", "Height", 0.1, 2000, 1, 100, "Height along +Y in cm."),
+          R("h", "Height", 0.1, 2000, 1, 100, "Height along +Z (up) in cm."),
           R("seg", "Radial segments", 3, 256, 1, 32, "Divisions around. 24–32 is round enough for most VFX."),
           R("hseg", "Height segments", 1, 256, 1, 1, "Divisions along the height. Raise it (16+) before bending, twisting or adding noise."),
           R("sweep", "Angle sweep", 1, 360, 1, 360, "How much of the circle is built, in degrees. 180 = half pipe."),
@@ -615,7 +658,7 @@
           sweepF("a0", "Start angle", -60, "Start angle in degrees (0 = +X, counter-clockwise when seen from the front or from above)."),
           sweepF("a1", "End angle", 120, "End angle in degrees. Start -60 / end 120 = a 180° slash. Span of 360 = full circle."),
           R("n", "Points", 3, 512, 1, 64, "Number of points along the arc. 48–64 is smooth for a slash."),
-          S("plane", "Plane", [["xz", "Ground (XZ, horizontal)"], ["xy", "Front (XY, vertical)"], ["yz", "Side (YZ)"]], "xz", "The plane the arc lies in. Ground = horizontal slash, Front = vertical slash."),
+          S("plane", "Plane", [["xz", "Ground (Unreal XY, horizontal)"], ["xy", "Front (Unreal YZ, vertical, faces +X)"], ["yz", "Side (Unreal XZ)"]], "xz", "The plane the arc lies in. Ground = horizontal slash, Front = vertical slash."),
           R("cy", "Height offset", -1000, 1000, 1, 0, "Moves the arc along the axis perpendicular to its plane, in cm.")],
         eval: c => {
           const r = num(c.p("r"), 100), a0 = num(c.p("a0"), -60) * D2R, a1 = num(c.p("a1"), 120) * D2R, n = clampI(c.p("n"), 3, 512), pl = c.p("plane") || "xz", off = num(c.p("cy"), 0);
@@ -628,12 +671,12 @@
           return { points: pts, closed };
         } },
       mcspiral: { title: "Spiral / Helix", cat: "mcurve", kw: "spiral helix tornado swirl coil spring vortex whirl",
-        desc: "A helix rising along +Y. Different start and end radii make a widening spiral (tornado). With height 0 it is a flat spiral.",
+        desc: "A helix rising along +Z (up). Different start and end radii make a widening spiral (tornado). With height 0 it is a flat spiral.",
         inputs: [], outputs: CURVE_OUT,
         params: [R("turns", "Turns", 0.1, 20, 0.05, 3, "Number of full turns around the axis."),
           R("r0", "Start radius", 0, 1000, 0.5, 20, "Radius at the bottom (start) in cm."),
           R("r1", "End radius", 0, 1000, 0.5, 80, "Radius at the top (end) in cm. Bigger than the start = tornado funnel."),
-          R("h", "Height", 0, 2000, 1, 250, "Total height along +Y in cm. 0 = flat spiral."),
+          R("h", "Height", 0, 2000, 1, 250, "Total height along +Z (up) in cm. 0 = flat spiral."),
           R("a0", "Start angle", -360, 360, 1, 0, "Rotates the spiral around Y, in degrees."),
           S("dir", "Direction", [["ccw", "Counter-clockwise"], ["cw", "Clockwise"]], "ccw", "Which way the spiral turns, seen from above."),
           R("res", "Points per turn", 8, 128, 1, 48, "Smoothness. 32–48 per turn is plenty.")],
@@ -651,7 +694,7 @@
           S("mode", "Mode", [["smooth", "Smooth (Catmull-Rom)"], ["sharp", "Sharp (straight lines)"]], "smooth", "Smooth passes a soft curve through every point; Sharp joins them with straight lines and corners."),
           R("res", "Resolution", 2, 64, 1, 16, "Smooth mode: points generated between two control points. 12–16 is smooth.", { when: p => p.mode !== "sharp" }),
           R("size", "Size", 1, 2000, 1, 200, "Size of the editor square in cm (the grid's ±1 box). 200 = the curve fits in 2 m."),
-          S("plane", "Plane", [["xy", "Front (XY, vertical)"], ["xz", "Ground (XZ, seen from above)"], ["yz", "Side (YZ)"]], "xy", "The plane the drawing is placed in: Front = as seen from the camera, Ground = seen from above."),
+          S("plane", "Plane", [["xy", "Front (Unreal YZ, vertical, faces +X)"], ["xz", "Ground (Unreal XY, seen from above)"], ["yz", "Side (Unreal XZ)"]], "xy", "The plane the drawing is placed in: Front = as seen from the camera, Ground = seen from above."),
           C("closed", "Closed loop", false, "Joins the last point back to the first one.")],
         eval: c => {
           const raw = Array.isArray(c.p("pts")) && c.p("pts").length >= 2 ? c.p("pts") : DEF_PTS;
@@ -677,7 +720,7 @@
           S("ease", "Falloff", EASES, "inout", "Curve of the width change. Ease out = fattens fast then holds; Ease in = stays thin longer.", { when: p => p.shape !== "const" }),
           C("useCW", "Use curve widths", true, "Multiplies the width by the per-point widths stored in the curve (wheel on a point in the editable curve)."),
           S("facing", "Facing", [["fixed", "Fixed up vector"], ["follow", "Follow the curve"]], "fixed", "Fixed keeps the ribbon flat relative to the up axis (best for flat slashes). Follow the curve rolls with it without flips (best for 3D paths)."),
-          S("up", "Up axis", AXES, "y", "The axis the ribbon faces (Fixed) or starts facing (Follow). Y = lies flat on the ground."),
+          S("up", "Up axis", AXES, "y", "The axis the ribbon faces (Fixed) or starts facing (Follow). Z (up) = lies flat on the ground."),
           R("roll", "Roll", -180, 180, 1, 0, "Rotates the profile around the curve, in degrees. 90 = the ribbon stands up like a wall."),
           R("twist", "Twist", -10, 10, 0.05, 0, "Full turns of twist from start to end. 0.5 = a half turn."),
           C("double", "Double-sided", false, "Adds the back faces (with flipped normals) so the ribbon is visible from both sides without a two-sided material.")],
@@ -685,26 +728,17 @@
 
       /* ===== Modifiers ===== */
       mxform: { title: "Transform", cat: "mmod", kw: "transform move translate rotate scale offset position size mirror",
-        desc: "Moves, rotates and scales a mesh (scale, then rotate X → Y → Z, then move). Negative scale mirrors and keeps faces correct. UVs are kept.",
+        desc: "Moves, rotates and scales a mesh, in Unreal axes: X forward, Y right, Z up (scale, then rotate X → Y → Z, then move). Negative scale mirrors and keeps faces correct. UVs are kept.",
         inputs: MESH_IN, outputs: MESH_OUT,
-        params: [R("tx", "Move X", -2000, 2000, 1, 0, "Offset along X in cm."), R("ty", "Move Y", -2000, 2000, 1, 0, "Offset along Y (up) in cm."), R("tz", "Move Z", -2000, 2000, 1, 0, "Offset along Z in cm."),
-          R("rx", "Rotate X", -180, 180, 1, 0, "Rotation around X in degrees (tilt forward/back)."), R("ry", "Rotate Y", -180, 180, 1, 0, "Rotation around Y in degrees (turn left/right)."), R("rz", "Rotate Z", -180, 180, 1, 0, "Rotation around Z in degrees (roll)."),
-          R("sx", "Scale X", -10, 10, 0.01, 1, "Scale along X. Negative mirrors."), R("sy", "Scale Y", -10, 10, 0.01, 1, "Scale along Y."), R("sz", "Scale Z", -10, 10, 0.01, 1, "Scale along Z."),
+        params: [R("ux", "Move X (forward)", -2000, 2000, 1, 0, "Offset along Unreal X (forward) in cm."), R("uy", "Move Y (right)", -2000, 2000, 1, 0, "Offset along Unreal Y (right) in cm."), R("uz", "Move Z (up)", -2000, 2000, 1, 0, "Offset along Unreal Z (up) in cm."),
+          R("urx", "Rotate X (roll)", -180, 180, 1, 0, "Roll: rotation around Unreal X (forward) in degrees."), R("ury", "Rotate Y (pitch)", -180, 180, 1, 0, "Pitch: rotation around Unreal Y (right) in degrees."), R("urz", "Rotate Z (yaw)", -180, 180, 1, 0, "Yaw: rotation around Unreal Z (up) in degrees, turns left / right."),
+          R("usx", "Scale X", -10, 10, 0.01, 1, "Scale along Unreal X (forward). Negative mirrors."), R("usy", "Scale Y", -10, 10, 0.01, 1, "Scale along Unreal Y (right). Negative mirrors."), R("usz", "Scale Z", -10, 10, 0.01, 1, "Scale along Unreal Z (up). Negative mirrors."),
           R("s", "Uniform scale", 0.01, 10, 0.01, 1, "Multiplies all three scales. 2 = twice as big.")],
         eval: c => {
           const m = withNormals(ensureMesh(c.in("mesh"))), s = num(c.p("s"), 1);
-          const sx = num(c.p("sx"), 1) * s, sy = num(c.p("sy"), 1) * s, sz = num(c.p("sz"), 1) * s;
-          const ax = num(c.p("rx"), 0) * D2R, ay = num(c.p("ry"), 0) * D2R, az = num(c.p("rz"), 0) * D2R;
-          const cx = Math.cos(ax), sxr = Math.sin(ax), cy = Math.cos(ay), syr = Math.sin(ay), cz = Math.cos(az), szr = Math.sin(az);
-          // R = Rz * Ry * Rx (row-major r[row][col])
-          const r00 = cz * cy, r01 = cz * syr * sxr - szr * cx, r02 = cz * syr * cx + szr * sxr;
-          const r10 = szr * cy, r11 = szr * syr * sxr + cz * cx, r12 = szr * syr * cx - cz * sxr;
-          const r20 = -syr, r21 = cy * sxr, r22 = cy * cx;
-          const A = [r00 * sx, r01 * sy, r02 * sz, r10 * sx, r11 * sy, r12 * sz, r20 * sx, r21 * sy, r22 * sz];
-          const t = [num(c.p("tx"), 0), num(c.p("ty"), 0), num(c.p("tz"), 0)];
-          // normals: R * S^-1 * n (inverse transpose); with sign for mirrors
-          const ix = sx ? 1 / sx : 0, iy = sy ? 1 / sy : 0, iz = sz ? 1 / sz : 0, det = sx * sy * sz;
-          const B = [r00 * ix, r01 * iy, r02 * iz, r10 * ix, r11 * iy, r12 * iz, r20 * ix, r21 * iy, r22 * iz];
+          const U = xformUE({ ux: num(c.p("ux"), 0), uy: num(c.p("uy"), 0), uz: num(c.p("uz"), 0), urx: num(c.p("urx"), 0), ury: num(c.p("ury"), 0), urz: num(c.p("urz"), 0),
+            usx: num(c.p("usx"), 1) * s, usy: num(c.p("usy"), 1) * s, usz: num(c.p("usz"), 1) * s });
+          const A = U.A, B = U.B, t = U.t, det = U.det;
           const o = cloneMesh(m), p = o.positions, n = o.normals;
           for (let i = 0; i < p.length; i += 3) {
             const x = p[i], y = p[i + 1], z = p[i + 2];
