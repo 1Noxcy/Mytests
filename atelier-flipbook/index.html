@@ -508,8 +508,8 @@ const DEFS = {
     code: c => `vUv*vec2(${c.p("tileX")},${c.p("tileY")})` },
   panner: { title: "Panner", cat: "coord", key: "P", kw: "panner scroll move défiler", desc: "Scrolls the UVs over time." + LOOP_TIP,
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
-    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("sy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Negative = the pattern rises (fire, smoke), positive = it falls." + LOOP_TIP)],
-    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},${c.p("sy")})*uT)` },
+    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("spy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Positive = the pattern rises (fire, smoke), negative = it falls, like Unreal's Panner (whose V axis points down)." + LOOP_TIP)],
+    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},-${c.p("spy")})*uT)` },
   rotator: { title: "Rotator", cat: "coord", kw: "rotator rotation spin tourner", desc: "Spins the UVs around the center of the frame.",
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
     params: [R("turns","Turns",-4,4,0.25,1,"Number of full turns over the whole animation. Negative = clockwise." + LOOP_TIP), R("angle","Angle°",-180,180,1,0,"Starting angle, in degrees.")],
@@ -2294,8 +2294,15 @@ function animSnapT(t) { if (P.kind === "texture" && isImg()) return Math.round(t
 function animAddKeyAt(n, f, k, t, v) {
   const s = n.anim && n.anim[k]; if (!s) return;
   const step = f.step || 0.01; v = Math.max(f.min, Math.min(f.max, v)); v = step >= 1 ? Math.round(v / step) * step : +(Math.round(v / step) * step).toFixed(4);
-  t = animSnapT(t); beginEdit();
-  if (s.mode !== "keys") {
+  t = animSnapT(t); beginEdit(); animToKeys(n, f, k);
+  const kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
+  if (kv) kv[1] = v; else { s.keys.push([t, v]); s.keys.sort((a, b) => a[0] - b[0]); }
+  if (P.kind === "texture" && isImg()) { P.stillT = t; } else frame = tToFrame(t);
+  playing = false; setPlayIcon(); paramChanged(true, n.id);
+}
+function animToKeys(n, f, k) {
+  const s = n.anim && n.anim[k]; if (!s || s.mode === "keys") return;
+  {
     const ts = new Set(), cyc = s.mode === "linear" ? 1 : Math.max(1, Math.round(s.cycles) || 1);
     if (s.mode === "linear") { ts.add(0); ts.add(1); }
     else for (let j = 0; j < 2 * cyc; j++) { let u = (j / (2 * cyc) - (+s.phase || 0) / cyc) % 1; if (u < 0) u += 1; ts.add(u); }
@@ -2304,10 +2311,6 @@ function animAddKeyAt(n, f, k, t, v) {
     s.ease = s.ease === "linear" && s.mode !== "osc" ? "linear" : "smooth"; s.mode = "keys"; s.keys = keys.sort((a, b) => a[0] - b[0]);
     if (animLoop()) s.keys = s.keys.filter(kv => kv[0] < 1);
   }
-  const kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
-  if (kv) kv[1] = v; else { s.keys.push([t, v]); s.keys.sort((a, b) => a[0] - b[0]); }
-  if (P.kind === "texture" && isImg()) { P.stillT = t; } else frame = tToFrame(t);
-  playing = false; setPlayIcon(); paramChanged(true, n.id);
 }
 function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
@@ -2360,7 +2363,10 @@ function animEditor(n, f, k, row) {
   if (s.mode === "linear") { msg.className = "warn"; msg.textContent = "Linear does not loop: the last frame jumps back to From. Use Ping-pong or Oscillate for a seamless loop."; }
   else if (s.mode === "keys") { msg.className = "tip2"; msg.textContent = animLoop() ? "Loop is on: the last key flows back into the first one." : "Pause, go to a frame, move the slider: it sets a key there."; }
   else { msg.className = "tip2"; msg.textContent = "Whole cycles keep the loop seamless: the last frame joins the first one."; }
-  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, (t, v) => animAddKeyAt(n, f, k, t, v))); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
+  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, { add: (t, v) => animAddKeyAt(n, f, k, t, v), open: () => AF.curves.openEditor(n, f, k, {
+    frames: () => nFrames(), loop: () => animLoop(), snapT: animSnapT, toast, beginEdit, toKeys: () => animToKeys(n, f, k),
+    commit: rebuild => paramChanged(rebuild, n.id),
+    setTime: t => { if (P.kind === "texture" && isImg()) { P.stillT = t; version++; markDown(null); } else frame = tToFrame(t); playing = false; setPlayIcon(); syncAnimRows(true); } }) })); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
   ed.appendChild(msg);
   return ed;
 }
