@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-motionvec.js — flipbook motion vectors. Owner: motionvec.
+/* VFX All-in-One · fx-motionvec.js — flipbook motion vectors. Owner: motionvec.
  * For every frame N, a second sheet stores per pixel where it moves in frame N+1: R = U offset, G = V offset (V down,
  * like Unreal UVs and image rows), 0.5 = still, linear bytes. Offset in frame UV = (RG * 2 - 1) * Strength.
  * - Generation: GPU pyramidal Lucas-Kanade (coarse to fine, confidence-weighted smoothing), in its own WebGL2 context,

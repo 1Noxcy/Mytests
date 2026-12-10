@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-geo.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-geo.js — extension module (see mesh-core.js for the contract).
  * Owner: mesh geometry. Primitives (mprim), curves + sweep (mcurve), modifiers (mmod), presets.
  * Units cm, Y-up, CCW = front face. Every mesh output has positions, normals, uvs, indices (typed arrays).
  * Default UVs:

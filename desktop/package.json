@@ -1,0 +1,51 @@
+{
+  "name": "vfx-all-in-one",
+  "productName": "VFX All-in-One",
+  "version": "1.0.0",
+  "description": "VFX All-in-One : flipbooks, textures, meshes et VAT pour Unreal Engine, hors ligne.",
+  "author": "Julien",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "sync": "node sync-web.js",
+    "start": "npm run sync && electron .",
+    "dist": "npm run sync && electron-builder --win portable dir --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.0.12",
+    "png-to-ico": "^3.0.2",
+    "resedit": "^2.0.3"
+  },
+  "build": {
+    "appId": "com.julien.vfxallinone",
+    "productName": "VFX All-in-One",
+    "files": [
+      "main.js",
+      "preload.js",
+      "web/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "VFX-All-in-One-${version}-portable.exe"
+    },
+    "nsis": {
+      "artifactName": "VFX-All-in-One-${version}-setup.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "VFX All-in-One"
+    },
+    "afterPack": "./after-pack.js"
+  }
+}

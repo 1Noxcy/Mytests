@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-tools.js — texture tools borrowed from Substance Designer and IlluGen, for VFX textures:
+/* VFX All-in-One · fx-tools.js — texture tools borrowed from Substance Designer and IlluGen, for VFX textures:
  *   Slope Blur      smears a texture along the slopes of another one (wispy smoke, flames, cracks that melt, ink)
  *   Curl Flow       the same smear, turned 90° so it swirls around the bumps (curl noise look, IlluGen's UV from Derivative + directional blur)
  *   Tile Sampler    scatters a shape on a grid with random position, size, rotation, value and holes (always tileable)

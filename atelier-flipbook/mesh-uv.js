@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-uv.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-uv.js — extension module (see mesh-core.js for the contract).
  * Owner: UV specialist. UV nodes (category "muv") + AF.uvView (UV layout drawing) + a rect/cell picker custom field.
  * Conventions: UV origin (0,0) bottom-left, V up (like the texture graph). Flipbook cell 0 = top-left, row-major (like Unreal SubUV).
  * Nodes never mutate their input: they return a shallow copy that shares positions/normals/indices and owns new uvs (or colors).

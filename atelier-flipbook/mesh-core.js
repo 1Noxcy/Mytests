@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-core.js
+/* VFX All-in-One · mesh-core.js
  * Shared contract for every extension module. Owner: the manager (do not edit from an agent, ask for changes).
  * Load order in the page: mesh-core.js, nodes-extra.js, mesh-geo.js, mesh-uv.js, mesh-view.js, then the main app script.
  *

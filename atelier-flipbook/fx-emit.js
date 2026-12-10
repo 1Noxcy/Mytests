@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-emit.js — "Emitter" preview: the flipbook played on many particles, like a Niagara sprite emitter.
+/* VFX All-in-One · fx-emit.js — "Emitter" preview: the flipbook played on many particles, like a Niagara sprite emitter.
  * Each particle plays the sheet over its life (Sub UV Linear), or keeps one random cell in Variations mode.
  * Display only, never exported. Settings: rate, life, size, speed, spread, gravity, spin, blend. */
 (function () {

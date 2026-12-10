@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Atelier Flipbook</title>
+<title>VFX All-in-One</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -340,9 +340,9 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
 <div class="app">
   <header class="topbar card">
-    <div class="brand" title="Atelier Flipbook">
+    <div class="brand" title="VFX All-in-One">
       <span class="logo"><svg width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3c3.2 3.4 4.9 6 4.9 8.8A4.9 4.9 0 0 1 11 17a4.9 4.9 0 0 1-4.9-5.1c0-1.7.8-3.2 2.1-4.5.2 1.5 1 2.4 2 2.8C10 8.1 10.2 5.6 11 3z" fill="#fff"/><circle cx="12.7" cy="11.6" r="1.8" fill="#7b66ff"/></svg></span>
-      <span class="brand-name">Atelier Flipbook</span>
+      <span class="brand-name">VFX All-in-One</span>
     </div>
     <div class="tabs3" role="tablist" aria-label="Workspace">
       <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture.">Flipbook</button>
@@ -1344,7 +1344,7 @@ function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phy
 /* Contexte principal : la planche du flipbook */
 const glc = document.createElement("canvas");
 const M = makeGL(glc);
-if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which Atelier Flipbook needs.</p>'; return; }
+if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which VFX All-in-One needs.</p>'; return; }
 const gl = M.gl;
 const MAXTEX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
 const EXPORT_MAX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0], 8192);
@@ -2863,7 +2863,7 @@ function showHelp() {
   <kbd>Esc</kbd><span>Close a dialog or menu, leave the node preview</span>
   <kbd>← →</kbd><span>On the tabs: switch between Flipbook, Texture and Mesh</span>
   ${keys ? `<div class="h">Hold a key + left-click on empty space</div>${keys}` : ""}
-  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are Atelier extras.</p>` : ""}<button class="btn">Close</button></div>`;
+  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are VFX All-in-One extras.</p>` : ""}<button class="btn">Close</button></div>`;
   m.querySelector("button").onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
   document.body.appendChild(m); m.querySelector(".box > .btn").focus();
 }
@@ -3061,7 +3061,7 @@ async function offer(filename, blob) {
 $("exportPng").onclick = () => { if (P.kind === "mesh") { if (AF.meshView && AF.meshView.exportDialog) AF.meshView.exportDialog(); else toast("Mesh export is not available yet."); } else exportDialog(); };
 $("saveProj").onclick = () => offer(fileBase().replace(/^T_/, "") + ".json", new Blob([JSON.stringify(P)], { type: "application/json" }));
 $("openProj").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an Atelier Flipbook node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
+  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an VFX All-in-One node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
   rd.readAsText(f); e.target.value = ""; };
 let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
 
@@ -3103,7 +3103,7 @@ function showStart(fromUser) {
     else if (g === "mesh") { loadProject(Object.assign({ name: "Mesh", kind: "mesh" }, (AF.meshPresets.default || AF.meshPresets.basic)()), "New mesh"); close(); }
   });
   m.querySelector("#startOpen").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an Atelier Flipbook node project."); } };
+    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an VFX All-in-One node project."); } };
     rd.readAsText(f); };
   setTimeout(() => { const first = m.querySelector(hadSaved && !fromUser ? "[data-go=continue]" : "[data-go=flip]"); if (first) first.focus(); }, 0);
 }

@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-view.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-view.js — extension module (see mesh-core.js for the contract).
  * Owner: mesh viewport and export.
  * AF.meshView = { mount(app), pump(ts), setPreview(id|null), exportDialog() }
  * - 3D viewport (raw WebGL2): orbit / pan / zoom, grid floor, Unreal axis gizmo, lit / wire / normals check, back faces tinted.
@@ -801,7 +801,7 @@ void main(){
     const glb = buildGLB(restMesh, Object.assign({}, o, { normals: true, uvs: true, uv2: true }), base), enc = new TextEncoder(), f2 = v => (Math.round(v * 1000) / 1000).toFixed(3);
     const fps = Math.max(1, +app.P.fps || 30), dur = N / fps;
     const pad = (v, w) => { const s = f2(v); return " ".repeat(Math.max(0, w - s.length)) + s; }, ext = k => Math.ceil(Math.max(Math.abs(mn[k]), Math.abs(mx[k])));
-    const notes = [`${base} - Vertex Animation Texture (VAT) from Atelier Flipbook`, `Step-by-step tutorial: "VAT: from Atelier Flipbook to Unreal".`, ``,
+    const notes = [`${base} - Vertex Animation Texture (VAT) from VFX All-in-One`, `Step-by-step tutorial: "VAT: from VFX All-in-One to Unreal".`, ``,
       `=====================================================================`,
       ` 1. THE VALUES TO TYPE IN UNREAL`,
       `    (Material Instance of MM_VAT, group "VAT" - or the nodes of your own material)`,
@@ -933,7 +933,7 @@ void main(){
   }
   function buildOBJ(m, o, base) {
     const d = prepareMesh(m, o, "obj"), L = [];
-    L.push(`# Atelier Flipbook mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
+    L.push(`# VFX All-in-One mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
       `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : "+Z"} of this file. Triangles counter-clockwise = front.`,
       `# ${d.nv} vertices, ${d.idx.length / 3} triangles`);
     if (o.mtl) L.push(`mtllib ${base}.mtl`);
@@ -965,7 +965,7 @@ void main(){
   }
   function buildMTL(base) {
     const mat = "M_" + base.replace(/^SM_/, "");
-    return `# Atelier Flipbook material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
+    return `# VFX All-in-One material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
   }
   function buildGLB(m, o, base) {
     const d = weld(prepareMesh(m, o, "gltf")), views = [], accessors = [], chunks = []; let off = 0;
@@ -987,7 +987,7 @@ void main(){
     const indices = add(ind, 34963, small ? 5123 : 5125, "SCALAR", d.idx.length);
     const bin = new Uint8Array(off); chunks.forEach(([o2, b]) => bin.set(b, o2));
     const json = {
-      asset: { version: "2.0", generator: "Atelier Flipbook" },
+      asset: { version: "2.0", generator: "VFX All-in-One" },
       scene: 0, scenes: [{ name: base, nodes: [0] }], nodes: [{ name: base, mesh: 0 }],
       meshes: [{ name: base, primitives: [{ attributes, indices, material: 0, mode: 4 }] }],
       materials: [{ name: "M_" + base.replace(/^SM_/, ""), doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 } }],
@@ -1003,11 +1003,11 @@ void main(){
   }
   function exportNotes(o, base, hasObj, hasGlb) {
     const front = o.front === "x" ? "+X (Unreal forward)" : "+Y";
-    return [`${base} - exported from Atelier Flipbook`, ``,
+    return [`${base} - exported from VFX All-in-One`, ``,
       `WHAT IS IN THE FILES`,
       hasGlb ? `- ${base}.glb: glTF 2.0 binary. glTF is always Y-up, right-handed, in meters (the spec), so positions are cm x ${fnum(+o.scale || 1)} / 100. UV V is flipped to the glTF top-left origin.` : null,
       hasObj ? `- ${base}.obj${o.mtl ? " + .mtl" : ""}: ${o.up === "z" ? "Z-up" : "Y-up"}, right-handed, 1 unit = 1 cm (x ${fnum(+o.scale || 1)}). UV origin bottom-left (OBJ standard).` : null,
-      `- The side of the mesh that faces you in the Atelier Flipbook editor is written to face ${front} once in Unreal (Z up).`,
+      `- The side of the mesh that faces you in the VFX All-in-One editor is written to face ${front} once in Unreal (Z up).`,
       `- UVs: the editor uses a bottom-left origin. OBJ keeps it (OBJ standard); in the .glb, V is written as 1 - V (glTF top-left origin). Unreal flips each format to its own top-left convention on import, so the texture lands as shown here (to verify).`,
       hasGlb ? `- .glb extras: second UV channel as TEXCOORD_1 (Unreal UV channel 1) and vertex colors as COLOR_0 (RGBA float, linear) when the mesh has them.` : null,
       hasObj ? `- The .obj has no vertex colors and no second UV channel (OBJ cannot carry them reliably): use the .glb for those.` : null,

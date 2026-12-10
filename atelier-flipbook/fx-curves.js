@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-curves.js — "value over time" curves, the way VFX artists read them.
+/* VFX All-in-One · fx-curves.js — "value over time" curves, the way VFX artists read them.
  * - On the node: the curve drawn over its thumbnail (time nodes: full size, other nodes: a band at the bottom), with a dot at the current frame.
  * - In the drawer: a bigger "Over time" curve under the settings.
  * - In the stopwatch editor: the curve of every animated setting.
