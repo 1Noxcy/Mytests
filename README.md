@@ -2,7 +2,94 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 28** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+
+## Nouveautés v83 : deux sortes de flipbooks (9 décembre 2026)
+
+- Le menu **Type** de la barre du haut sépare clairement :
+  - **Séquence** (Loop ou One-shot) : les cases sont les images d'une animation, l'ordre compte.
+  - **Atlas aléatoire** : chaque case est une variante indépendante (2×2, 4×4…), le moteur en pioche une au hasard pour chaque particule (fumée, électricité, étincelles).
+- Réglages de l'atlas (panneau de la sortie) : Moment, décalage de moment par case, rotation / miroir aléatoire par case, seed d'atlas.
+- L'aperçu joue l'atlas dans un ordre aléatoire, comme dans le moteur. L'aide Unreal donne le mode Random du Sub UV et la version matériau (Particle Random).
+- Exemples : « Smoke puffs atlas 2×2 » et « Electric arcs atlas 2×2 ».
+- Correction : la vitesse (FPS) d'un projet chargé n'était plus vérifiée.
+
+## Nouveautés v66 à v82 (9 décembre 2026)
+
+- **Nouveaux générateurs** (`fx-tools.js`) :
+  - Speed Lines (anime), Dust Ring (atterrissage), Impact Star (coup façon anime).
+  - Tornado, Frost Spread (givre qui s'étend), Ripples (gouttes de pluie, en hauteur tileable).
+  - Ice Shards (éclats), Plasma Orb, Rising Symbols (plus, cœurs, chevrons).
+  - Scorch Mark (trace de brûlure en decal), Falling Leaves / Petals.
+- **Outils façon Substance** : Height Blend, Bricks / Tiles, Scratches, Curvature, Highpass, Edge Wear.
+- **Fluid Sim** : direction de la poussée, source décalée, entrée Obstacle, preset lance-flammes.
+- **Textures** : set complet « Frozen lake floor » (BaseColor, N, R, H dans un seul graphe), normal maps tileables (dalles, rayures de glace, ondes de pluie), lave, caustiques, cercle magique, dalles usées.
+- **Meshes** : cône tordu pour la tornade, pilier d'aura, dôme de bouclier, anneau d'énergie.
+- **Ergonomie** :
+  - Variations (Maj+V) : 8 versions du nœud sélectionné côte à côte, un clic pour garder. « Keep counts » garde les nombres entiers (rangées, pointes…) pour ne changer que le rendu.
+  - Nouveau seed (Maj+R), nœuds récents en haut de la recherche (Tab).
+  - Library : favoris (★), catégories Anime & UI et Surfaces.
+  - Ref : bouton Snap pour comparer avec le rendu actuel. Sept nouveaux dégradés et un bouton pour inverser une rampe.
+- Vérifié dans Chromium : 117 presets (49 flipbook, 43 texture, 25 mesh) et 119 types de nœuds compilent sans erreur. Pas encore testé dans Unreal.
+
+## Nouveautés v46 à v65 (9 décembre 2026)
+
+- **Simulation de fluide** (`fx-fluid.js`) : nœud Fluid Sim (Smoke / Fire), une vraie simulation 2D (poussée du chaud, tourbillons, pression) calculée dans un worker puis rejouée. Sorties Density et Heat, source dessinée par le graphe, mode boucle infinie.
+- **Générateurs en un nœud** : Stylized Flame, Smoke Puff, Sparkles, Caustics, Vortex, Fireball, Beam / Trail Strip, Shockwave Ring, Magic Circle, Embers, Rising Aura, Slash Arc, Rain / Snow, Bubbles, Shield Impact (Hex), Clock Wipe (Cooldown), Dissolve (Burn Edge).
+- **Outils façon Substance** : Make It Tile, Flood Fill to Random Grayscale, Ambient Occlusion.
+- **Ergonomie** : Library des exemples avec aperçus (Maj+L), minimap (Maj+M), Reroute (double-clic sur un fil), chercher dans le graphe (Ctrl+F), aligner les nœuds (Maj+W/A/S/D), vue Blend (Sub UV blending).
+- **Partage** : aperçu GIF animé dans la fenêtre Export.
+- Vérifié dans Chromium : 88 presets et 100 types de nœuds compilent sans erreur. Pas encore testé dans Unreal : VAT, 6-way, script Python.
+
+## Nouveautés v32 à v45 (9 décembre 2026)
+
+- **Nouveaux nœuds** (`fx-tools.js`) :
+  - More Shapes (slash, croissant, polygone, croix, spirale, cœur), Lighting, Glow (Bloom), Pixelate, Smooth Union, Wave (Sine).
+  - Colorize (gradient map) et Color Blend : la couleur dans le graphe, branchée sur Packed RGBA.
+  - 6-Way Lightmaps : le 6-way lighting d'UE5 pour la fumée.
+  - Cracks (fissures d'impact au sol) et Radial Repeat.
+- **Flipbook** :
+  - Mode Variations : une variation par case, pour un Sub UV en Random.
+  - Export « Seed variations » (5 versions en un clic) et clic droit « New random seed ».
+- **Ergonomie** :
+  - Mes préréglages (enregistrés dans le navigateur).
+  - Bypass d'un nœud (Ctrl+B).
+  - Quick controls : clic droit sur le nom d'un réglage pour l'épingler en haut à gauche du graphe.
+- **Vues** :
+  - Ref : une image ou un GIF de référence par-dessus le rendu, en Overlay, Split ou Difference (`fx-ref.js`).
+  - Emitter : le flipbook joué sur des particules, comme Niagara (`fx-emit.js`).
+- **Export** :
+  - Rampe 256×1 pour le gradient mapping.
+  - Script Python d'import Unreal (`…_import_unreal.py`) dans le zip.
+  - Export VAT (Vertex Animation Texture) depuis l'onglet Mesh, avec l'exemple du papillon.
+- **Exemples** : Sword slash, Lit smoke, Liquid blobs, Energy rings, Magic orb, 6-way smoke, Shockwave distortion, Ground cracks, Heat haze, Petals.
+
+## Nouveautés v31
+
+- **Sliders façon Substance** : la case de valeur accepte n'importe quel nombre ; si la valeur tapée dépasse la plage, le slider s'élargit (0–1, on tape 50 → slider 0–100). Entrée garde la nouvelle valeur sélectionnée. Glisser sur le nom d'un réglage l'ajuste (Shift = fin). Plages plus serrées pour Gaussian Blur, Directional Blur, Edge Detect, Distance Field, Slope Blur et Curl Flow (on peut toujours taper plus).
+- **Lightning** : éclair avec branches, cœur, halo, effilement et Flicker (un nouvel éclair plusieurs fois par animation).
+- **Curve** : courbe éditable à la souris (Ease in/out, S-curve, Invert, Bump).
+- **Echo (Time Trail)** : l'entrée redessinée plus tôt dans le temps, en s'estompant (traînées, fantômes) ; les passes peuvent maintenant être rendues à un autre temps.
+- Exemples Flipbook : « Lightning strike 4×4 », « Comet trail 4×4 ».
+
+## Nouveautés v30 (outils de texture façon Substance / IlluGen, fichier `fx-tools.js`)
+
+- **Slope Blur** : étale une texture le long des pentes d'une autre (fumée en volutes, flammes, encre, fissures qui fondent). Modes Blur / Min / Max.
+- **Curl Flow** : la même chose tournée à 90°, qui fait tourbillonner autour des bosses d'un bruit (l'astuce curl noise d'IlluGen).
+- **Tile Sampler** : répartit une forme sur une grille avec position, taille, rotation, valeur et trous aléatoires ; toujours tileable.
+- **Round Corners** : arrondit les coins d'un masque (Edge Rounding d'IlluGen).
+- **Flow Map** : transforme un bruit en flowmap pour Unreal (RG, 0,5 = immobile, vert inversé pour Unreal).
+- **Mirror UV** et **Histogram Scan** (Position + Contrast, comme Substance).
+- 3 exemples Texture : « Wispy smoke (Slope Blur) », « Flowmap (curl noise, tileable) », « Bubbles (Tile Sampler) ».
+
+## Nouveautés v29 (ergonomie façon Substance Designer / IlluGen)
+
+- **Bibliothèque rangée** : la recherche de nodes suit l'ordre des catégories ; Splash, Voronoi, Grid, Twirl… sont avec les autres générateurs au lieu de catégories en double en bas de la liste.
+- **Sortie claire** : le node de sortie s'appelle « Flipbook Output » dans l'onglet Flipbook et « Texture Output » dans l'onglet Texture.
+- **Plusieurs sorties par graphe** (comme Substance) : ajoute un autre Output (clic droit → Output), donne-lui un nom (N, M, Layers…). Cliquer sur un Output l'affiche dans les vues ; l'export enregistre le principal + les autres dans un .zip (`T_Nom_Layers.png`, `T_Nom_N.png`). L'exemple « Ice floor layers » sort maintenant le RGBA **et** la normal map.
+- **Cadres** (frames) : sélectionne des nodes et appuie sur **C**. La barre de titre déplace le cadre et son contenu, double-clic pour renommer, pastille pour la couleur, coin pour redimensionner.
+- **Lâcher un node sur un fil** : un node sans lien est inséré sur le fil (le fil s'éclaire pendant le glisser).
+- **Tab** ouvre la recherche de nodes sous la souris (en plus du clic droit).
 
 ![Onglet Flipbook avec l'exemple Flame](docs/captures/onglet-flipbook-flamme.png)
 
@@ -40,6 +127,9 @@ En local, l'export de fichiers passe par le navigateur ; certaines fonctions pr�
 | `fx-unreal.js` | Fiche d'import Unreal et profils d'export |
 | `fx-motionvec.js` | Motion vectors du flipbook |
 | `fx-erosion.js`, `fx-curves.js`, `fx-splash.js` | Node Erosion, courbes « valeur dans le temps », node Splash |
+| `fx-tools.js` | Outils façon Substance / IlluGen (v30 à v43) : Slope Blur, Curl Flow, Tile Sampler, Lightning, Curve, Echo, Glow, Colorize, 6-Way, Cracks… |
+| `fx-ref.js`, `fx-emit.js` | Image de référence et aperçu Emitter dans la vue du résultat |
+| `fx-fluid.js` | Nœud Fluid Sim (simulation de fumée et de feu) |
 | `docs/captures/` | Captures de l'outil v28 (accueil, flamme, glace RGBA, normal map de glace) |
 
 ## Fonctionnalités principales

@@ -290,11 +290,14 @@
   }
   const SEAMLESS = g => Object.assign(g, { seam: "wrap", seamTile: true });
 
-  P.iceLayers = () => SEAMLESS(graph("Ice floor layers (RGBA, parallax)", (add, link) => {
+  P.iceLayers = () => SEAMLESS(graph("Ice floor layers (RGBA + normal)", (add, link) => {
     const L = iceLayers(add, link);
     const pack = add("chanpack", 5, 4.5, { lR: "Surface cracks (front layer)", lG: "Deep fractures (mid layer)", lB: "Bubbles + frozen cloud (back layer)", lA: "Surface height" });
-    const out = add("output", 6, 4.5, MASK({ edge: 0 }));
+    const out = add("output", 6, 4.5, MASK({ edge: 0, oname: "Layers" }));
     link(L.R, pack, "r"); link(L.G, pack, "g"); link(L.B, pack, "b"); link(L.A, pack, "a"); link(pack, out, "rgba");
+    // second output (Substance style): the normal map from the same height, exported next to the RGBA layers
+    const nrm = add("output", 6, 7.6, { lo: 0, hi: 1, gamma: 1, edge: 0, alphaMode: "normal", nstr: 8, ngreen: "dx", ntile: true, ramp: GRAY, oname: "N" });
+    link(L.A, nrm, "value");
   }));
 
   P.iceNormal = () => SEAMLESS(graph("Ice floor normal (from the same height)", (add, link) => {

@@ -75,6 +75,8 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .node { position: absolute; background: rgba(24,27,38,.97); border: 1px solid var(--line-2); border-radius: 14px; box-shadow: 0 14px 30px -14px rgba(0,0,0,.9); }
 .node.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), 0 14px 30px -14px rgba(0,0,0,.9); }
 .node.err { border-color: var(--danger); }
+.node.rr { width: 26px; height: 26px; border-radius: 50%; background: rgba(36,40,56,.98); cursor: grab; }
+.node.rr .pin { top: 5px; } .node.rr .pin::after { inset: -2px; } .node.rr::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: var(--pc, #5fe0c4); opacity: .55; pointer-events: none; }
 .nhead { height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 8px 0 11px; border-radius: 13px 13px 0 0; font-weight: 800; font-size: 12px; cursor: grab;
   background: linear-gradient(90deg, color-mix(in srgb, var(--cat) 34%, transparent), color-mix(in srgb, var(--cat) 8%, transparent)); border-bottom: 1px solid var(--line); }
 .nhead .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); flex: none; }
@@ -95,9 +97,40 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .node.drop-target { border-color: var(--line-2); box-shadow: 0 0 0 2px rgba(255,255,255,.08), 0 14px 30px -14px rgba(0,0,0,.9); }
 .pin.f { --pc: var(--pin-f); } .pin.v { --pc: var(--pin-v); } .pin.m { --pc: var(--pin-m); } .pin.c { --pc: var(--pin-c); }
 .nprev { display: block; margin: 0 8px 8px; border-radius: 9px; width: calc(100% - 16px); aspect-ratio: 1 / 1; background: #000; }
+.nhead .ochip { font-family: var(--mono); font-size: 10px; font-weight: 600; color: var(--fg); background: rgba(0,0,0,.28); border: 1px solid var(--line-2); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
+.nhead .oshown { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); background: var(--mint); border-radius: 6px; padding: 0 5px; line-height: 16px; flex: none; }
+.node.out-off { opacity: .78; }
+.node.byp { opacity: .62; } .node.byp .nhead { background-image: repeating-linear-gradient(135deg, rgba(242,179,90,.16) 0 6px, transparent 6px 12px); }
+.quick { position: absolute; top: 58px; left: 12px; width: 330px; max-height: calc(100% - 130px); overflow: auto; background: rgba(23,26,37,.95); border: 1px solid var(--line-2); border-radius: 16px; z-index: 6; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9); }
+.quick .qh { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.quick .qh b { color: #5fe0c4; } .quick .qh .fb { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; }
+.quick .qb { padding: 0 4px 8px; display: grid; gap: 4px; } .quick .row { grid-template-columns: 112px minmax(0,1fr) 56px; }
+.quick .row label { line-height: 1.15; white-space: normal; } .quick .qn { display: block; font-size: 9.5px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.exposed label.scrub { color: #5fe0c4; }
+.bypbar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 10px; border-radius: 10px; border: 1px solid rgba(242,179,90,.45); color: #f2b35a; font-size: 12px; }
+.obyp { font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #f2b35a; border: 1px solid rgba(242,179,90,.5); border-radius: 999px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+.node.out-off .nhead { filter: saturate(.5); }
+.wires .lk.ins .vis { stroke-opacity: 1; stroke-width: 5; stroke-dasharray: 7 5; }
+.gframe { position: absolute; border: 1.5px solid color-mix(in srgb, var(--fc) 50%, transparent); background: color-mix(in srgb, var(--fc) 6%, transparent); border-radius: 16px; pointer-events: none; }
+.gframe .fh { pointer-events: auto; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 10px; border-radius: 14px 14px 0 0; cursor: grab; background: color-mix(in srgb, var(--fc) 18%, transparent); }
+.gframe .ft { flex: 1; min-width: 0; font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; border-radius: 6px; padding: 1px 4px; }
+.gframe .ft[contenteditable=true] { background: var(--field); cursor: text; box-shadow: 0 0 0 1px var(--accent-line); text-overflow: clip; }
+.gframe .fb { background: none; border: 0; color: var(--muted); cursor: pointer; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; padding: 0; font-size: 15px; }
+.gframe .fb:hover { background: rgba(0,0,0,.3); color: var(--fg); }
+.gframe .fb .sw { width: 11px; height: 11px; border-radius: 50%; background: var(--fc); }
+.gframe .fr { pointer-events: auto; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; border-radius: 0 0 14px 0; background: linear-gradient(135deg, transparent 55%, color-mix(in srgb, var(--fc) 45%, transparent) 55%); }
+#frames { position: absolute; left: 0; top: 0; }
+.row label.scrub { cursor: ew-resize; user-select: none; }
 .marquee { position: absolute; border: 1px solid var(--accent); background: rgba(154,136,255,.1); border-radius: 4px; pointer-events: none; }
 .gtools { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; flex-wrap: wrap; }
 .gtools .btn { background: rgba(29,33,48,.92); backdrop-filter: blur(6px); }
+.mmap { position: absolute; right: 12px; bottom: 12px; width: 200px; height: 130px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(19,21,30,.9); backdrop-filter: blur(6px); z-index: 5; cursor: crosshair; box-shadow: 0 12px 30px -16px rgba(0,0,0,.9); }
+.mmap[hidden] { display: none; } .graphwrap.drawer-open .mmap { right: 354px; }
+.gfind { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); width: min(420px, calc(100% - 24px)); background: rgba(23,26,37,.97); border: 1px solid var(--line-2); border-radius: 14px; z-index: 8; box-shadow: 0 18px 40px -20px rgba(0,0,0,.9); padding: 8px; display: grid; gap: 6px; }
+.gfind input { background: rgba(255,255,255,.04); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; color: inherit; font: inherit; }
+.gfind input:focus { outline: none; border-color: #5fe0c4; } .gfind ul { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow: auto; }
+.gfind li { padding: 6px 10px; border-radius: 8px; cursor: pointer; display: flex; gap: 8px; align-items: center; font-size: 13px; } .gfind li.on, .gfind li:hover { background: rgba(95,224,196,.1); }
+.gfind li .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cat); } .gfind li small { margin-left: auto; color: var(--dim); font-size: 11px; }
 .gzoom { position: absolute; left: 12px; bottom: 12px; font-family: var(--mono); font-size: 11px; color: var(--dim); z-index: 5; pointer-events: none; }
 .ghint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(29,33,48,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; color: var(--muted); font-size: 12px; z-index: 5; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 
@@ -214,6 +247,22 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .modal { position: fixed; inset: 0; background: rgba(5,6,10,.7); backdrop-filter: blur(4px); display: grid; place-items: center; z-index: 60; padding: 16px; }
 .modal.working { backdrop-filter: none; background: rgba(5,6,10,.86); }   /* export rendering: no full-screen blur competing with the export for the GPU */
 .modal .box { background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--r-lg); padding: 18px; max-width: 620px; width: 100%; display: grid; gap: 10px; max-height: 90%; overflow: auto; }
+.mypre input, .mprow input { background: var(--field); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; width: 100%; }
+.mprow { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; }
+.modal .box.lib { max-width: 1040px; height: min(86vh, 820px); grid-template-rows: auto auto 1fr auto; }
+.lib .lhead { display: flex; gap: 10px; align-items: center; } .lib .lhead input { flex: 1; min-width: 0; background: rgba(255,255,255,.04); border: 1px solid var(--line-2); border-radius: 10px; padding: 8px 12px; color: inherit; font: inherit; } .lib .lhead input:focus { outline: none; border-color: #5fe0c4; }
+.lib .chips { display: flex; flex-wrap: wrap; gap: 6px; } .lib .chip { border: 1px solid var(--line-2); background: transparent; color: var(--muted); border-radius: 999px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.lib .chip[aria-pressed="true"] { background: var(--accent, #a78bfa); color: #14111f; border-color: transparent; font-weight: 600; }
+.lib .lgrid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; align-content: start; padding: 2px; }
+.lib .lcard { display: grid; gap: 6px; text-align: left; background: rgba(255,255,255,.02); border: 1px solid var(--line-2); border-radius: 12px; padding: 8px; cursor: pointer; color: inherit; font: inherit; }
+.lib .lcard:hover, .lib .lcard:focus-visible { border-color: #5fe0c4; background: rgba(95,224,196,.06); outline: none; }
+.lib .lth { aspect-ratio: 1; border-radius: 8px; background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 12px 12px; display: grid; place-items: center; overflow: hidden; color: var(--dim); font-size: 26px; font-weight: 700; letter-spacing: .04em; }
+.lib .lcard { position: relative; } .lib .lfav { position: absolute; top: 12px; right: 12px; z-index: 1; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 999px; background: rgba(15,17,26,.7); color: var(--dim); font-size: 13px; opacity: 0; transition: opacity .12s; }
+.lib .lcard:hover .lfav, .lib .lfav.on { opacity: 1; } .lib .lfav.on { color: #ffd36b; } .lib .lfav:hover { color: #ffd36b; }
+.lib .lth img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; background: none; }
+.lib .lname { font-size: 12px; line-height: 1.25; } .lib .ltag { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
+.modal .box.lib.vars { max-width: 900px; } .vars .lhead label { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); } .vars .lhead input[type=range] { flex: 0 0 140px; padding: 0; } .vars .lcard.cur { border-color: var(--accent, #a78bfa); } .vars .lgrid { grid-template-columns: repeat(4, 1fr); }
+.lib .lfoot { display: flex; gap: 8px; align-items: center; } .lib .lfoot .hint { margin-right: auto; }
 .modal img { width: 100%; height: auto; border-radius: var(--r-md); background: repeating-conic-gradient(#262b3a 0 25%, #171a24 0 50%) 0 0 / 16px 16px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
 .keys kbd { font-family: var(--mono); font-size: 11px; background: var(--panel-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
@@ -300,11 +349,11 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
       <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook, so you can switch back and forth.">Texture</button>
       <button role="tab" data-tab="mesh" data-tip="Mesh: build meshes from primitives and curves, set the UVs, export for Unreal. Has its own graph.">Mesh</button>
     </div>
-    <div class="tb-group" data-tip="Load a ready-made example graph for this tab. Your current graph is replaced (Ctrl+Z brings it back)."><span class="tb-label opt">Preset</span><select id="preset" aria-label="Preset"></select></div>
+    <div class="tb-group" data-tip="Load a ready-made example graph for this tab. Your current graph is replaced (Ctrl+Z brings it back)."><span class="tb-label opt">Preset</span><select id="preset" aria-label="Preset"></select><button class="btn icon" id="libBtn" aria-label="Library" data-tip="Library: every example of this tab as a card with a preview, with search and categories (Shift+L).">▦</button></div>
     <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
     <div class="tb-group" id="cellGroup" data-tip="Size of one frame while you work. Bigger looks sharper but renders slower. The final export size is chosen separately in Export."><span class="tb-label">Frame</span>
       <select id="cell" aria-label="Frame size"><option value="64">64 px</option><option value="128">128 px</option><option value="256">256 px</option><option value="512">512 px</option><option value="1024">1024 px</option><option value="2048">2048 px</option></select></div>
-    <div class="tb-group" id="modeGroup" data-tip="Loop: the last frame joins the first one (fire, smoke, auras). One-shot: plays once from start to end (explosions, impacts)."><span class="tb-label opt">Mode</span><select id="mode" aria-label="Animation mode"><option value="loop">Loop</option><option value="oneshot">One-shot</option></select></div>
+    <div class="tb-group" id="modeGroup" data-tip="Two kinds of flipbook. Sequence: the frames are an animation and their order matters (Loop: the last frame joins the first one, for fire, auras; One-shot: plays once, for explosions, impacts). Random atlas: every cell is a separate variation (2×2, 4×4…), the engine picks any cell at random for each particle: smoke puffs, electric arcs, sparks, rocks."><span class="tb-label opt">Type</span><select id="mode" aria-label="Flipbook type"><optgroup label="Sequence (frames played in order)"><option value="loop">Sequence · Loop</option><option value="oneshot">Sequence · One-shot</option></optgroup><optgroup label="Random atlas (any cell, in any order)"><option value="vary">Random atlas</option></optgroup></select></div>
     <div class="tb-group" id="qualityGroup" data-tip="Anti-aliasing. Each frame is rendered 2× or 4× bigger, then shrunk down, so edges stay smooth instead of jagged. Costs more GPU time, not more file size."><span class="tb-label opt">Smoothing</span><select id="quality" aria-label="Smoothing"><option value="1">Off 1×</option><option value="2">Smooth 2×</option><option value="4">Very smooth 4×</option></select><span class="busy" id="busy" title="Rendering…" aria-hidden="true"></span></div>
     <div class="spacer"></div>
     <div class="tb-actions">
@@ -319,13 +368,16 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
   <section class="graphwrap card" aria-label="Node editor">
     <div class="graph" id="graph">
-      <div class="world" id="world"><svg class="wires" id="wires"></svg><div id="nodes"></div></div>
+      <div class="world" id="world"><div id="frames"></div><svg class="wires" id="wires"></svg><div id="nodes"></div></div>
     </div>
     <div class="gtools">
       <button class="btn" id="addNodeBtn" data-tip="Search and add a node (same as right-click).">+ Node</button>
       <button class="btn" id="fitBtn" data-tip="Frame the whole graph (Home). F frames the selection.">Frame all</button>
+      <button class="btn" id="mapBtn" data-tip="Show or hide the minimap (Shift+M).">Map</button>
       <button class="btn" id="helpBtn" data-tip="Every mouse and keyboard shortcut.">Shortcuts</button>
     </div>
+    <div class="quick" id="quick" hidden aria-label="Quick controls"></div>
+    <canvas class="mmap" id="mmap" width="400" height="260" hidden aria-label="Minimap: click or drag to move the view" data-tip="Minimap (Shift+M): the whole graph. Click or drag to move the view there."></canvas>
     <div class="gzoom" id="gzoom"></div>
     <div class="ghint" id="ghint">Right-click: search a node · Drag from a pin: connect · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan</div>
     <div class="search card" id="search" hidden><input type="text" id="searchIn" placeholder="Search a node…" aria-label="Search a node" autocomplete="off"><div class="ctx" id="searchCtx"></div><ul id="searchList"></ul><div class="foot"><span><kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pick</span><span><kbd class="kb">Enter</kbd> add</span><span><kbd class="kb">Esc</kbd> close</span><span>Hover a node for its description</span></div></div>
@@ -369,6 +421,10 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="fx-erosion.js"></script>
 <script src="fx-curves.js"></script>
 <script src="fx-splash.js"></script>
+<script src="fx-tools.js"></script>
+<script src="fx-ref.js"></script>
+<script src="fx-emit.js"></script>
+<script src="fx-fluid.js"></script>
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
 <script src="mesh-view.js"></script>
@@ -402,7 +458,14 @@ const RAMPS = {
   poison: [[0,"#0c1a03"],[0.45,"#3f9e12"],[0.8,"#b6f53b"],[1,"#f4ffd6"]],
   arcane: [[0,"#12052b"],[0.4,"#6a24d6"],[0.75,"#e07bff"],[1,"#fff0ff"]],
   gray: [[0,"#000000"],[1,"#ffffff"]],
-  smoke: [[0,"#2b2f38"],[0.6,"#8d94a3"],[1,"#e6e9ef"]]
+  smoke: [[0,"#2b2f38"],[0.6,"#8d94a3"],[1,"#e6e9ef"]],
+  lava: [[0,"#0b0605"],[0.25,"#4a0d04"],[0.55,"#e0400c"],[0.8,"#ffb028"],[1,"#fff4c0"]],
+  electric: [[0,"#02061a"],[0.35,"#1d3dff"],[0.7,"#56e1ff"],[1,"#ffffff"]],
+  heal: [[0,"#03140a"],[0.4,"#1f9e5a"],[0.75,"#c8f56b"],[1,"#fffbe0"]],
+  holy: [[0,"#1a1204"],[0.4,"#b08514"],[0.75,"#ffe08a"],[1,"#ffffff"]],
+  blood: [[0,"#120102"],[0.4,"#5c0509"],[0.75,"#b3121b"],[1,"#ff6b6b"]],
+  shadow: [[0,"#000000"],[0.45,"#1c0b33"],[0.8,"#5b2a96"],[1,"#c9a8ff"]],
+  water: [[0,"#01101c"],[0.4,"#0b5a8a"],[0.75,"#45c3e8"],[1,"#e8fbff"]]
 };
 const R = (k, label, min, max, step, def, tip, extra) => Object.assign({ k, t: "range", label, min, max, step, def, tip }, extra || {});
 const S = (k, label, opts, def, tip, extra) => Object.assign({ k, t: "select", label, opts, def, tip }, extra || {});
@@ -573,7 +636,7 @@ const DEFS = {
   /* ---- Filters: multi-pass nodes (fx(c) builds the passes, see genSource) ---- */
   gblur: { title: "Gaussian Blur", cat: "fx", kw: "gaussian blur soft smooth glow bloom haze flou", desc: "Softens its input with a smooth, even blur. The radius is in pixels of a 512 px frame, so it looks the same at any size.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("radius","Radius",0,128,0.5,8,"How far the blur spreads, in pixels of a 512 px frame. 3 to 10 for a soft glow, 30 or more for a big haze."), FX_Q, FX_TILE],
+    params: [R("radius","Radius",0,128,0.5,8,"How far the blur spreads, in pixels of a 512 px frame. 3 to 10 for a soft glow, 30 or more for a big haze. The slider stops at 48: type a bigger value if you need it.",{ softMax: 48 }), FX_Q, FX_TILE],
     fx: c => {
       const A = c.input("x"), N = () => 8 << (+c.val("quality") || 0);
       const k = R => Math.max(1, Math.min(8, Math.ceil(Math.max(0, +c.val("radius") || 0) / 512 * R.base / N())));   // big radius: blur a smaller copy (same look, faster, no banding)
@@ -585,7 +648,7 @@ const DEFS = {
     } },
   dblur: { title: "Directional Blur", cat: "fx", kw: "directional motion blur smear trail streak speed flou", desc: "Smears its input in one direction, like motion blur. With Trail on, it leaves a fading streak behind a moving shape.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("len","Length",0,256,0.5,32,"How long the smear is, in pixels of a 512 px frame. 10 to 40 for motion blur, 60+ for long trails."),
+    params: [R("len","Length",0,256,0.5,32,"How long the smear is, in pixels of a 512 px frame. 10 to 40 for motion blur, 60+ for long trails. Type past 128 if needed.",{ softMax: 128 }),
       R("angle","Direction°",-180,180,1,90,"Direction of the motion, in degrees. 90 = moving up, so the trail goes down behind it. 0 = moving right."),
       C("oneSide","Trail (one side)",true,"On: the smear only goes behind the motion, like a trail. Off: it spreads both ways evenly."),
       R("fade","Trail fade",0,1,0.01,0.6,"How much the trail fades toward its end. 0 = even streak, 1 = fades out completely.",{ when: p => p.oneSide }), FX_Q, FX_TILE],
@@ -612,7 +675,7 @@ const DEFS = {
     } },
   edge: { title: "Edge Detect", cat: "fx", kw: "edge detect outline contour rim border stroke glow contour", desc: "Keeps only the outline of a shape, with a width you choose. Blur it afterwards for glowing rims.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("width","Width",0.5,32,0.5,3,"Thickness of the outline, in pixels of a 512 px frame. 2 to 6 for a clean line."),
+    params: [R("width","Width",0.5,32,0.5,3,"Thickness of the outline, in pixels of a 512 px frame. 2 to 6 for a clean line.",{ softMax: 16 }),
       S("mode","Placement",[["center","Centered on the edge"],["outside","Outside the shape"],["inside","Inside the shape"]],"center","Where the outline sits: across the edge, just outside the shape (a halo), or just inside it (a rim)."), FX_TILE],
     fx: c => {
       const A = c.input("x"), m = morphChain(c, A, R => (+c.val("width") || 0) * (c.val("mode") === "center" ? 0.5 : 1) / 512 * R.base);
@@ -620,7 +683,7 @@ const DEFS = {
     } },
   dfield: { title: "Distance Field", cat: "fx", kw: "distance field sdf gradient glow bevel falloff jump flooding champ distance", desc: "Turns a mask into a smooth gradient that follows the distance to its edge: a soft halo outside, a bevel inside, or both.",
     inputs: [FXIN], outputs: [{ n: "out", t: "f", label: "" }],
-    params: [R("spread","Spread",1,256,1,32,"How far the gradient reaches from the edge, in pixels of a 512 px frame."),
+    params: [R("spread","Spread",1,256,1,32,"How far the gradient reaches from the edge, in pixels of a 512 px frame. Type past 96 if needed.",{ softMax: 96 }),
       S("mode","Side",[["outside","Outside (halo)"],["inside","Inside (bevel)"],["both","Both (0.5 on the edge)"]],"outside","Outside: 1 on the shape, fading to 0 at the spread distance. Inside: 0 on the edge, rising to 1 deeper inside. Both: a signed gradient, 0.5 exactly on the edge."), FX_TILE],
     fx: c => {
       const A = c.input("x"), sz = R => Math.min(R.base, 1024);
@@ -640,7 +703,7 @@ const DEFS = {
       return c.out([S1, M1], `fxDistort(${c.tx(S1)}, ${c.tx(M1)}, vUv, vec4(${c.p("strength")},${c.p("angle")},${c.p("mode")},0.), ${c.p("tile")})`);
     } },
 
-  output: { title: "Flipbook Output", cat: "out", kw: "output result final sortie", desc: "Whatever is plugged in here becomes the flipbook. Set the levels, color ramp and alpha here.",
+  output: { title: "Output", cat: "out", kw: "output result final sortie texture flipbook export map usage normal mask base color", desc: "Whatever is plugged in here is what you export: the flipbook in the Flipbook tab, the texture in the Texture tab. Set the levels, color ramp and alpha here. Like Substance Designer, a graph can have several outputs (e.g. a mask and its normal map): click one to show it, and Export saves them all.",
     inputs: [{ n: "value", t: "f", label: "Value" }, { n: "alpha", t: "f", label: "Alpha (optional)" }, { n: "rgba", t: "c4", label: "Packed RGBA" }], outputs: [],
     params: [R("lo","Low threshold",0,1,0.005,0,"Values below this become fully transparent (or black)."),
       R("hi","High threshold",0,1,0.005,1,"Values above this get the brightest ramp color. Bring both thresholds close for a sharp, stylized edge."),
@@ -651,11 +714,15 @@ const DEFS = {
       R("acut","Hard alpha",0,0.9,0.005,0,"Above 0, the alpha becomes a clean opaque cut-out at this value (toon look), and the ramp colors the inside.",{ when: p => p.alphaMode !== "gray" && p.alphaMode !== "normal" }),
       R("nstr","Normal strength",0,64,0.1,8,"How tall the bumps look: the height of a value of 1, in pixels of a 512 px frame. 4 to 16 is a good start.",{ when: p => p.alphaMode === "normal" }),
       S("ngreen","Green channel",[["dx","DirectX (Y−) · Unreal"],["gl","OpenGL (Y+) · Unity, Blender"]],"dx","Which way green points. Unreal Engine uses DirectX (Y−): keep it for Unreal. If the lighting looks upside down, use the other one (or tick Flip Green Channel in Unreal).",{ when: p => p.alphaMode === "normal" }),
-      C("ntile","Tileable",false,"Computes the slopes across the frame borders, for seamless textures and tileable flipbooks. Output → Seamless turns it on automatically.",{ when: p => p.alphaMode === "normal" }), { t: "ramp" }],
+      C("ntile","Tileable",false,"Computes the slopes across the frame borders, for seamless textures and tileable flipbooks. Output → Seamless turns it on automatically.",{ when: p => p.alphaMode === "normal" }),
+      { k: "oname", t: "text", label: "Output name", def: "", tip: "Name of this output, added at the end of the exported file (T_Ice_Normal.png). Empty = automatic from the mode: N for a normal map, M for a mask, Color otherwise. Only used when the graph has more than one output." }, { t: "ramp" }],
     code: () => "0." }
 };
 const AF = window.AF || (window.AF = {});
-const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP };
+const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP, FXIN, FX_Q, FX_TILE };
+DEFS.reroute = { title: "Reroute", cat: "math", kw: "reroute dot knot relay wire redirect point de relais",
+  desc: "A dot that only bends a wire, to keep a big graph tidy (Unreal's reroute node). Double-click a wire to add one. It passes any type straight through.",
+  inputs: [{ n: "x", t: "f", label: "" }], outputs: [{ n: "out", t: "f", label: "" }], params: [], code: c => c.in("x") };
 Object.values(DEFS).forEach(d => { d.domain = "texture"; });
 for (const [list, domain] of [[AF.textureNodeFactories || [], "texture"], [AF.meshNodeFactories || [], "mesh"]])
   list.forEach(f => { try { Object.entries(f(HELPERS)).forEach(([k, d]) => { DEFS[k] = Object.assign({ params: [], inputs: [], outputs: [], kw: "", desc: "" }, d, { domain }); }); } catch (e) { console.error("Extension nodes failed to load", e); } });
@@ -680,7 +747,9 @@ let view = { x: 40, y: 40, z: 0.8 };
 function normalize(d) {
   const pick = (v, ok, def) => ok.includes(+v) ? +v : def, GRIDS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16];
   d.cols = pick(d.cols, GRIDS, 8); d.rows = pick(d.rows, GRIDS, 8); d.cell = pick(d.cell, [64, 128, 256, 512, 1024, 2048], 512); d.quality = pick(d.quality, [1, 2, 4], 2);
-  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.fps = Math.max(1, Math.min(120, +d.fps || 30));
+  d.mode = d.mode === "oneshot" ? "oneshot" : "loop"; d.vary = !!d.vary;   // vary: random atlas, every cell = an independent variation (new seed), picked at random by the engine
+  d.fps = Math.max(1, Math.min(120, +d.fps || 30));
+  d.varyMoment = Number.isFinite(+d.varyMoment) ? Math.max(0, Math.min(1, +d.varyMoment)) : 0; d.varySeed = Math.max(0, Math.min(999, Math.round(+d.varySeed || 0))); d.varyTurn = !!d.varyTurn;
   d.stillT = Number.isFinite(+d.stillT) ? Math.max(0, Math.min(1, +d.stillT)) : 0.5; d.name = String(d.name || "Flipbook").slice(0, 60);
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
@@ -692,6 +761,8 @@ function normalize(d) {
   Object.keys(d.other).forEach(k => { if (d.other[k]) normalizeGraph(d.other[k], k); });
   uid = Math.max(0, ...d.nodes.map(n => n.id), ...Object.values(d.other).flatMap(g => g ? g.nodes.map(n => n.id) : [])) + 1;
   ensureOutput(d, d.kind);
+  d.activeOut = Number.isFinite(+d.activeOut) ? +d.activeOut : null;
+  d.frames = cleanFrames(d.frames); Object.keys(d.other).forEach(k => { if (d.other[k]) d.other[k].frames = cleanFrames(d.other[k].frames); });
   return d;
 }
 /* Every value read from a project file is checked against its field type (protects innerHTML and the shaders) */
@@ -711,7 +782,8 @@ function cleanParams(type, raw) {
 }
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
-    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
+    .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
+      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
   const ids = new Set(g.nodes.map(n => n.id));
   g.links = (g.links || []).filter(l => ids.has(l.from) && ids.has(l.to));
   return g;
@@ -732,9 +804,9 @@ function switchTab(tab) {
   if (kind === P.kind && (kind === "mesh" || (tab === "image") === (P.output === "image"))) return;
   beginEdit();
   if (kind !== P.kind) {
-    P.other[P.kind] = { nodes: P.nodes, links: P.links, view: { ...view } };
+    P.other[P.kind] = { nodes: P.nodes, links: P.links, frames: P.frames || [], view: { ...view } };
     const g = P.other[kind] || defaultGraph(kind);
-    P.nodes = g.nodes; P.links = g.links; delete P.other[kind];
+    P.nodes = g.nodes; P.links = g.links; P.frames = cleanFrames(g.frames); delete P.other[kind];
     P.kind = kind; ensureOutput(P, kind); sel.clear(); previewId = null;
     if (g.view) Object.assign(view, g.view); else requestAnimationFrame(() => fitAll(false));
     applyView();
@@ -950,13 +1022,14 @@ vec3 fxNormal(sampler2D s, vec2 uv, vec4 L, float str, float tile){ vec2 e=1./ve
   vec2 g=vec2((tr+2.*mr+br)-(tl+2.*ml+bl), (tl+2.*tc+tr)-(bl+2.*bc+br))/(8.*e);   // d(height)/d(uv)
   return normalize(vec3(-g*str/512., 1.)); }
 `;
+const FX_GLSL_ALL = FX_GLSL + "\n" + (AF.fxGlsl || []).join("\n");   // + filter helpers from modules (fx-tools.js)
 const FX_PRELUDE = `#version 300 es
 precision highp float; precision highp int;
 in vec2 vUv; out vec4 outC;
 uniform float uT; uniform float uLoop;
 mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
-` + FX_GLSL;
-const PRELUDE = PRELUDE_BASE + "\n" + FX_GLSL + "\n" + (AF.textureGlsl || []).join("\n");
+` + FX_GLSL_ALL;
+const PRELUDE = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n" + (AF.textureGlsl || []).join("\n");
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
 function allocSlots() {
@@ -998,7 +1071,7 @@ function uniformsAt(t) {
   return animBuf;
 }
 function linkTo(id, pin) { return P.links.find(l => l.to === id && l.ti === pin); }
-function outType(n, o) { return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; }
+function outType(n, o) { if (n.type === "reroute") { const l = linkTo(n.id, "x"), a = l && node(l.from); return a ? outType(a, l.fo) : "f"; } return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; }
 const conv = (e, from, to) => from === to ? e : (to === "v" ? `vec2(${e})` : `(${e}).x`);
 
 /* Génère le code pour un node cible. mode : "preview" (node seul) ou "final" (sortie colorée)
@@ -1022,11 +1095,11 @@ function genSource(targetId, mode) {
     return "0.";
   }
   /* rend l'entrée `name` du node `id` dans une texture (r = g = b = valeur) ; partagée si plusieurs filtres lisent la même sortie */
-  function rasterInput(id, name) {
-    const l = linkTo(id, name), key = l && node(l.from) ? l.from + ":" + l.fo : id + ":in:" + name;
+  function rasterInput(id, name, dt, dkey) {   // dt (optional): function giving a time offset, the input is rendered that much earlier (Echo)
+    const l = linkTo(id, name), key = (l && node(l.from) ? l.from + ":" + l.fo : id + ":in:" + name) + (dt ? "@" + dkey : "");
     if (rasterMemo.has(key)) return rasterMemo.get(key);
     const u = unit(), e = inExpr(u, id, name, "f"), idx = ntex++;
-    passes.push(Object.assign(finish(u, `float v = ${e}; outC = vec4(v, v, v, 1.);`, false), { out: idx, fmt: "half" }));
+    passes.push(Object.assign(finish(u, `float v = ${e}; outC = vec4(v, v, v, 1.);`, false), { out: idx, fmt: "half", dt }));
     rasterMemo.set(key, idx); return idx;
   }
   function fxNode(id) {
@@ -1035,6 +1108,7 @@ function genSource(targetId, mode) {
     const c = {
       id, p: k => slotRef(id, k), val: k => { const m = node(id); if (!m) return 0; const s = m.anim && m.anim[k]; return s ? AF.anim.sample(s, fxT, P.mode === "loop", AF.anim.fieldOf(DEFS[m.type], k)) : m.p[k]; },   // animated: value at the time being rendered
       input: name => rasterInput(id, name), tx: idx => "uFx" + idx,
+      inputAt: (name, dt, k) => rasterInput(id, name, dt, id + "." + k),
       stage: (reads, body, opt) => { const u = unit(), idx = ntex++; reads.forEach(r => useTex(u, r));
         passes.push(Object.assign(finish(u, body, true), { out: idx, fmt: (opt && opt.fmt) || "half", size: opt && opt.size, iters: opt && opt.iters })); return idx; },
       out: (reads, expr) => ({ reads, expr })
@@ -1046,10 +1120,17 @@ function genSource(targetId, mode) {
     if (stack.has(id)) throw new Error("loop in the graph");
     stack.add(id);
     const n = node(id), d = DEFS[n.type];
+    if (n.type === "reroute") { const l = linkTo(id, "x"), v = { out: l && node(l.from) ? emit(u, l.from)[l.fo] : "0." }; stack.delete(id); u.done.set(id, v); return v; }   // passes any type through
     let res;
-    if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
+    const byl = n.bypass && n.type !== "output" ? (d.inputs.filter(i => i.t !== "v").concat(d.inputs.filter(i => i.t === "v"))).map(i => linkTo(id, i.n)).find(l => l && node(l.from)) : null;
+    if (n.bypass && n.type !== "output") {   // bypass (Ctrl+B): the first linked input goes straight through, a generator outputs 0
+      res = {}; const v = byl ? emit(u, byl.from)[byl.fo] : null, t = byl ? outType(node(byl.from), byl.fo) : "f";
+      const bc = (e, a, b) => a === b ? e : b === "c4" ? (a === "v" ? `vec4(${e},0.,1.)` : `vec4(vec3(${e}),1.)`) : a === "c4" ? (b === "v" ? `(${e}).xy` : `(${e}).x`) : conv(e, a, b);
+      d.outputs.forEach(o => res[o.n] = bc(v || "0.", v ? t : "f", o.t));
+    }
+    else if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
     else {
-      if (n.type === "image") u.samplers.add(id);
+      if (n.type === "image" || d.usesImage) u.samplers.add(id);   // usesImage: a module node that reads its own uploaded image (uImg<id>)
       res = d.code({ id, hasImg: !!n.img, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
     const vars = {};
@@ -1102,7 +1183,7 @@ const VS = `#version 300 es
 in vec2 aPos; out vec2 vUv; void main(){ vUv=aPos*0.5+0.5; gl_Position=vec4(aPos,0.,1.); }`;
 const DOWN_FS = `#version 300 es
 precision highp float; out vec4 outC;
-uniform sampler2D uSrc; uniform int uSS; uniform vec2 uOrigin; uniform int uStr; uniform vec3 uSeam; uniform int uBig;
+uniform sampler2D uSrc; uniform int uSS; uniform vec2 uOrigin; uniform int uStr; uniform vec3 uSeam; uniform int uBig; uniform int uDih;
 /* Seamless "Blend edges": near the U edges blend with the image shifted by half a frame in U, then the same in V
    (one axis after the other, so the shifted copies never bring their own seam into the blend zone) */
 float swt(float x){ float e=min(x,1.-x); return 1.-smoothstep(0.,uSeam.y,e); }
@@ -1114,8 +1195,10 @@ vec4 sU(ivec2 p){ int h=uBig/2; p=(p%uBig+uBig)%uBig; float u=(float(p.x)+0.5)/f
   return sbl(texelFetch(uSrc,p,0), texelFetch(uSrc,ivec2((p.x+h)%uBig,p.y),0), swt(u)); }
 vec4 fetchS(ivec2 p){ if(uSeam.x<0.5) return texelFetch(uSrc,p,0); int h=uBig/2; float v=(float(p.y)+0.5)/float(uBig);
   return sbl(sU(p), sU(ivec2(p.x,p.y+h)), swt(v)); }
+/* random atlas "Random turn / flip": one of the 8 quarter-turns and mirrors of the square, per cell (lossless, nothing is cropped) */
+ivec2 dih(ivec2 q){ int m=uBig-1; if((uDih&1)!=0) q.x=m-q.x; if((uDih&2)!=0) q.y=m-q.y; if((uDih&4)!=0) q=q.yx; return q; }
 void main(){ ivec2 base=ivec2(gl_FragCoord.xy-uOrigin)*uSS; vec4 acc=vec4(0.);
-  for(int j=0;j<4;j++){ if(j>=uSS) break; for(int i=0;i<4;i++){ if(i>=uSS) break; vec4 c=fetchS(base+ivec2(i,j)); acc+= uStr==1 ? c : vec4(c.rgb*c.a,c.a); } }
+  for(int j=0;j<4;j++){ if(j>=uSS) break; for(int i=0;i<4;i++){ if(i>=uSS) break; vec4 c=fetchS(dih(base+ivec2(i,j))); acc+= uStr==1 ? c : vec4(c.rgb*c.a,c.a); } }
   float n=float(uSS*uSS); outC = uStr==1 ? acc/n : (acc.a>1e-5 ? vec4(acc.rgb/acc.a, acc.a/n) : vec4(0.)); }`;   // uStr: packed masks, every channel is data
 
 function makeGL(canvas) {
@@ -1242,7 +1325,8 @@ function runPlan(G, built, progs, t, data, base) {
     for (let k = 0; k < iters.length; k++) {   // ping-pong, la dernière itération écrit dans `out`
       const tgt = (iters.length - 1 - k) % 2 === 0 ? out : scratch;
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.fb); gl.viewport(0, 0, size, size);
-      bindCommon(G, prog, t, data, ps.samplers);
+      if (ps.dt) { const d = +ps.dt() || 0, tt = P.mode === "loop" ? ((t - d) % 1 + 1) % 1 : Math.max(0, t - d); bindCommon(G, prog, tt, uniformsAt(tt), ps.samplers); uniformsAt(t); }   // Echo: this copy is rendered earlier in time
+      else bindCommon(G, prog, t, data, ps.samplers);
       bindFx(G, prog, ps.reads, phys, 1 + ps.samplers.length, cur);
       if (prog.locs.uArg) gl.uniform4fv(prog.locs.uArg, iters[k]);
       if (prog.locs.uDst) gl.uniform2f(prog.locs.uDst, size, size);
@@ -1281,12 +1365,33 @@ const frameCount = () => GC() * GR();
 const nFrames = () => P.kind === "mesh" ? P.meshFrames : frameCount();   // frames of the current timeline
 const animLoop = () => P.kind === "mesh" ? P.meshLoop : P.mode === "loop";
 const frameT = f => { if (P.kind === "mesh") { const n = P.meshFrames; return P.meshLoop ? f / n : (n > 1 ? f / (n - 1) : 0); }
-  if (isImg()) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
+  if (P.vary && !isImg() && P.varyMoment > 0) {   // random atlas: each cell also taken at its own moment around Moment
+    const h = Math.abs(Math.sin((f + 1) * 12.9898 + (P.varySeed || 0) * 78.233) * 43758.5453) % 1; return Math.max(0, Math.min(1, P.stillT + (h - 0.5) * P.varyMoment)); }
+  if (isImg() || P.vary) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
 const sheetDims = () => ({ W: GC() * P.cell, H: GR() * P.cell });
 let INTERNAL_MAX = 2048;
 const effSS = q => Math.max(1, Math.min(q, Math.floor(INTERNAL_MAX / P.cell)));
 let lastSS = 1, outErr = null;
-function outputNode() { return P.kind === "texture" ? P.nodes.find(n => n.type === "output") : null; }
+/* Outputs (Substance Designer style): a texture graph can have several Output nodes. The active one is shown in the result views;
+   Export saves the active one plus the others (as extra files). The node is called "Flipbook Output" or "Texture Output" after the tab. */
+let forcedOut = null;   // export of another output
+const texOutputs = () => P.kind === "texture" ? P.nodes.filter(n => n.type === "output") : [];
+function outputNode() {
+  if (P.kind !== "texture") return null;
+  const outs = texOutputs();
+  return (forcedOut != null && outs.find(n => n.id === forcedOut)) || outs.find(n => n.id === P.activeOut) || outs[0] || null;
+}
+const outTitle = () => (P.output === "image" ? "Texture" : "Flipbook") + " Output";
+function outSuffix(n) {   // unique, file-safe name of an output
+  const outs = texOutputs(), auto = o => o.p.alphaMode === "normal" ? "N" : o.p.alphaMode === "gray" ? "M" : "Color";
+  const clean = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24);
+  const base = o => clean(o.p.oname) || auto(o), mine = base(n), same = outs.filter(o => base(o) === mine);
+  return same.length > 1 ? mine + (same.indexOf(n) + 1) : mine;
+}
+function setActiveOut(id) {
+  const n = node(id); if (!n || n.type !== "output" || P.activeOut === id) return;
+  P.activeOut = id; previewId = null; version++; renderNodes(); updateHint(); schedulePersist();
+}
 /* Planche : rendu progressif, image courante d'abord, toujours au lissage final (pas d'alternance brouillon / final) */
 let version = 0, structVer = 0, cellVer = [], sheetKey = "", frontKey = "", cellsPerTick = 4, mainPending = false;   // mainPending: the sheet's own shaders are still compiling
 const front = document.createElement("canvas"), fctx = front.getContext("2d");
@@ -1294,14 +1399,15 @@ let outCache = { key: "", built: null }, previewId = null;
 const previewTarget = () => (previewId && node(previewId) && node(previewId).type !== "output") ? node(previewId) : null;
 const sheetSig = () => `${GC()}x${GR()}@${P.cell}q${effSS(P.quality || 2)}t${isImg() ? P.stillT : ""}`;
 function outBuilt() {
-  const pn = previewTarget(), out = outputNode(), key = structVer + ":" + (pn ? pn.id : "out");
+  const pn = previewTarget(), out = outputNode(), key = structVer + ":" + (pn ? pn.id : "out" + (out ? out.id : ""));
   if (outCache.key !== key) outCache = { key, built: pn ? genSource(pn.id, "preview") : (out ? genSource(out.id, "final") : null) };
   return outCache.built;
 }
 function setPreview(id) {
   if (P.kind === "mesh") { if (AF.meshView && AF.meshView.setPreview) AF.meshView.setPreview(id); return; }
   const n = id != null ? node(id) : null;
-  const next = n && n.type !== "output" && previewId !== id ? id : null;
+  if (n && n.type === "output") { setActiveOut(id); if (previewId) { previewId = null; version++; updatePreviewUI(); } return; }
+  const next = n && previewId !== id ? id : null;
   if (next === previewId) return;
   previewId = next; version++; updatePreviewUI();
 }
@@ -1324,11 +1430,15 @@ function ensureSheet() {
   if (glc.width !== W || glc.height !== H) { glc.width = W; glc.height = H; }
   if (sig !== sheetKey || cellVer.length !== frameCount()) { sheetKey = sig; cellVer = new Array(frameCount()).fill(-1); }
 }
+function cellTurn(f) {   // random atlas: which quarter-turn / mirror this cell gets (0 = as drawn). Never on normal maps or packed data: it would scramble their directions
+  if (!P.vary || isImg() || !P.varyTurn || f === 0) return 0; const o = outputNode(); if (o && o.p.alphaMode === "normal") return 0;
+  return 1 + Math.floor((Math.abs(Math.sin((f + 1) * 91.345 + (P.varySeed || 0) * 47.13) * 43758.5453) % 1) * 7);
+}
 function renderCell(f, c) {
   const { H } = sheetDims(), cell = P.cell, ss = effSS(P.quality || 2), big = cell * ss; lastSS = ss;
   ensureHi(big);
   gl.bindVertexArray(M.vao); gl.disable(gl.BLEND);
-  const t = frameT(f), data = uniformsAt(t), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
+  const t = frameT(f), data = varySeeds(uniformsAt(t), f), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
   gl.bindFramebuffer(gl.FRAMEBUFFER, tH.fb); gl.viewport(0, 0, big, big);
   bindCommon(M, c.prog, t, data, c.built.samplers);
   if (phys) bindFx(M, c.prog, c.built.reads, phys, 1 + c.built.samplers.length, null);
@@ -1339,8 +1449,20 @@ function renderCell(f, c) {
   gl.useProgram(progD.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tH.tex);
   gl.uniform1i(progD.locs.uSrc, 0); gl.uniform1i(progD.locs.uSS, ss); if (progD.locs.uStr) gl.uniform1i(progD.locs.uStr, c.built.straight ? 1 : 0); gl.uniform2f(progD.locs.uOrigin, ox, oy);
   if (progD.locs.uSeam) { gl.uniform3f(progD.locs.uSeam, P.seam === "blend" ? 1 : 0, P.seamW, P.seamStyle === "soft" ? 0 : 1); gl.uniform1i(progD.locs.uBig, big); }
+  if (progD.locs.uDih) gl.uniform1i(progD.locs.uDih, cellTurn(f));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   cellVer[f] = version;
+}
+/* Variations mode: frame f gets every Seed setting + 7f (one random variation per frame) */
+let varyBuf = null;
+let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
+function varySeeds(data, f) {
+  const sh = (P.vary && !isImg() ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
+  if (P.kind !== "texture" || !sh) return data;
+  if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
+  varyBuf.set(data);
+  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  return varyBuf;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
 function pumpSheet(budget) {
@@ -1358,7 +1480,7 @@ function pumpSheet(budget) {
   return all;
 }
 function flushSheet() {
-  ensureSheet(); const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the Flipbook Output.");
+  ensureSheet(); const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the " + outTitle() + ".");
   syncRamp(M, c.out);
   for (let f = 0; f < frameCount(); f++) if (cellVer[f] !== version) renderCell(f, c);
 }
@@ -1418,6 +1540,7 @@ function pumpThumbs(ts) {
     if (!prog || !progs) continue;
     const phys = runPlan(T, built, progs, t, data, TH);
     if (phys) { tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(0, 0, TH, TH); }
+    if (n.type === "output") syncRamp(T, n);   // several outputs: each one has its own ramp
     tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT);
     bindCommon(T, prog, t, data, built.samplers);
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
@@ -1431,12 +1554,84 @@ function pumpThumbs(ts) {
   if (drawn) gpuMark(T, newProgs > 0);
 }
 
+/* ======================= Frames (Substance Designer / Unreal comment boxes) ======================= */
+const FCOL = ["var(--accent)", "var(--mint)", "var(--c-coord)", "var(--c-blend)", "var(--c-time)", "var(--c-fx)"];
+function cleanFrames(fr) {
+  return (Array.isArray(fr) ? fr : []).filter(f => f && typeof f === "object").slice(0, 200).map((f, i) => ({
+    id: /^[a-z0-9]{1,24}$/i.test(f.id) ? f.id : "f" + i + Math.random().toString(36).slice(2, 7),
+    x: Math.round(+f.x || 0), y: Math.round(+f.y || 0), w: Math.max(160, Math.min(20000, Math.round(+f.w || 400))), h: Math.max(80, Math.min(20000, Math.round(+f.h || 300))),
+    title: String(f.title == null ? "Frame" : f.title).slice(0, 60), color: Math.max(0, Math.min(FCOL.length - 1, Math.round(+f.color || 0))) }));
+}
+const escH = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderFrames() {
+  if (!P.frames) P.frames = [];
+  $("frames").innerHTML = P.frames.map(f => `<div class="gframe" data-id="${f.id}" style="left:${f.x}px;top:${f.y}px;width:${f.w}px;height:${f.h}px;--fc:${FCOL[f.color]}">
+    <div class="fh" data-tip="Drag to move the frame and every node inside. Double-click the title to rename."><span class="ft">${escH(f.title)}</span><button class="fb" data-fact="col" aria-label="Frame color" title="Change color"><span class="sw"></span></button><button class="fb" data-fact="del" aria-label="Delete frame" title="Delete the frame (its nodes stay)">×</button></div><div class="fr" title="Resize"></div></div>`).join("");
+}
+
+/* Find in graph (Ctrl+F, Unreal habit): type part of a node name, a parameter value or a frame title; Enter jumps to it */
+function openFind() {
+  let box = document.querySelector(".gfind"); if (box) { box.querySelector("input").select(); return; }
+  box = document.createElement("div"); box.className = "gfind"; box.innerHTML = `<input type="search" placeholder="Find in this graph: node name, type, comment…" aria-label="Find in this graph" autocomplete="off"><ul></ul>`;
+  $("graph").parentElement.appendChild(box);
+  const inp = box.querySelector("input"), ul = box.querySelector("ul"); let idx = 0, list = [];
+  const close = () => box.remove();
+  const go = it => { if (!it) return; if (it.frame) { const f = it.frame, r = graph.getBoundingClientRect(); view.x = r.width / 2 - (f.x + f.w / 2) * view.z; view.y = r.height / 2 - (f.y + f.h / 2) * view.z; applyView(); return; }
+    sel = new Set([it.n.id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderWires(); renderDrawer(); fitAll(true); };
+  const draw = () => { const q = inp.value.trim().toLowerCase();
+    list = P.nodes.map(n => ({ n, text: (nodeTitle(n) + " " + n.type + " " + (DEFS[n.type].kw || "") + " " + (n.p && n.p.oname || "")).toLowerCase() }))
+      .filter(it => !q || it.text.includes(q)).sort((a, b) => (a.text.indexOf(q) - b.text.indexOf(q)) || (a.n.y - b.n.y) || (a.n.x - b.n.x));
+    (P.frames || []).forEach(f => { const t = String(f.title || f.name || "").toLowerCase(); if (t && (!q || t.includes(q))) list.unshift({ frame: f, text: t }); });
+    idx = Math.min(idx, Math.max(0, list.length - 1));
+    ul.innerHTML = list.slice(0, 60).map((it, i) => it.frame ? `<li data-i="${i}" class="${i === idx ? "on" : ""}" style="--cat:#a78bfa"><span class="dot"></span>${escH(it.frame.title || it.frame.name)}<small>frame</small></li>`
+      : `<li data-i="${i}" class="${i === idx ? "on" : ""}" style="--cat:${CATS[DEFS[it.n.type].cat].color}"><span class="dot"></span>${escH(nodeTitle(it.n))}${it.n.bypass ? " <small>bypassed</small>" : ""}<small>#${it.n.id}</small></li>`).join("") || `<li>No node matches.</li>`;
+    ul.querySelectorAll("li[data-i]").forEach(li => { li.onclick = () => { idx = +li.dataset.i; go(list[idx]); draw(); }; }); };
+  inp.oninput = () => { idx = 0; draw(); if (list[0]) go(list[0]); };
+  inp.onkeydown = e => { e.stopPropagation();
+    if (e.key === "Escape") { close(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); idx = Math.max(0, Math.min(list.length - 1, idx + (e.key === "ArrowDown" ? 1 : -1))); draw(); go(list[idx]); }
+    if (e.key === "Enter") { e.preventDefault(); if (list.length) { if (e.shiftKey) idx = (idx - 1 + list.length) % list.length; else if (document.activeElement === inp && ul.dataset.went === "1") idx = (idx + 1) % list.length; ul.dataset.went = "1"; draw(); go(list[idx]); } } };
+  draw(); requestAnimationFrame(() => inp.focus());
+  setTimeout(() => document.addEventListener("pointerdown", function h(e) { if (!box.contains(e.target)) { close(); document.removeEventListener("pointerdown", h, true); } }, true), 0);
+}
+function frameSel() {
+  const ns = [...sel].map(node).filter(Boolean);
+  if (!ns.length) return toast("Select nodes first, then press C to put them in a frame.");
+  beginEdit();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  ns.forEach(n => { const el = nodeEls.get(n.id), h = el ? el.offsetHeight : 120; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + NODE_W(n)); y1 = Math.max(y1, n.y + h); });
+  const pad = 26, f = { id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), x: x0 - pad, y: y0 - pad - 32, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 + 32, title: "Frame", color: P.frames.length % FCOL.length };
+  P.frames.push(f); renderFrames(); schedulePersist(); editFrameTitle(f.id);
+}
+function editFrameTitle(id) {
+  const t = document.querySelector(`.gframe[data-id="${id}"] .ft`), f = P.frames.find(x => x.id === id); if (!t || !f) return;
+  const before = f.title; t.contentEditable = "true"; t.focus();
+  const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  let done = false;
+  const end = keep => { if (done) return; done = true; t.contentEditable = "false"; const v = t.textContent.trim().slice(0, 60);
+    if (keep && v && v !== before) { beginEdit(); f.title = v; schedulePersist(); } renderFrames(); };
+  t.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); end(true); } else if (e.key === "Escape") { e.preventDefault(); end(false); } });
+  t.addEventListener("blur", () => end(true), { once: true });
+}
+const nodesIn = f => P.nodes.filter(n => n.x >= f.x - 4 && n.y >= f.y - 4 && n.x < f.x + f.w && n.y < f.y + f.h);
+/* Drop a free node on a wire: it is inserted in between (Unreal / Substance behavior) */
+function insertOnWire(id, l) {
+  const n = node(id), d = DEFS[n.type], a = node(l.from), b = node(l.to); if (!a || !b) return false;
+  const tOut = outType(a, l.fo), tIn = (DEFS[b.type].inputs.find(i => i.n === l.ti) || {}).t;
+  const inp = d.inputs.find(i => i.t === tOut) || d.inputs.find(i => compat(i.t, tOut)), out = d.outputs.find(o => o.t === tIn) || d.outputs.find(o => compat(o.t, tIn));
+  if (!inp || !out) { toast("This node can't go on this wire: its pins don't fit."); return false; }
+  P.links = P.links.filter(x => x !== l);
+  P.links.push({ from: l.from, fo: l.fo, to: id, ti: inp.n }, { from: id, fo: out.n, to: l.to, ti: l.ti });
+  structChanged([id]); toast(`${DEFS[n.type].title} inserted on the wire`); return true;
+}
+
 /* ======================= Éditeur de nodes ======================= */
 const graph = $("graph"), world = $("world"), wiresSvg = $("wires"), nodesEl = $("nodes");
 const nodeEls = new Map();
-const NODE_W = n => Math.max(n.type === "output" ? 210 : (n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176), DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
+const NODE_W = n => n.type === "reroute" ? 26 : n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
 const ROWS = n => Math.max(DEFS[n.type].inputs.length, DEFS[n.type].outputs.length, 1);
 const pinPos = (n, side, name) => {
+  if (n.type === "reroute") return { x: n.x + (side === "in" ? 0 : 26), y: n.y + 12 };
   const d = DEFS[n.type], list = side === "in" ? d.inputs : d.outputs;
   const i = Math.max(0, list.findIndex(x => x.n === name));
   return { x: n.x + (side === "in" ? 0 : NODE_W(n)), y: n.y + 28 + 6 + i * 22 + 11 };
@@ -1445,12 +1640,20 @@ const PIN_COLOR = Object.assign({ f: "#5fe0c4", v: "#f2b35a", m: "#ff9fd0", c: "
 const compat = (a, b) => a === b || ((a === "f" || a === "v") && (b === "f" || b === "v"));
 function fmt(v) { return Math.abs(v) >= 10 ? v.toFixed(0) : (+v).toFixed(2).replace(/\.?0+$/, "") || "0"; }
 
-const nodeSig = n => n.type + "|" + (n.preview ? 1 : 0);
+const nodeSig = n => (n.type === "reroute" ? "rr:" + outType(n, "out") + "|" + (linkTo(n.id, "x") ? 1 : 0) : "") + n.type + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
+const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].title;
+function nodeChip(n) { return n.type === "output" && texOutputs().length > 1 ? outSuffix(n) : ""; }
 function buildNodeEl(n) {
   const d = DEFS[n.type], el = document.createElement("div");
   el.className = "node"; el.dataset.id = n.id; el.dataset.sig = nodeSig(n);
   el.style.cssText = `width:${NODE_W(n)}px;--cat:${CATS[d.cat].color}`;
-  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${d.title}</span>${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
+  if (n.type === "reroute") { const t = outType(n, "out"); el.classList.add("rr"); el.style.setProperty("--pc", PIN_COLOR[t] || PIN_COLOR.f); el.title = "Reroute (drag to move, Delete to remove)";
+    el.innerHTML = `<span class="pin in ${t}" data-side="in" data-pin="x"></span><span class="pin out ${t}" data-side="out" data-pin="out"></span>`; return el; }
+  const multi = n.type === "output" && texOutputs().length > 1, shown = multi && outputNode() === n;
+  if (multi) el.classList.toggle("out-off", !shown);
+  if (n.bypass) el.classList.add("byp");
+  const chip = nodeChip(n).replace(/[<>&"]/g, ""), extra = multi ? `<span class="ochip" title="Exported as …_${chip}.png">${chip}</span>${shown ? `<span class="oshown" title="This output is the one shown in the result views">Shown</span>` : ""}` : "";
+  const rows = ROWS(n); let h = `<div class="nhead"><span class="dot"></span><span class="t">${nodeTitle(n)}</span>${extra}${n.bypass ? `<span class="obyp" title="Bypassed: the input goes straight through (Ctrl+B to turn back on)">Bypassed</span>` : ""}${(d.outputs.length || n.type === "output") ? `<button class="pvt" data-act="pv" title="Show / hide preview" aria-label="Preview">${n.preview ? "▾" : "▸"}</button>` : ""}</div><div class="nrows">`;
   for (let i = 0; i < rows; i++) {
     const inp = d.inputs[i], out = d.outputs[i];
     h += `<div class="nrow">`;
@@ -1490,7 +1693,7 @@ function renderNodes() {
     updatePins(n, el); seen.add(n.id);
   }
   for (const [id, el] of [...nodeEls]) if (!seen.has(id)) { el.remove(); nodeEls.delete(id); thumbCtx.delete(id); thumbSrc.delete(id); }
-  renderWires(); updatePreviewUI();
+  renderFrames(); renderWires(); updatePreviewUI();
 }
 let tempWire = null, wireGs = [], tempPath = null, wiresFor = null, wiresLen = -1;
 function bez(a, b) { const dx = Math.max(40, Math.abs(b.x - a.x) * 0.5); return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`; }
@@ -1538,6 +1741,53 @@ function fitAll(onlySel) {
   applyView();
 }
 
+/* Minimap (Shift+M): every node as a block in its category color, frames, and the visible area; click or drag to move there */
+const MMKEY = "atelier-flipbook-minimap";
+let mmOn = false, mmSig = "", mmMap = null;
+try { mmOn = localStorage.getItem(MMKEY) === "1"; } catch (e) {}
+function toggleMinimap(on) { mmOn = on == null ? !mmOn : !!on; try { localStorage.setItem(MMKEY, mmOn ? "1" : "0"); } catch (e) {} mmSig = ""; drawMinimap(); toast(mmOn ? "Minimap on (Shift+M to hide)." : "Minimap off."); }
+const mmCols = new Map();
+function mmColor(c) { const m = /^var\((--[\w-]+)\)$/.exec(c); if (!m) return c; if (!mmCols.has(c)) mmCols.set(c, getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim() || "#8b8fa8"); return mmCols.get(c); }
+function drawMinimap() {
+  const cv = $("mmap"); if (!cv) return;
+  cv.hidden = !mmOn || !P.nodes.length; if (cv.hidden) return;
+  const r = graph.getBoundingClientRect(), vw = { x0: -view.x / view.z, y0: -view.y / view.z, x1: (r.width - view.x) / view.z, y1: (r.height - view.y) / view.z };
+  const sig = [view.x, view.y, view.z, r.width, r.height, P.nodes.length, ...P.nodes.map(n => n.x + "," + n.y + (sel.has(n.id) ? "s" : "")), (P.frames || []).length].join("|");
+  if (sig === mmSig) return; mmSig = sig;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const box = n => { const el = nodeEls.get(n.id); return [n.x, n.y, NODE_W(n), el ? el.offsetHeight : 120]; };
+  P.nodes.forEach(n => { const b = box(n); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[0] + b[2]); y1 = Math.max(y1, b[1] + b[3]); });
+  (P.frames || []).forEach(f => { x0 = Math.min(x0, f.x); y0 = Math.min(y0, f.y); x1 = Math.max(x1, f.x + f.w); y1 = Math.max(y1, f.y + f.h); });
+  x0 = Math.min(x0, vw.x0); y0 = Math.min(y0, vw.y0); x1 = Math.max(x1, vw.x1); y1 = Math.max(y1, vw.y1);
+  const W = cv.width, H = cv.height, pad = 14, sc = Math.min((W - pad * 2) / Math.max(1, x1 - x0), (H - pad * 2) / Math.max(1, y1 - y0));
+  const ox = pad + ((W - pad * 2) - (x1 - x0) * sc) / 2 - x0 * sc, oy = pad + ((H - pad * 2) - (y1 - y0) * sc) / 2 - y0 * sc;
+  mmMap = { sc, ox, oy };
+  const g = cv.getContext("2d"); g.clearRect(0, 0, W, H);
+  (P.frames || []).forEach(f => { g.fillStyle = "rgba(167,139,250,.08)"; g.strokeStyle = "rgba(167,139,250,.35)"; g.lineWidth = 1; g.beginPath(); g.rect(ox + f.x * sc, oy + f.y * sc, f.w * sc, f.h * sc); g.fill(); g.stroke(); });
+  g.strokeStyle = "rgba(160,170,200,.28)"; g.lineWidth = 1.5; g.beginPath();
+  P.links.forEach(l => { const a = node(l.from), b = node(l.to); if (!a || !b) return; const A = box(a), B = box(b);
+    g.moveTo(ox + (A[0] + A[2]) * sc, oy + (A[1] + 20) * sc); g.lineTo(ox + B[0] * sc, oy + (B[1] + 20) * sc); }); g.stroke();
+  P.nodes.forEach(n => { const b = box(n), d = DEFS[n.type], c = mmColor((d && CATS[d.cat] && CATS[d.cat].color) || "#8b8fa8");
+    g.globalAlpha = n.bypass ? 0.35 : 0.9; g.fillStyle = c; const x = ox + b[0] * sc, y = oy + b[1] * sc, w = Math.max(3, b[2] * sc), h = Math.max(3, b[3] * sc);
+    g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, 3) : g.rect(x, y, w, h); g.fill();
+    if (sel.has(n.id)) { g.globalAlpha = 1; g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke(); } });
+  g.globalAlpha = 1; g.strokeStyle = "#5fe0c4"; g.lineWidth = 2; g.fillStyle = "rgba(95,224,196,.07)";
+  g.beginPath(); g.rect(ox + vw.x0 * sc, oy + vw.y0 * sc, (vw.x1 - vw.x0) * sc, (vw.y1 - vw.y0) * sc); g.fill(); g.stroke();
+}
+(function mmWire() {
+  const cv = $("mmap"); if (!cv) return;
+  const go = e => { if (!mmMap) return; const b = cv.getBoundingClientRect(), mx = (e.clientX - b.left) * cv.width / b.width, my = (e.clientY - b.top) * cv.height / b.height;
+    const wx = (mx - mmMap.ox) / mmMap.sc, wy = (my - mmMap.oy) / mmMap.sc, r = graph.getBoundingClientRect();
+    view.x = r.width / 2 - wx * view.z; view.y = r.height / 2 - wy * view.z; applyView(); };
+  let drag = false;
+  cv.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); drag = true; cv.setPointerCapture(e.pointerId); go(e); });
+  cv.addEventListener("pointermove", e => { if (drag) go(e); });
+  cv.addEventListener("pointerup", () => { drag = false; mmSig = ""; drawMinimap(); });
+  cv.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+  cv.addEventListener("contextmenu", e => { e.preventDefault(); e.stopPropagation(); });
+  setInterval(() => { if (mmOn && !document.hidden) drawMinimap(); }, 120);
+})();
+
 /* Liens */
 function dependsOn(a, b) { // a dépend de b ?
   const seen = new Set(), st = [a];
@@ -1547,7 +1797,7 @@ function dependsOn(a, b) { // a dépend de b ?
 function connect(from, fo, to, ti) {
   if (from === to || dependsOn(from, to)) { toast("Not possible: this link would create a loop."); return false; }
   const tin = (DEFS[node(to).type].inputs.find(i => i.n === ti) || {}).t, tout = outType(node(from), fo);
-  if (!compat(tout, tin)) { toast("These pins don't fit together: mesh, curve and texture pins can't be mixed."); return false; }
+  if (node(to).type !== "reroute" && !compat(tout, tin)) { toast("These pins don't fit together: mesh, curve and texture pins can't be mixed."); return false; }
   P.links = P.links.filter(l => !(l.to === to && l.ti === ti));
   P.links.push({ from, fo, to, ti }); return true;
 }
@@ -1556,7 +1806,31 @@ function structChanged(touched) {
   allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
 }
-function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); }
+function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
+/* ---- Quick controls: settings pinned from any node (right-click a setting's name), like Substance's exposed graph parameters ---- */
+let quickQ = 0;
+function queueQuick() { if (quickQ) return; quickQ = requestAnimationFrame(() => { quickQ = 0; renderQuick(); }); }
+function exposedList() { const r = []; P.nodes.forEach(n => (n.expose || []).forEach(k => { const f = DEFS[n.type].params.find(pf => pf.k === k); if (f) r.push([n, f]); })); return r; }
+function toggleExpose(n, k) { beginEdit(); const a = n.expose || (n.expose = []), i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); if (!a.length) delete n.expose;
+  schedulePersist(); toast(i >= 0 ? "Removed from Quick controls" : "Pinned to Quick controls (top left of the graph)"); renderDrawer(); }
+function renderQuick() {
+  const box = $("quick"); if (!box) return; const list = P.kind === "mesh" ? [] : exposedList();
+  box.hidden = !list.length; if (!list.length) { box.innerHTML = ""; return; }
+  if (box.contains(document.activeElement) || box.querySelector("[data-hold]")) return;   // never rebuild under the user's hand
+  const open = box.dataset.closed !== "1";
+  box.innerHTML = `<div class="qh"><b>Quick controls</b><span class="hint">${list.length}</span><button class="fb" aria-label="${open ? "Collapse" : "Expand"}" title="${open ? "Collapse" : "Expand"}">${open ? "▾" : "▸"}</button></div>`;
+  box.querySelector(".qh button").onclick = () => { box.dataset.closed = open ? "1" : "0"; renderQuick(); };
+  if (!open) return;
+  const body = document.createElement("div"); body.className = "qb";
+  list.forEach(([n, f]) => {
+    const g = Object.assign({}, f, { label: (typeof f.label === "function" ? f.label(n.p) : f.label) });
+    const row = fieldRow(g, n.p, n, (ff, rebuild) => { paramChanged(false, n.id); if (sel.has(n.id) && sel.size === 1) requestAnimationFrame(renderDrawerBody); if (rebuild) queueQuick(); });
+    row.querySelectorAll("[id]").forEach(el => el.id = "q" + el.id); row.querySelectorAll("label[for]").forEach(el => el.htmlFor = "q" + el.htmlFor);
+    const lb = row.querySelector("label"); if (lb) { const qn = document.createElement("span"); qn.className = "qn"; qn.textContent = nodeTitle(n); lb.prepend(qn); lb.addEventListener("dblclick", () => { sel = new Set([n.id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderDrawer(); fitAll(true); }); }
+    row.title = "Double-click the name to select the node. Right-click it to unpin.";
+    body.appendChild(row); });
+  box.appendChild(body);
+}
 function schedulePersist() { clearTimeout(persistT); persistT = setTimeout(persist, 300); }
 window.addEventListener("pagehide", () => { clearTimeout(persistT); try { persist(); } catch (e) {} });   // closing the tab within 300 ms of an edit no longer loses it
 const coarse = window.matchMedia("(pointer: coarse)");
@@ -1564,7 +1838,7 @@ if (coarse.addEventListener) coarse.addEventListener("change", () => updateHint(
 function updateHint() {
   const out = outputNode(); const linked = out && (linkTo(out.id, "value") || linkTo(out.id, "rgba"));
   const touch = coarse.matches;
-  $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${DEFS.output.title}” to see it.`
+  $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${outTitle()}” to see it.`
     : touch ? "+ Node: add · Drag a pin: connect · Tap a node: edit · Drag: pan · Pinch: zoom"
     : P.kind === "mesh" ? "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it in 3D · Wheel: zoom · Right-drag: pan"
     : "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan";
@@ -1574,14 +1848,16 @@ function addNode(type, x, y, p) {
   P.nodes.push(n); return n;
 }
 function deleteSel() {
-  const ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput && node(id).type !== "output");
-  if (!ids.length) { if (sel.size) toast("The output node cannot be deleted."); return; }
+  let ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput);
+  const outs = texOutputs(), goneOuts = ids.filter(id => node(id).type === "output");
+  if (outs.length && goneOuts.length === outs.length) { const keep = outputNode() || outs[0]; ids = ids.filter(id => id !== keep.id); toast("A graph keeps at least one output."); }
+  if (!ids.length) { if (sel.size && !goneOuts.length) toast("The output node cannot be deleted."); return; }
   beginEdit(); P.nodes = P.nodes.filter(n => !ids.includes(n.id)); P.links = P.links.filter(l => !ids.includes(l.from) && !ids.includes(l.to));
   ids.forEach(id => sel.delete(id)); structChanged();
 }
 let clipboard = null;
 function copySel(cut) {
-  const ids = [...sel].filter(id => node(id) && node(id).type !== "output" && !DEFS[node(id).type].isOutput); if (!ids.length) return;
+  const ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput); if (!ids.length) return;
   clipboard = { nodes: ids.map(id => JSON.parse(JSON.stringify(node(id)))), links: P.links.filter(l => ids.includes(l.from) && ids.includes(l.to)).map(l => ({ ...l })) };
   toast(`${ids.length} node${ids.length > 1 ? "s" : ""} ${cut ? "cut" : "copied"}`);
   if (cut) deleteSel();
@@ -1603,6 +1879,7 @@ function duplicateSel() { const keep = clipboard; copySel(false); if (clipboard)
 let drag = null, mouse = { x: 0, y: 0 }, keysDown = new Set();
 graph.addEventListener("contextmenu", e => e.preventDefault());
 graph.addEventListener("pointerdown", e => {
+  if (e.target.isContentEditable) return;   // typing a frame title
   closeMenus(e);
   const pinEl = e.target.closest(".pin"), nodeEl = e.target.closest(".node"), lkEl = e.target.closest && e.target.closest(".lk"), w = toWorld(e.clientX, e.clientY);
   graph.setPointerCapture(e.pointerId);
@@ -1624,7 +1901,17 @@ graph.addEventListener("pointerdown", e => {
     if (e.ctrlKey || e.metaKey || e.shiftKey) { if (sel.has(id) && !e.shiftKey) sel.delete(id); else sel.add(id); }
     else if (!sel.has(id)) { sel.clear(); sel.add(id); }
     selectionChanged();
+    if (node(id).type === "output") setActiveOut(id);
     drag = { kind: "move", sx: w.x, sy: w.y, start: [...sel].map(k => ({ id: k, x: node(k).x, y: node(k).y })), moved: false };
+    const dn = DEFS[node(id).type]; drag.free = sel.size === 1 && dn.inputs.length > 0 && dn.outputs.length > 0 && !P.links.some(l => l.from === id || l.to === id);   // can be dropped on a wire
+    return;
+  }
+  const frEl = e.target.closest && e.target.closest(".gframe"), fr = frEl && (P.frames || []).find(x => x.id === frEl.dataset.id);
+  if (fr) {
+    if (e.target.closest("[data-fact=del]")) { beginEdit(); P.frames = P.frames.filter(x => x !== fr); renderFrames(); schedulePersist(); return; }
+    if (e.target.closest("[data-fact=col]")) { beginEdit(); fr.color = (fr.color + 1) % FCOL.length; renderFrames(); schedulePersist(); return; }
+    if (e.target.closest(".fr")) { drag = { kind: "fresize", f: fr, el: frEl, sx: w.x, sy: w.y, w0: fr.w, h0: fr.h, moved: false }; return; }
+    drag = { kind: "frame", f: fr, el: frEl, sx: w.x, sy: w.y, fx: fr.x, fy: fr.y, start: nodesIn(fr).map(n => ({ id: n.id, x: n.x, y: n.y })), moved: false };
     return;
   }
   // zone vide
@@ -1682,6 +1969,20 @@ graph.addEventListener("pointermove", e => {
     const dx = w.x - drag.sx, dy = w.y - drag.sy;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
     if (drag.moved) { drag.start.forEach(s => { const n = node(s.id); n.x = Math.round(s.x + dx); n.y = Math.round(s.y + dy); const el = nodeEls.get(s.id); el.style.left = n.x + "px"; el.style.top = n.y + "px"; }); updateWires(drag.ids || (drag.ids = new Set(drag.start.map(s => s.id)))); }
+    if (drag.moved && drag.free) {   // highlight the wire the node would be inserted on
+      const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList && x.classList.contains("hit")), g = hit ? hit.parentNode : null;
+      if (drag.insG !== g) { if (drag.insG) drag.insG.classList.remove("ins"); if (g) g.classList.add("ins"); drag.insG = g; }
+    }
+  } else if (drag.kind === "frame") {
+    const dx = w.x - drag.sx, dy = w.y - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
+    if (drag.moved) { const f = drag.f; f.x = Math.round(drag.fx + dx); f.y = Math.round(drag.fy + dy); drag.el.style.left = f.x + "px"; drag.el.style.top = f.y + "px";
+      drag.start.forEach(s => { const n = node(s.id); n.x = Math.round(s.x + dx); n.y = Math.round(s.y + dy); const el = nodeEls.get(s.id); el.style.left = n.x + "px"; el.style.top = n.y + "px"; });
+      if (drag.start.length) updateWires(drag.ids || (drag.ids = new Set(drag.start.map(s => s.id)))); }
+  } else if (drag.kind === "fresize") {
+    const dx = w.x - drag.sx, dy = w.y - drag.sy;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 2) { drag.moved = true; beginEdit(); }
+    if (drag.moved) { const f = drag.f; f.w = Math.max(160, Math.round(drag.w0 + dx)); f.h = Math.max(80, Math.round(drag.h0 + dy)); drag.el.style.width = f.w + "px"; drag.el.style.height = f.h + "px"; }
   } else if (drag.kind === "wire") updateTemp(w, e);
   else if (drag.kind === "box") {
     let m = graph.querySelector(".marquee"); if (!m) { m = document.createElement("div"); m.className = "marquee"; graph.appendChild(m); }
@@ -1699,7 +2000,10 @@ graph.addEventListener("pointerup", e => {
   const m = graph.querySelector(".marquee"); if (m) m.remove();
   if (d.kind === "pan" && !d.moved && d.button === 2) {
     if (d.nodeId) openNodeMenu(e.clientX, e.clientY, d.nodeId); else openSearch(e.clientX, e.clientY, null);
-  } else if (d.kind === "move") { if (d.moved) schedulePersist(); }
+  } else if (d.kind === "move") {
+    if (d.insG) { d.insG.classList.remove("ins"); const l = P.links[+d.insG.dataset.i]; if (l && insertOnWire(d.start[0].id, l)) return; }
+    if (d.moved) schedulePersist();
+  } else if (d.kind === "frame" || d.kind === "fresize") { if (d.moved) schedulePersist(); }
   else if (d.kind === "box") { selectionChanged(); }
   else if (d.kind === "wire") {
     tempWire = null;
@@ -1719,7 +2023,14 @@ graph.addEventListener("pointerup", e => {
 });
 graph.addEventListener("dblclick", e => {
   const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // le graphe capture la souris : on retrouve l'élément sous le curseur
+  const fh = t.closest && !t.closest(".node") && t.closest(".gframe .fh"); if (fh && !t.closest("[data-fact]")) { editFrameTitle(fh.parentNode.dataset.id); return; }
+  const lk = t.closest && !t.closest(".node") && t.closest("g.lk");
+  if (lk && P.kind !== "mesh") { const l = P.links[+lk.dataset.i]; if (l && node(l.from) && node(l.to)) {   // double-click a wire: add a reroute dot there (Unreal habit)
+      const w = toWorld(e.clientX, e.clientY); beginEdit(); const r = addNode("reroute", w.x - 13, w.y - 12); r.preview = false;
+      P.links = P.links.filter(x => x !== l); P.links.push({ from: l.from, fo: l.fo, to: r.id, ti: "x" }, { from: r.id, fo: "out", to: l.to, ti: l.ti });
+      sel.clear(); structChanged(); renderDrawer(); return; } }
   const el = t.closest && t.closest(".node"); if (!el || t.closest(".pin") || t.closest("[data-act]")) return;
+  if (node(+el.dataset.id) && node(+el.dataset.id).type === "reroute") return;
   setPreview(+el.dataset.id);
 });
 graph.addEventListener("wheel", e => {
@@ -1744,20 +2055,26 @@ function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase
 function filterSearch() {
   const q = norm($("searchIn").value.trim()), wire = searchState.wire;
   const items = Object.entries(DEFS).filter(([t, d]) => {
-    if (t === "output" || d.isOutput || d.domain !== P.kind) return false;
+    if (d.isOutput || d.domain !== P.kind) return false;
     if (wire && wire.fromSide === "out" && !d.inputs.some(i => compat(i.t, wire.t))) return false;
     if (wire && wire.fromSide === "in" && !d.outputs.some(o => compat(o.t, wire.t))) return false;
     const hay = norm(d.title + " " + d.kw + " " + CATS[d.cat].name); return !q || q.split(/\s+/).every(w => hay.includes(w));
   });
+  if (!q) {   // catalog order = category order: nodes added by extension files (Splash, Voronoi…) join their own category instead of a second one at the bottom
+    const ord = Object.keys(CATS); items.sort((a, b) => ord.indexOf(a[1].cat) - ord.indexOf(b[1].cat));
+  }
   if (q) {   // title matches first ("voronoi" → Voronoi Cells before Noise), keywords after; stable sort keeps the catalog order
     const w0 = q.split(/\s+/)[0], rank = d => { const t = norm(d.title); return t.startsWith(q) ? 0 : t.split(/[^a-z0-9]+/).some(w => w.startsWith(w0)) ? 1 : t.includes(q) ? 2 : 3; };
     items.sort((a, b) => rank(a[1]) - rank(b[1]));
   }
+  const rec = q ? [] : recentTypes().map(t => items.find(i => i[0] === t)).filter(Boolean).slice(0, 6);   // Recent: the last nodes placed from here, on top
+  items.unshift(...rec);
   searchState.items = items.map(i => i[0]); searchState.idx = Math.min(searchState.idx, Math.max(0, items.length - 1));
   let html = "", lastCat = null;
   items.forEach(([t, d], i) => {
-    if (!q && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
-    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
+    if (!q && i === 0 && rec.length) { html += `<li class="cat">Recent</li>`; lastCat = "\u0000"; }
+    if (!q && i >= rec.length && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
+    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${t === "output" ? outTitle() : d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
   });
   $("searchList").innerHTML = html || `<li class="cat">No node found</li>`;
   const on = $("searchList").querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
@@ -1771,21 +2088,34 @@ $("searchIn").addEventListener("keydown", e => {
   e.stopPropagation();
 });
 $("searchList").addEventListener("pointerdown", e => { const li = e.target.closest("li.it"); if (li) { e.preventDefault(); spawnFromSearch(li.dataset.t); } });
+const RECKEY = "atelier-flipbook-recent-nodes";
+function recentTypes() { try { return JSON.parse(localStorage.getItem(RECKEY) || "[]").filter(t => DEFS[t]); } catch (e) { return []; } }
+function noteRecent(t) { try { localStorage.setItem(RECKEY, JSON.stringify([t, ...recentTypes().filter(x => x !== t)].slice(0, 12))); } catch (e) {} }
 function spawnFromSearch(t) {
-  const st = searchState; closeMenus(); beginEdit();
+  const st = searchState; closeMenus(); beginEdit(); noteRecent(t);
   const n = addNode(t, st.at.x - 20, st.at.y - 14), d = DEFS[t];
   if (st.wire) {
     if (st.wire.fromSide === "out") { const inp = d.inputs.find(i => i.t === st.wire.t) || d.inputs.find(i => compat(i.t, st.wire.t)); if (inp) connect(st.wire.node, st.wire.pin, n.id, inp.n); }
     else { const o = d.outputs.find(o => o.t === st.wire.t) || d.outputs.find(o => compat(o.t, st.wire.t)); n.x -= NODE_W(n) + 20; if (o) connect(n.id, o.n, st.wire.node, st.wire.pin); }
   }
-  sel = new Set([n.id]); structChanged();
+  sel = new Set([n.id]); if (t === "output") P.activeOut = n.id; structChanged();
 }
+function bypassSel() {   // Houdini-style bypass: compare with / without a node without unplugging it
+  if (P.kind === "mesh") { toast("Bypass works in the Flipbook and Texture graphs."); return; }
+  const ns = [...sel].map(node).filter(n => n && n.type !== "output"); if (!ns.length) return;
+  beginEdit(); const on = !ns.every(n => n.bypass); ns.forEach(n => { if (on) n.bypass = true; else delete n.bypass; });
+  structChanged(); toast(on ? `Bypassed (${ns.length}): the input goes straight through` : "Back on"); }
 function openNodeMenu(cx, cy, id) {
   if (!sel.has(id)) { sel = new Set([id]); nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k))); renderDrawer(); }
   const wrap = graph.parentElement.getBoundingClientRect(), m = $("cmenu"), n = node(id);
   const items = [["Duplicate", "Ctrl+D", () => duplicateSel()], ["Copy", "Ctrl+C", () => copySel(false)], ["Cut", "Ctrl+X", () => copySel(true)],
     ["Break all links", "Alt+click", () => { beginEdit(); P.links = P.links.filter(l => l.from !== id && l.to !== id); structChanged(); }],
     [n.preview ? "Hide preview" : "Show preview", "", () => { beginEdit(); n.preview = !n.preview; renderNodes(); }],
+    ["Put in a frame", "C", () => frameSel()],
+    ...(sel.size > 1 ? [["Align top", "Shift+W", () => alignSel("top")], ["Align left", "Shift+A", () => alignSel("left")], ["Spread horizontally", "", () => alignSel("hspread")], ["Spread vertically", "", () => alignSel("vspread")]] : []),
+    ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
+    ...(P.kind !== "mesh" && DEFS[n.type].params.some(pf => pf.t === "range") ? [["Explore variations…", "Shift+V", () => { sel = new Set([id]); openVariations(); }]] : []),
+    ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "Shift+R", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -1808,11 +2138,12 @@ function closeDialog(m) {
   if (b) b.click(); else m.remove();
 }
 window.addEventListener("keydown", e => {
-  const tag = (e.target.tagName || "").toLowerCase(), typing = tag === "textarea" || tag === "select" || (tag === "input" && /^(text|number|search|email|url|password)$/.test(e.target.type || "text"));
+  const tag = (e.target.tagName || "").toLowerCase(), typing = e.target.isContentEditable || tag === "textarea" || tag === "select" || (tag === "input" && /^(text|number|search|email|url|password)$/.test(e.target.type || "text"));
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const dlg = topDialog();
   if (dlg) { if (k === "escape") { e.preventDefault(); closeDialog(dlg); } return; }
   if (ctrl && k === "s") { e.preventDefault(); $("saveProj").click(); return; }
+  if (ctrl && k === "f" && !typing) { e.preventDefault(); openFind(); return; }
   if (ctrl && k === "z" && !e.shiftKey) { if (typing && tag !== "select") return; e.preventDefault(); undo(); return; }
   if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) { if (typing) return; e.preventDefault(); redoFn(); return; }
   if (typing) return;
@@ -1822,11 +2153,22 @@ window.addEventListener("keydown", e => {
   else if (ctrl && k === "x") { e.preventDefault(); copySel(true); }
   else if (ctrl && k === "v") { e.preventDefault(); paste(toWorld(mouse.x, mouse.y)); }
   else if (ctrl && (k === "d" || k === "w")) { e.preventDefault(); duplicateSel(); }
+  else if (ctrl && k === "b") { e.preventDefault(); bypassSel(); }
   else if (ctrl && k === "a") { e.preventDefault(); sel = new Set(P.nodes.map(n => n.id)); nodeEls.forEach(el => el.classList.add("sel")); renderWires(); renderDrawer(); }
   else if (k === "home") { e.preventDefault(); fitAll(false); }
   else if (k === "f" && !ctrl) { if (sel.size) fitAll(true); }
   else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
+  else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && !ctrl) { straighten(); }
+  else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
+  else if (k === "l" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openLibrary(); }
+  else if (k === "v" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openVariations(); }
+  else if (k === "r" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); reseedSel(); }
+  else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
+  else if (k === "tab" && !ctrl && !e.altKey) {   // Tab: node search at the mouse (Unreal / Houdini habit)
+    const r = graph.getBoundingClientRect();
+    if (mouse.x > r.left && mouse.x < r.right && mouse.y > r.top && mouse.y < r.bottom && (document.activeElement === document.body || graph.contains(document.activeElement))) { e.preventDefault(); openSearch(mouse.x, mouse.y, null); }
+  }
   else if (k === "alt") { graph.classList.add("alt"); }
   else if (e.code === "Space") { e.preventDefault(); playing = !playing; setPlayIcon(); }
 });
@@ -1853,6 +2195,19 @@ graph.addEventListener("pointermove", e => {
 const endTouch = e => { touches.delete(e.pointerId); if (drag && drag.kind === "pinch" && touches.size < 2) drag = null; };
 graph.addEventListener("pointerup", endTouch); graph.addEventListener("pointercancel", endTouch);
 window.addEventListener("keyup", e => { keysDown.delete(e.key.toLowerCase()); if (e.key === "Alt") graph.classList.remove("alt"); });
+/* Shift+W / A / S / D: align the selection's top / left / bottom / right edges (Unreal Material Editor) */
+function alignSel(side) {
+  const ns = [...sel].map(node).filter(Boolean); if (ns.length < 2) return toast("Select two nodes or more to align them (Shift+W A S D).");
+  beginEdit(); const h = n => { const el = nodeEls.get(n.id); return el ? el.offsetHeight : 120; };
+  if (side === "top") { const v = Math.min(...ns.map(n => n.y)); ns.forEach(n => n.y = v); }
+  if (side === "bottom") { const v = Math.max(...ns.map(n => n.y + h(n))); ns.forEach(n => n.y = v - h(n)); }
+  if (side === "left") { const v = Math.min(...ns.map(n => n.x)); ns.forEach(n => n.x = v); }
+  if (side === "right") { const v = Math.max(...ns.map(n => n.x + NODE_W(n))); ns.forEach(n => n.x = v - NODE_W(n)); }
+  if (side === "hspread" || side === "vspread") {   // even spacing between the first and the last
+    const k = side === "hspread" ? "x" : "y", o = ns.slice().sort((a, b) => a[k] - b[k]), a = o[0][k], z = o[o.length - 1][k];
+    o.forEach((n, i) => n[k] = Math.round(a + (z - a) * i / (o.length - 1))); }
+  renderNodes(); schedulePersist();
+}
 function straighten() {
   const ids = [...sel]; if (!ids.length) return toast("Select nodes to straighten (Q).");
   beginEdit();
@@ -1880,6 +2235,19 @@ function numTxt(v, step) {
   let t = v.toFixed(d); if (v === 0 || Math.abs(v) < 0.5 * Math.pow(10, -6)) t = (0).toFixed(d);
   return t;
 }
+/* Slider range, Substance Designer style: the slider covers the usual range, the number box takes any value,
+   and a typed value outside the range widens the slider (0..1 + typed 50 → slider 0..100). */
+const VMAX = 1e6;
+function niceUp(x) { if (!(x > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(x))); for (const m of [1, 2, 5, 10]) if (m * e >= x - 1e-9) return m * e; return 10 * e; }
+function sliderField(f, v) {
+  let lo = f.softMin != null ? Math.max(f.min, f.softMin) : f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max;
+  if (Number.isFinite(v) && v > hi) hi = lo >= 0 || v > 0 ? niceUp(v * 1.5) : hi;
+  if (Number.isFinite(v) && v < lo) lo = v >= 0 ? 0 : -niceUp(-v * 1.5);
+  return Object.assign({}, f, { min: lo, max: hi, softMax: undefined, softMin: undefined });
+}
+const typedVal = (f, x, n) => { x = Math.max(-VMAX, Math.min(VMAX, x)); if (f.step >= 1) x = Math.round(x / f.step) * f.step;   // typed: no range limit, whole numbers stay whole
+  if (n && DEFS[n.type] && DEFS[n.type].domain === "mesh" && f.step >= 1) x = Math.max(f.min, Math.min(f.max, x));   // mesh counts (segments…) keep their maximum: millions of vertices would freeze the page
+  return x; };
 function sliderMap(f) {
   const lo = f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max, step = f.step || 0.01;
   const snap = v => Math.max(f.min, Math.min(f.max, Math.round((v - lo) / step) * step + lo));
@@ -1922,8 +2290,9 @@ function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
   const commit = rebuild => { paramChanged(rebuild, n.id); if (!rebuild) syncAnimRows(true); };
   const nb = (lbl, val, min, max, st, tip, set) => { const w = document.createElement("label"); w.className = "af"; w.dataset.tip = tip;
-    w.innerHTML = `<span>${lbl}</span><input type="number" min="${min}" max="${max}" step="${st}" value="${numTxt(val, st)}" aria-label="${lbl}">`;
-    const inp = w.querySelector("input"); inp.onchange = () => { let x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(val, st); return; } x = Math.max(min, Math.min(max, x)); inp.value = numTxt(x, st); beginEdit(); val = x; set(x); commit(false); }; return w; };
+    w.innerHTML = `<span>${lbl}</span><input type="number" step="${st}" value="${numTxt(val, st)}" aria-label="${lbl}">`;
+    const inp = w.querySelector("input"); inp.onchange = () => { let x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(val, st); return; } x = Math.max(-VMAX, Math.min(VMAX, x)); if (st >= 1) x = Math.round(x / st) * st; if (numTxt(x, st) === numTxt(val, st)) { inp.value = numTxt(x, st); return; } inp.value = numTxt(x, st); beginEdit(); val = x; set(x); commit(false); };
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.onchange(); inp.select(); } }); return w; };
   const sel = (lbl, opts, val, tip, set) => { const w = document.createElement("label"); w.className = "af"; w.dataset.tip = tip;
     w.innerHTML = `<span>${lbl}</span><select aria-label="${lbl}">${opts.map(([v, t]) => `<option value="${v}">${t}</option>`).join("")}</select>`;
     const se = w.querySelector("select"); se.value = val; se.onchange = () => { beginEdit(); set(se.value); commit(true); }; return w; };
@@ -1994,9 +2363,9 @@ function buildRow(f, obj, n, onChange) {
   const label = typeof f.label === "function" ? f.label(obj) : f.label;
   if (f.t === "range") {
     row.className = "row"; const can = animOk(n, f, obj), isAnim = () => !!(can && n.anim && n.anim[f.k]);
-    const sm = sliderMap(f), v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def;
+    const v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sf = sliderField(f, v), sm = sliderMap(sf);
     const akey = can ? `<button class="akey${isAnim() ? " on" : ""}" aria-label="${isAnim() ? "Remove the animation of" : "Animate"} ${label}" aria-pressed="${isAnim()}" data-tip="${isAnim() ? "Animated (◆). Click to remove the animation: the setting goes back to its fixed value." : "Animate this setting over time (like the stopwatch in After Effects): oscillate, ping-pong, linear or keyframes."}">${isAnim() ? "◆" : "◇"}</button>` : "";
-    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" aria-label="${label}" min="${f.min}" max="${f.max}" step="${f.step}" value="${numTxt(v, f.step)}">`;
+    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
     const [r, num] = row.querySelectorAll("input"); paintRange(r);
     let newKey = false;
     const start = () => { if (!editing) { editing = true; beginEdit(); if (isAnim() && n.anim[f.k].mode === "keys" && playing) { playing = false; setPlayIcon(); } } };
@@ -2006,7 +2375,39 @@ function buildRow(f, obj, n, onChange) {
     r.addEventListener("pointerup", release); r.addEventListener("change", release);
     const set = x => { if (isAnim()) { if (animEdit(n, f.k, x)) newKey = true; } else obj[f.k] = x; };
     r.oninput = () => { start(); const x = sm.toVal(+r.value); set(x); num.value = numTxt(x, f.step); onChange(f); };
-    num.onchange = () => { beginEdit(); let x = num.value.trim() === "" ? NaN : +num.value; if (isNaN(x)) x = isAnim() ? animVal(n, f.k, f) : obj[f.k]; if (f.step >= 1) x = Math.round((x - f.min) / f.step) * f.step + f.min; x = Math.max(f.min, Math.min(f.max, x)); set(x); num.value = numTxt(x, f.step); r.value = sm.toPos(x); paintRange(r); onChange(f); if (newKey) { newKey = false; renderDrawer(); } };
+    let shown = num.value;   // what the box showed after the last commit (Enter then blur must not commit twice)
+    const commitNum = () => {
+      if (num.value === shown) return false;
+      beginEdit(); let x = num.value.trim() === "" ? NaN : +num.value; if (!Number.isFinite(x)) x = isAnim() ? animVal(n, f.k, f) : obj[f.k];
+      x = typedVal(f, x, n); set(x); num.value = shown = numTxt(x, f.step);
+      const nf = sliderField(f, x), widen = nf.min !== sf.min || nf.max !== sf.max;   // the slider follows the typed value
+      if (widen || newKey) { newKey = false; onChange(f, true); return true; }
+      r.value = sm.toPos(x); paintRange(r); onChange(f); return false;
+    };
+    num.onchange = () => { commitNum(); };
+    num.addEventListener("keydown", e => {   // Enter: apply and keep the new value selected, ready for the next try (Unreal / Substance)
+      if (e.key !== "Enter") return; e.preventDefault();
+      const rebuilt = commitNum();
+      const again = () => { const el = document.getElementById(id + "_n"); if (el) { el.focus(); el.select(); } };
+      if (rebuilt) requestAnimationFrame(again); else num.select();
+    });
+    /* drag the label left / right to scrub the value (Shift = fine), like Unreal and Substance; past the slider's range when needed */
+    const lab = row.querySelector("label.scrub");
+    if (n && n.p === obj && P.kind !== "mesh" && DEFS[n.type] && DEFS[n.type].params.includes(f) || (n && n.p === obj && P.kind !== "mesh" && (n.expose || []).includes(f.k))) {   // right-click the name: pin it to Quick controls
+      lab.addEventListener("contextmenu", e => { e.preventDefault(); toggleExpose(n, f.k); });
+      if ((n.expose || []).includes(f.k)) row.classList.add("exposed"); }
+    lab.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return; const x0 = e.clientX, v0 = isAnim() ? animVal(n, f.k, f) : +obj[f.k]; let moved = false;
+      const per = (sf.max - sf.min) / 160;
+      lab.setPointerCapture(e.pointerId);
+      const mv = ev => { const dx = ev.clientX - x0; if (!moved && Math.abs(dx) < 3) return; if (!moved) { moved = true; start(); }
+        let x = v0 + dx * per * (ev.shiftKey ? 0.1 : 1); x = f.step >= 1 ? Math.round(x / f.step) * f.step : Math.round(x / (f.step || 0.01)) * (f.step || 0.01);
+        x = typedVal(f, x, n); set(x); num.value = shown = numTxt(x, f.step); r.value = sm.toPos(x); paintRange(r); onChange(f); };
+      const up = () => { lab.removeEventListener("pointermove", mv); lab.removeEventListener("pointerup", up); lab.removeEventListener("pointercancel", up);
+        if (moved) { release(); const nf = sliderField(f, +obj[f.k]); if (nf.min !== sf.min || nf.max !== sf.max) onChange(f, true); } };
+      lab.addEventListener("pointermove", mv); lab.addEventListener("pointerup", up); lab.addEventListener("pointercancel", up);
+      lab.addEventListener("click", ev => { if (moved) { ev.preventDefault(); ev.stopPropagation(); } }, { capture: true, once: true });
+    });
     if (can) {
       row.querySelector(".akey").onclick = () => {
         beginEdit();
@@ -2059,7 +2460,12 @@ function rampEditor(n) {
   Object.entries(RAMPS).forEach(([k, r]) => { const b = document.createElement("button"); b.title = k[0].toUpperCase() + k.slice(1) + " ramp"; b.setAttribute("aria-label", k + " ramp");
     b.style.background = "linear-gradient(90deg," + r.map(s => `${s[1]} ${s[0] * 100}%`).join(",") + ")";
     b.onclick = () => { beginEdit(); n.p.ramp = r.map(s => s.slice()); paramChanged(true, n.id); }; pr.appendChild(b); });
-  act.appendChild(add); act.appendChild(pr); wrap.appendChild(act);
+  const dl = document.createElement("button"); dl.className = "btn"; dl.textContent = "⇩ 256×1";
+  dl.dataset.tip = "Save this ramp as a 256×1 PNG strip, for gradient mapping in an Unreal material (export the flipbook in grayscale, then sample this strip with the gray value as U; set the texture to Clamp).";
+  dl.onclick = async () => offer(fileBase().replace(/(_\d+x\d+)?$/, "") + "_Ramp.png", await rampPNG(stops));
+  const rev = document.createElement("button"); rev.className = "btn"; rev.textContent = "⇄"; rev.dataset.tip = "Reverse the ramp (dark ↔ bright).";
+  rev.onclick = () => { beginEdit(); n.p.ramp = stops.map(s => [Math.round((1 - s[0]) * 1000) / 1000, s[1]]).sort((a, b) => a[0] - b[0]); paramChanged(true, n.id); };
+  act.appendChild(add); act.appendChild(rev); act.appendChild(dl); act.appendChild(pr); wrap.appendChild(act);
   return wrap;
 }
 function section(title, open, rows) {
@@ -2068,21 +2474,37 @@ function section(title, open, rows) {
   rows.forEach(r => body.appendChild(r)); d.appendChild(body); return d;
 }
 function hintEl(html) { const h = document.createElement("div"); h.className = "hint"; h.innerHTML = html; return h; }
-function renderDrawer() { renderDrawerBody(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
+function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
 function renderDrawerBody() {
   const dr = $("drawer"); animRows = []; animRowsKey = "";
   if (sel.size !== 1) { dr.hidden = true; return; }
-  const n = node([...sel][0]); if (!n) { dr.hidden = true; return; }
+  const n = node([...sel][0]); if (!n || n.type === "reroute") { dr.hidden = true; return; }
   const d = DEFS[n.type]; dr.hidden = false;
-  dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = d.title; $("dDesc").textContent = d.desc;
+  dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = nodeTitle(n); $("dDesc").textContent = d.desc;
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
+  if (n.bypass) { const bn = document.createElement("div"); bn.className = "bypbar"; bn.innerHTML = `<span>Bypassed: the first input goes straight through.</span><button class="btn">Turn back on</button>`; bn.querySelector("button").onclick = () => bypassSel(); box.appendChild(bn); }
   const onChange = (f, rebuild) => { paramChanged(rebuild, n.id); if (rebuild) return; refreshPinLabels(n); };
-  const rows = d.params.filter(f => f.t !== "ramp" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
+  const rows = d.params.filter(f => f.t !== "ramp" && f.k !== "oname" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
   if (n.type === "output") {
+    const outs = texOutputs(), nameF = d.params.find(f => f.k === "oname");
+    const orow = [fieldRow(nameF, n.p, n, () => { paramChanged(false, n.id); renderNodes(); })], oin = orow[0].querySelector("input");
+    if (oin) oin.placeholder = "Auto: " + (n.p.alphaMode === "normal" ? "N" : n.p.alphaMode === "gray" ? "M" : "Color");
+    orow.push(hintEl(outs.length > 1 ? `This graph has <b>${outs.length} outputs</b>. ${outputNode() === n ? "This one is <b>shown</b> in the result views." : "Click or double-click an output to show it."} Export saves them all: <code>…_${outSuffix(n).replace(/[<>&]/g, "")}.png</code> for this one.`
+      : `Need a mask <b>and</b> its normal map from the same graph? Add a second <b>${outTitle()}</b> (right-click → Output) and plug it too: Export saves both, like Substance Designer.`));
+    box.appendChild(section("Output", true, orow));
     box.appendChild(section("Final levels", true, rows.filter((_, i) => i < 5).concat([hintEl("Bring the two thresholds close together for a <b>sharp</b> edge. <b>Edge fade</b> keeps each frame empty along its border so frames don't bleed into each other with mipmaps.")])));
     box.appendChild(section("Color and alpha", true, rows.slice(5).concat([fieldRow({ t: "ramp", tip: "The color ramp (gradient map): dark values take the left color, bright values the right one. Click a dot to change a color." }, n.p, n, onChange), hintEl("<b>Hard alpha</b>: opaque cut-out (toon look). <b>Grayscale</b>: you color it later in Unreal. Plug the <b>Alpha</b> input to drive transparency separately.")])));
     const pj = [fieldRow({ k: "name", t: "text", label: "Name", tip: "Project name. It is also used for the exported file name." }, P, null, () => schedulePersist())];
     if (isImg()) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
+    if (P.vary && !isImg()) {   // Random atlas: every cell is its own variation, the engine picks one at random per particle
+      const vcb = () => { version++; markDown(null); schedulePersist(); };
+      box.appendChild(section("Random atlas", true, [
+        hintEl("<b>Random atlas</b>: every cell is a <b>separate variation</b> of the same effect (new random seed per cell), not a step of an animation. In Unreal, each particle picks one cell at random: <code>Sub UV Animation Mode: Random</code>, or a <code>Particle Random</code> into the SubUV index in the material."),
+        fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "The moment of the animation shown in every cell, from 0 (start) to 1 (end). For a one-shot effect, pick the moment where it looks best." }, P, null, vcb),
+        fieldRow({ k: "varyMoment", t: "range", label: "Moment spread", min: 0, max: 1, step: 0.01, tip: "Each cell is also taken at its own random moment around Moment. 0 = all cells at the same moment (only the seed changes). Useful for graphs without a Seed: smoke puffs, noise that moves." }, P, null, vcb),
+        fieldRow({ k: "varyTurn", t: "check", label: "Random turn / flip", tip: "Turns or mirrors each cell (quarter turns, flips), so the same shape points another way: electric arcs, cracks, sparks look far more varied. The first cell stays as drawn. Ignored for normal maps." }, P, null, vcb),
+        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb)]));
+    }
     const seamCb = () => { version++; markDown(null); schedulePersist(); renderDrawer(); };
     pj.push(fieldRow({ k: "seam", t: "select", label: "Seamless", opts: [["off", "Off"], ["wrap", "Tileable graph"], ["blend", "Blend edges"]], tip: "Makes every frame tile without a visible seam (the right edge continues on the left, the top on the bottom). Tileable graph: filters and particles wrap around the edges and Edge fade is turned off: perfect for graphs made of Noise, Voronoi, Grid… (true seamless, nothing blended). Blend edges: works with anything (shapes, splashes, rotations): the borders are cross-faded with the frame shifted by half, like Photoshop's Offset trick. Flipbook: each frame tiles on itself (never onto its neighbour), great for animated noise used as distortion, panning masks or erosion in Niagara. For sprite flipbooks (fire, impacts) keep Off." }, P, null, seamCb));
     if (P.seam === "blend") pj.push(fieldRow({ k: "seamStyle", t: "select", label: "Blend style", opts: [["sharp", "Sharp (height blend)"], ["soft", "Soft (cross-fade)"]], tip: "Sharp: inside the blend zone the brighter part wins, like a height blend in an Unreal material: shapes and drops stay crisp, no see-through ghosts. Soft: a plain cross-fade, smoother on noise and clouds but shapes look doubled." }, P, null, seamCb));
@@ -2090,7 +2512,7 @@ function renderDrawerBody() {
     if (P.seam !== "off") pj.push(fieldRow({ k: "seamTile", t: "check", label: "Preview 2×2", tip: "Shows the result tiled 2 × 2 in the preview, to check that no seam is visible." }, P, null, seamCb));
     box.appendChild(section("Project", true, pj));
     const ue = document.createElement("div"); ue.className = "ue"; const { W, H } = sheetDims();
-    ue.innerHTML = isImg() ? `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> · <code>${fileBase()}.png</code></span><span>Use it like any texture: <code>Texture Sample</code> node in a material.</span>` : `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> (export size may differ) · <code>${fileBase()}.png</code></span><span>Niagara: Sprite Renderer → <code>Sub Image Size ${GC()} × ${GR()}</code> + <code>Sub UV Animation</code> module</span><span>Material: <code>Flipbook</code> or <code>Particle SubUV</code> node</span>`;
+    ue.innerHTML = isImg() ? `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> · <code>${fileBase()}.png</code></span><span>Use it like any texture: <code>Texture Sample</code> node in a material.</span>` : `<b>Import into Unreal</b><span>Texture <code>${W}×${H}</code> (export size may differ) · <code>${fileBase()}.png</code></span><span>Niagara: Sprite Renderer → <code>Sub Image Size ${GC()} × ${GR()}</code> + <code>Sub UV Animation</code> module${P.vary ? ` in <code>Random</code> mode (one cell per particle, Change Image Every 0 = keep it its whole life)` : ""}</span><span>Material: ${P.vary ? `<code>Particle SubUV</code> node, or <code>Flipbook</code> with a <code>Particle Random</code> × ${frameCount()} (floor) as the frame` : `<code>Flipbook</code> or <code>Particle SubUV</code> node`}</span>`;
     if (AF.pack) AF.pack.decorateUe(ue);   // packed mask: sRGB off, Masks, R = … G = …
     box.appendChild(ue);
   } else {
@@ -2174,7 +2596,9 @@ let meshTlKey = "";
 function tick(ts) {
   const dt = ts - lastTs; lastTs = ts;
   if (dt > 40) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
-  if (playing && ts - lastTick >= 1000 / Math.max(1, P.fps)) { lastTick = ts; frame = (frame + 1) % nFrames(); }
+  if (playing && ts - lastTick >= 1000 / Math.max(1, P.fps)) { lastTick = ts; const nf = nFrames();
+    if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
+    else frame = (frame + 1) % nf; }
   syncAnimRows(false);
   if (P.kind === "mesh") {
     if (infoVer !== version) { infoVer = version; updateInfo(); }
@@ -2212,13 +2636,154 @@ function updateInfo() {
   $("pvInfo").textContent = `${P.cell}px · ${lastSS}×`;   // fps lives in the timeline
   $("shInfo").textContent = `${GC()}×${GR()} · ${W}×${H}`;
   const out = outputNode(), comp = out && (out.p.alphaMode === "gray" || (AF.pack && AF.pack.isPacked())) ? "Masks (no sRGB)" : out && out.p.alphaMode === "normal" ? "Normalmap" : "Default (BC7)";
-  $("ueLine").innerHTML = isImg() ? `Unreal: <code>single texture</code> <code>${comp}</code>` : `Unreal: <code>Sub Image Size ${GC()} × ${GR()}</code> <code>${frameCount()} frames</code> <code>${comp}</code>`;
-  $("shTitle").textContent = isImg() ? "Image" : "Flipbook";
+  $("ueLine").innerHTML = isImg() ? `Unreal: <code>single texture</code> <code>${comp}</code>` : `Unreal: <code>Sub Image Size ${GC()} × ${GR()}</code> <code>${frameCount()} ${P.vary ? "variations · Sub UV Random" : "frames"}</code> <code>${comp}</code>`;
+  $("shTitle").textContent = isImg() ? "Image" : P.vary ? "Random atlas" : "Flipbook · Sequence";
   $("fcount").hidden = false; $("fps").hidden = isImg(); $("fpsLabel").hidden = isImg(); $("gridToggle").hidden = frameCount() <= 1;
 }
 
 /* ======================= Barre du haut ======================= */
-function fillSelect(s, items, val) { s.innerHTML = items.map(([v, t]) => `<option value="${v}">${t}</option>`).join(""); if (val != null) s.value = val; }
+function fillSelect(s, items, val) { s.innerHTML = items.map(([v, t, dis]) => `<option value="${escH(v)}"${dis ? " disabled" : ""}>${escH(t)}</option>`).join(""); if (val != null) s.value = val; }
+/* ---- My presets: the current graph saved in this browser, per tab (Substance-style user library) ---- */
+const MYKEY = "atelier-flipbook-mypresets-v1";
+const tabKind = () => P.kind === "mesh" ? "mesh" : isImg() ? "image" : "flipbook";
+function myPresets() { try { const a = JSON.parse(localStorage.getItem(MYKEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function myPresetsSave(a) { try { localStorage.setItem(MYKEY, JSON.stringify(a)); return true; } catch (e) { toast("Browser storage is full: delete a preset or remove imported images first."); return false; } }
+function myPresetItems() { const k = tabKind(), mine = myPresets().map((p, i) => [p, i]).filter(([p]) => p.kind === k);
+  return [["", "──── My presets ────", 1], ...mine.map(([p, i]) => ["my:" + i, "★ " + p.name]), ["my:save", "＋ Save current graph as a preset…"], ...(mine.length ? [["my:manage", "Manage my presets…"]] : [])]; }
+function myPresetDialog(manage) { const m = document.createElement("div"); m.className = "modal";
+  const draw = () => { const k = tabKind(), all = myPresets();
+    m.innerHTML = `<div class="box mypre"><b>${manage ? "My presets" : "Save as my preset"}</b><p class="hint">${manage ? "Presets live in this browser, per tab. Rename or delete them here; Save (top bar) still gives you a .json file to keep." : "Saves the graph of this tab (nodes, settings, grid, output options) in this browser. It then shows in the preset menu under ★ My presets."}</p>
+    ${manage ? all.map((p, i) => p.kind !== k ? "" : `<div class="mprow"><input data-i="${i}" value="${escH(p.name)}" aria-label="Preset name"><span class="hint">${new Date(p.at || 0).toLocaleDateString()}</span><button class="btn" data-del="${i}">Delete</button></div>`).join("")
+      : `<input id="myName" value="${escH(P.name && !/^(Empty|New)/.test(P.name) ? P.name : "My " + (k === "image" ? "texture" : k))}" aria-label="Preset name">`}
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" data-x>${manage ? "Done" : "Cancel"}</button>${manage ? "" : `<button class="btn primary" data-ok>Save preset</button>`}</div></div>`;
+    const ok = m.querySelector("[data-ok]"), nm = m.querySelector("#myName");
+    if (nm) { requestAnimationFrame(() => { nm.focus(); nm.select(); }); nm.onkeydown = e => { if (e.key === "Enter") ok.click(); if (e.key === "Escape") m.remove(); e.stopPropagation(); }; }
+    if (ok) ok.onclick = () => { const name = nm.value.trim().slice(0, 60) || "My preset", a = myPresets();
+      const data = k === "mesh" ? { nodes: P.nodes, links: P.links } : Object.assign({}, P, { other: undefined, frames: P.frames });
+      const rec = { kind: k, name, at: Date.now(), data: JSON.parse(JSON.stringify(data)) }, j = a.findIndex(p => p.kind === k && p.name === name);
+      if (j >= 0) a[j] = rec; else a.push(rec);
+      if (myPresetsSave(a)) { m.remove(); syncTop(); toast((j >= 0 ? "Preset updated: " : "Preset saved: ") + name); } };
+    m.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const a = myPresets(); a.splice(+b.dataset.del, 1); myPresetsSave(a); syncTop(); if (!a.some(p => p.kind === k)) m.remove(); else draw(); });
+    m.querySelectorAll(".mprow input").forEach(inp => { inp.onkeydown = e => e.stopPropagation(); inp.onchange = () => { const a = myPresets(), p = a[+inp.dataset.i]; if (p) { p.name = inp.value.trim().slice(0, 60) || p.name; myPresetsSave(a); syncTop(); } }; });
+    m.querySelector("[data-x]").onclick = () => m.remove(); };
+  m.onclick = e => { if (e.target === m) m.remove(); }; draw(); document.body.appendChild(m); }
+
+/* Library (Shift+L): the examples of the current tab as cards with a preview, a search box and categories (IlluGen-style browser).
+   Previews are captured from the Combined result the first time each example is shown, and kept in this browser. */
+const LIBKEY = "atelier-flipbook-libthumbs-v1";
+const LIBCATS = [["all", "All"], ["anime", "Anime & UI", /anime|speed line|manga|cooldown|clock wipe|\bui\b/i], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat|muzzle/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam|tornado|wind|whirl/i],
+  ["energy", "Energy", /energy|lightning|laser|beam|electric|plasma|bolt|\barc\b|helix|comet|trail|glow/i], ["magic", "Magic", /magic|spark|portal|vortex|orb|rune|swirl|glyph|petal|shuriken|heal|aura|star|arcane/i],
+  ["impact", "Impacts", /impact|slash|crack|hit|ground|shock|burst|blast|decal|crescent|spin/i], ["water", "Water & ice", /water|caustic|splash|liquid|drop|ripple|ice|frost|blood|wave|rain|snow|bubble|puddle/i],
+  ["surface", "Surfaces", /paver|brick|stone|scratch|rock|wood|metal|tile|erosion|terrain|flood|normal map/i],
+  ["mine", "My presets"]];
+let libThumbs = null;
+const libLoad = () => { if (!libThumbs) { try { libThumbs = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) { libThumbs = {}; } } return libThumbs; };
+const FAVKEY = "atelier-flipbook-lib-favs";
+const libFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(FAVKEY) || "[]")); } catch (e) { return new Set(); } };
+const libFavToggle = k => { const f = libFavs(); f.has(k) ? f.delete(k) : f.add(k); try { localStorage.setItem(FAVKEY, JSON.stringify([...f])); } catch (e) {} };
+const libSave = () => { try { localStorage.setItem(LIBKEY, JSON.stringify(libThumbs || {})); } catch (e) { /* full: keep the ones we have */ } };
+function libItems() {
+  const k = tabKind(), texP = AF.texturePresets || {}, out = [];
+  if (k === "mesh") Object.keys(AF.meshPresets).forEach(x => out.push({ key: "mesh:" + x, name: AF.meshPresets[x]().name }));
+  else if (k === "image") { Object.keys(texP).forEach(x => out.push({ key: "tex:" + x, name: texP[x]().name })); out.push({ key: "texture", name: PRESETS.texture().name }); }
+  else Object.keys(PRESETS).filter(x => x !== "texture").forEach(x => out.push({ key: x, name: PRESETS[x]().name }));
+  myPresets().forEach((p, i) => { if (p.kind === k) out.push({ key: "my:" + i, name: p.name, mine: true }); });
+  out.forEach(it => { const c = LIBCATS.find(c => c[2] && c[2].test(it.name + " " + it.key)); it.cat = it.mine ? "mine" : c ? c[0] : "other"; });
+  return out;
+}
+let libPending = null;   // key of the example just loaded from the Library: its preview is captured once it has rendered
+function libCaptureSoon(key) {
+  if (P.kind === "mesh" || /^my:/.test(key)) return;
+  libPending = key; const t0 = performance.now();
+  const tick = () => { if (libPending !== key) return;
+    const ready = !mainPending && cellVer.length && cellVer.every(v => v === version);
+    if ((ready && performance.now() - t0 > 900) || performance.now() - t0 > 7000) { libPending = null;
+      try { const c = document.createElement("canvas"); c.width = c.height = 128; c.getContext("2d").drawImage(pv, 0, 0, 128, 128);
+        libLoad()[key] = c.toDataURL("image/webp", 0.8); libSave(); } catch (e) {}
+      return; }
+    setTimeout(tick, 150); };
+  setTimeout(tick, 150);
+}
+/* Shift+R: a new random seed on every selected node that has one (or on the whole graph when nothing is selected) */
+function reseedSel() {
+  const ns = (sel.size ? [...sel].map(node) : P.nodes).filter(n => n && DEFS[n.type] && DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)));
+  if (!ns.length) return toast("No seed to change here.");
+  beginEdit(); ns.forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); }));
+  ns.forEach(m => markDown(m.id)); paramChanged(true); toast(`New seed on ${ns.length} node${ns.length > 1 ? "s" : ""} (Ctrl+Z to undo).`);
+}
+/* Variations explorer (Shift+V, IlluGen-style): 8 random takes on the selected node (new seed + its sliders nudged), rendered side by side; click one to keep it */
+function openVariations() {
+  if (document.querySelector(".modal .lib")) return;
+  if (P.kind === "mesh") return toast("Variations work in the Flipbook and Texture tabs.");
+  const n = sel.size === 1 ? node([...sel][0]) : null;
+  const ranges = n ? DEFS[n.type].params.filter(pf => pf.t === "range" && (!pf.when || pf.when(n.p))) : [];
+  if (!n || !ranges.length) return toast("Select one node with sliders, then Shift+V to explore variations of it.");
+  const orig = JSON.parse(JSON.stringify(n.p)); let amt = 0.25, busy = 0, takes = [];
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box lib vars" role="dialog" aria-label="Variations"><div class="lhead"><b>Variations · ${escH(DEFS[n.type].title)}</b><span style="flex:1"></span><label data-tip="Leaves whole-number sliders (counts, rows, points…) as they are, so only the look changes, not the layout."><input type="checkbox" data-keep checked> Keep counts</label><label>Amount <input type="range" min="0.05" max="0.8" step="0.05" value="${amt}" aria-label="How far the variations go"></label><button class="btn" data-sh>Shuffle</button></div>
+    <div class="lgrid"></div><div class="lfoot"><span class="hint">Each card is a new seed with this node's sliders nudged. Click one to keep it (Ctrl+Z brings the old one back). Card 1 is the current setting.</span><button class="btn" data-x>Close</button></div></div>`;
+  const grid = m.querySelector(".lgrid"), amtIn = m.querySelector("input[type=range]"), keepIn = m.querySelector("[data-keep]");
+  const snapPv = () => { const c = document.createElement("canvas"); c.width = c.height = 200; const g = c.getContext("2d"), src = sh.width ? sh : pv;   // the whole sheet: every frame of a one-shot shows
+    const k = Math.min(200 / src.width, 200 / src.height), w = src.width * k, h = src.height * k; g.drawImage(src, (200 - w) / 2, (200 - h) / 2, w, h); return c.toDataURL("image/webp", 0.85); };
+  const waitReady = () => new Promise(r => { const t0 = performance.now(); const w = () => { const ok = !mainPending && cellVer.length && cellVer.every(v => v === version); if ((ok && performance.now() - t0 > 350) || performance.now() - t0 > 6000) r(); else setTimeout(w, 90); }; setTimeout(w, 120); });
+  const make = () => { const v = JSON.parse(JSON.stringify(orig));
+    ranges.forEach(pf => { const lo = pf.min, hi = pf.max, st = pf.step || 0.01;
+      if (/^seed$/i.test(pf.k)) { v[pf.k] = Math.floor(lo + Math.random() * (hi - lo + 1)); return; }
+      if (keepIn.checked && st >= 1) return;   // counts stay: only the look changes
+      const cur = +(v[pf.k] != null ? v[pf.k] : pf.def); let x = cur + (Math.random() * 2 - 1) * amt * (hi - lo);
+      x = Math.min(hi, Math.max(lo, x)); v[pf.k] = +(Math.round(x / st) * st).toFixed(4); });
+    return v; };
+  const run = async () => { const my = ++busy; takes = [JSON.parse(JSON.stringify(orig))]; for (let i = 1; i < 8; i++) takes.push(make());
+    grid.innerHTML = takes.map((t, i) => `<button class="lcard${i ? "" : " cur"}" data-i="${i}"><span class="lth">${i + 1}</span><span class="lname">${i ? "Take " + (i + 1) : "Current"}</span></button>`).join("");
+    grid.querySelectorAll(".lcard").forEach(b => b.onclick = () => { const t = takes[+b.dataset.i]; busy++; m.remove(); beginEdit(); n.p = JSON.parse(JSON.stringify(t)); paramChanged(true, n.id); toast(+b.dataset.i ? "Variation kept. Ctrl+Z brings the old one back." : "Kept the current setting."); });
+    for (let i = 0; i < takes.length; i++) { if (my !== busy) return;
+      n.p = JSON.parse(JSON.stringify(takes[i])); paramChanged(false, n.id); await waitReady(); if (my !== busy) return;
+      const th = grid.querySelector(`[data-i="${i}"] .lth`); if (th) { try { th.innerHTML = `<img alt="" src="${snapPv()}">`; } catch (e) {} } }
+    n.p = JSON.parse(JSON.stringify(orig)); paramChanged(false, n.id); };
+  const close = () => { if (!m.isConnected) return; busy++; m.remove(); n.p = JSON.parse(JSON.stringify(orig)); paramChanged(true, n.id); };
+  amtIn.oninput = () => { amt = +amtIn.value; }; amtIn.onchange = () => run(); keepIn.onchange = () => run();
+  m.querySelector("[data-sh]").onclick = () => run(); m.querySelector("[data-x]").onclick = close;
+  m.onclick = e => { if (e.target === m) close(); }; m.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") close(); };
+  document.body.appendChild(m); m.querySelector("[data-sh]").focus(); run();
+}
+function libLoadKey(key) { const s = $("preset"); s.value = key; if (s.value !== key) { const o = document.createElement("option"); o.value = key; s.appendChild(o); s.value = key; } s.dispatchEvent(new Event("change")); }
+function openLibrary() {
+  if (document.querySelector(".modal .lib")) return;
+  const m = document.createElement("div"); m.className = "modal"; let cat = "all", q = "";
+  m.innerHTML = `<div class="box lib" role="dialog" aria-label="Library"><div class="lhead"><b>Library · ${tabKind() === "mesh" ? "Mesh" : tabKind() === "image" ? "Texture" : "Flipbook"}</b><input type="search" id="libQ" placeholder="Search: fire, smoke, ring, tileable…" aria-label="Search the examples" autocomplete="off"></div>
+    <div class="chips"></div><div class="lgrid"></div>
+    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews appear once an example has been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
+  const grid = m.querySelector(".lgrid"), chips = m.querySelector(".chips"), qi = m.querySelector("#libQ");
+  const draw = () => { const all = libItems(), th = libLoad();
+    const used = new Set(all.map(i => i.cat));
+    const favs = libFavs();
+    chips.innerHTML = [["fav", "★ Favorites"]].filter(() => all.some(i => favs.has(i.key))).concat(LIBCATS.filter(c => c[0] === "all" || used.has(c[0]))).concat(used.has("other") ? [["other", "Other"]] : []).map(c => `<button class="chip" data-c="${c[0]}" aria-pressed="${c[0] === cat}">${c[1]}</button>`).join("");
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    const list = all.filter(i => (cat === "all" || i.cat === cat || (cat === "fav" && favs.has(i.key))) && words.every(w => (i.name + " " + i.key + " " + ((LIBCATS.find(c => c[0] === i.cat) || [0, ""])[1])).toLowerCase().includes(w)));
+    grid.innerHTML = list.length ? list.map(i => { const t = th[i.key], ini = escH(i.name.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase());
+      return `<button class="lcard" data-k="${escH(i.key)}"><span class="lfav${favs.has(i.key) ? " on" : ""}" data-fav="${escH(i.key)}" role="button" aria-label="Favorite" title="Add to / remove from favorites">★</span><span class="lth">${t ? `<img alt="" src="${t}">` : ini}</span><span class="lname">${escH(i.name)}</span><span class="ltag">${escH((LIBCATS.find(c => c[0] === i.cat) || [0, "Other"])[1])}</span></button>`; }).join("")
+      : `<p class="hint">Nothing matches “${escH(q)}”.</p>`;
+    chips.querySelectorAll(".chip").forEach(b => b.onclick = () => { cat = b.dataset.c; draw(); });
+    grid.querySelectorAll(".lcard").forEach(b => b.onclick = e => { const f = e.target.closest("[data-fav]"); if (f) { e.stopPropagation(); libFavToggle(f.dataset.fav); draw(); return; } m.remove(); libLoadKey(b.dataset.k); });
+  };
+  qi.oninput = () => { q = qi.value; draw(); };
+  qi.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") m.remove(); if (e.key === "Enter") { const b = grid.querySelector(".lcard"); if (b) b.click(); } };
+  m.onkeydown = e => { if (e.key === "Escape") m.remove(); };
+  m.querySelector("[data-x]").onclick = () => m.remove();
+  const gen = m.querySelector("[data-gen]");
+  if (gen) gen.onclick = async () => {
+    const todo = libItems().filter(i => !i.mine && !libLoad()[i.key]); if (!todo.length) { toast("Every example already has a preview."); return; }
+    const keep = snap(), histLen = hist.length; gen.disabled = true;
+    for (let i = 0; i < todo.length; i++) { gen.textContent = `Preview ${i + 1} / ${todo.length}…`;
+      libLoadKey(todo[i].key); await new Promise(r => { const w = () => libPending === todo[i].key ? setTimeout(w, 120) : r(); setTimeout(w, 200); }); draw(); }
+    restore(keep); hist.length = Math.min(hist.length, histLen); redo.length = 0; gen.textContent = "Make all previews"; gen.disabled = false; toast("Previews ready. Your graph is back.");
+  };
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  draw(); document.body.appendChild(m); requestAnimationFrame(() => qi.focus());
+}
+function loadMyPreset(i) { const p = myPresets()[i]; if (!p) return;
+  if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
+  loadProject(Object.assign(JSON.parse(JSON.stringify(p.data)), { other: P.other, name: p.name }), "Preset loaded: " + p.name); }
 Object.entries(AF.flipbookPresets || {}).forEach(([k, f]) => { if (!PRESETS[k]) PRESETS[k] = () => Object.assign({ cols: 8, rows: 8, cell: 512, mode: "loop", fps: 30, quality: 2 }, f()); });   // presets from modules (Flipbook tab)
 fillSelect($("preset"), [["", "Load an example…"], ...Object.keys(PRESETS).map(k => [k, PRESETS[k]().name])], "");
 const GRID = [1,2,3,4,5,6,7,8,10,12,16].map(n => [String(n), String(n)]);
@@ -2230,15 +2795,16 @@ function syncTop() {
   const texP = AF.texturePresets || {};
   fillSelect($("preset"), [["", "Load an example…"], ...(mesh ? Object.keys(AF.meshPresets).map(k => ["mesh:" + k, AF.meshPresets[k]().name])
     : isImg() ? [...Object.keys(texP).map(k => ["tex:" + k, texP[k]().name]), ["texture", PRESETS.texture().name]]
-    : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name]))], "");
-  $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
+    : Object.keys(PRESETS).filter(k => k !== "texture").map(k => [k, PRESETS[k]().name])), ...myPresetItems()], "");
+  $("gridGroup").hidden = isImg() || mesh; $("modeGroup").hidden = isImg() || mesh; $("cols").value = P.cols; $("rows").value = P.rows; $("cell").value = P.cell; $("mode").value = P.vary ? "vary" : P.mode; $("fps").value = P.fps; $("quality").value = P.quality; }
 function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX) && P.cell > 64) P.cell /= 2; }
-$("preset").onchange = e => { const k = e.target.value; if (!k) return;
+$("preset").onchange = e => { const k = e.target.value; if (!k) return; if (!k.startsWith("my:")) libCaptureSoon(k);
+  if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
-  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
+  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
-$("mode").onchange = e => { beginEdit(); P.mode = e.target.value; paramChanged(true); };
+$("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };
 $("quality").onchange = e => { P.quality = +e.target.value; version++; schedulePersist(); if (effSS(P.quality) < P.quality) toast(`Smoothing limited to ${effSS(P.quality)}× for ${P.cell} px frames.`); };
 $("meshFrames").onchange = e => { beginEdit(); P.meshFrames = Math.max(2, Math.min(240, Math.round(+e.target.value) || 32)); e.target.value = P.meshFrames; frame = Math.min(frame, P.meshFrames - 1); version++; schedulePersist(); updateInfo(); renderDrawer(); };
 $("meshLoop").onchange = e => { beginEdit(); P.meshLoop = e.target.checked; version++; schedulePersist(); renderDrawer(); };
@@ -2252,6 +2818,8 @@ $("play").onclick = () => { playing = !playing; setPlayIcon(); };
 sh.addEventListener("click", e => { const r = sh.getBoundingClientRect(); const c = Math.floor((e.clientX - r.left) / r.width * GC()), w = Math.floor((e.clientY - r.top) / r.height * GR()); frame = Math.max(0, Math.min(frameCount() - 1, w * GC() + c)); playing = false; setPlayIcon(); });
 $("undo").onclick = undo;
 $("fitBtn").onclick = () => fitAll(false);
+$("mapBtn").onclick = () => toggleMinimap();
+$("libBtn").onclick = () => openLibrary();
 $("addNodeBtn").onclick = () => { const r = graph.getBoundingClientRect(), free = r.width - ($("drawer").hidden ? 0 : 330);
   openSearch(r.left + free / 2 - 140, r.top + 70, null); searchState.at = toWorld(r.left + free / 2 - 90 * view.z, r.top + r.height / 2 - 60 * view.z); };   // the new node lands in the middle of the view, not under the menu
 $("helpBtn").onclick = showHelp;
@@ -2260,11 +2828,12 @@ function showHelp() {
   const m = document.createElement("div"); m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Shortcuts");
   m.innerHTML = `<div class="box"><b style="font-size:15px">Shortcuts (same as Unreal's Material Editor)</b><div class="keys">
   <div class="h">Graph</div>
-  <kbd>Right-click</kbd><span>Search and add a node (type its name, ↑ ↓ then Enter)</span>
+  <kbd>Right-click / Tab</kbd><span>Search and add a node (type its name, ↑ ↓ then Enter)</span>
   <kbd>Right-drag</kbd><span>Pan around the graph (or middle mouse button)</span>
   <kbd>Mouse wheel</kbd><span>Zoom toward the cursor</span>
   <kbd>Drag a pin</kbd><span>Create a link. No need to aim perfectly: the nearest pin lights up and receives it. Dropping on empty space opens the search and connects the new node</span>
   <kbd>Alt + click wire</kbd><span>Delete this wire</span>
+  <kbd>Double-click wire</kbd><span>Add a reroute dot (drag it to bend the wire)</span>
   <kbd>Alt + click pin</kbd><span>Break every link of this pin</span>
   <kbd>Ctrl + drag pin</kbd><span>Move an existing link</span>
   <kbd>Drag on empty space</kbd><span>Box selection (Ctrl or Shift to add)</span>
@@ -2275,8 +2844,18 @@ function showHelp() {
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
+  <kbd>Ctrl + F</kbd><span>Find a node or a frame in the graph (Enter: next match)</span>
+  <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
+  <kbd>Shift + V</kbd><span>Variations: 8 random takes on the selected node, click one to keep it</span>
+  <kbd>Shift + R</kbd><span>New random seed on the selected nodes (or on the whole graph)</span>
+  <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>
   <kbd>Q</kbd><span>Straighten the selection's links</span>
-  <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)</span>
+  <kbd>Shift + W / A / S / D</kbd><span>Align the selected nodes: top, left, bottom, right edges (right-click also spreads them evenly)</span>
+  <kbd>Right-click a setting's name</kbd><span>Pin it to Quick controls (top left of the graph): your key settings from every node in one place, like Substance's exposed parameters</span>
+  <kbd>Ctrl+B</kbd><span>Bypass the selected nodes: their first input goes straight through, to compare with and without them (again to turn back on)</span>
+  <kbd>C</kbd><span>Put the selection in a frame (drag its title bar to move everything inside, double-click it to rename)</span>
+  <kbd>Drop a node on a wire</kbd><span>A node with no links is inserted on the wire it is dropped on</span>
+  <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)${P.kind === "texture" ? ". On an output: show that output (a graph can have several, like a mask and its normal map)" : ""}</span>
   <kbd>Space</kbd><span>Play / pause</span>
   <div class="h">App</div>
   <kbd>Ctrl+S</kbd><span>Save the project (.json)</span>
@@ -2319,6 +2898,7 @@ document.addEventListener("scroll", hideTip, true);
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(b) { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 function chunk(type, data) { const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer); dv.setUint32(0, data.length); for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i); out.set(data, 8); dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length))); return out; }
+function rampPNG(stops) { const d = new Uint8Array(256 * 4); for (let i = 0; i < 256; i++) { const c = rampAt(stops, i / 255); d.set([c[0], c[1], c[2], 255], i * 4); } return encodePNG(256, 1, d, false); }
 async function encodePNG(w, h, rgba, bottomUp) {
   const stride = w * 4 + 1, raw = new Uint8Array(stride * h);
   for (let y = 0; y < h; y++) { const sy = bottomUp ? h - 1 - y : y; raw.set(rgba.subarray(sy * w * 4, (sy + 1) * w * 4), y * stride + 1); }
@@ -2340,7 +2920,7 @@ async function renderSheetAsync() {
       const n = frameCount(), todo = []; for (let f = 0; f < n; f++) if (cellVer[f] !== version) todo.push(f);
       if (!todo.length) break;
       if (exporting.abort) throw new Error("cancelled");
-      const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the Flipbook Output.");
+      const c = prepareOutput(true); if (!c) throw new Error(outErr || "Nothing is plugged into the " + outTitle() + ".");
       syncRamp(M, c.out);
       const k = Math.min(todo.length, Math.max(1, Math.ceil(n / 8)));   // ~8 batches; the next batch is queued before waiting for the previous one (GPU never idle)
       todo.slice(0, k).forEach(f => renderCell(f, c));
@@ -2372,13 +2952,13 @@ async function readSheetPNG() {
   return new Promise(r => c.toBlob(r, "image/png"));
 }
 /* Export à une taille et un lissage choisis, sans toucher aux réglages de travail */
-async function exportAt(cell, q, ex) {
+async function exportAt(cell, q, ex, outId) {
   while (exporting) await new Promise(r => setTimeout(r, 50));   // one export at a time
   const prev = { cell: P.cell, quality: P.quality, pid: previewId };
-  exporting = ex || {};
+  exporting = ex || {}; forcedOut = outId != null ? outId : null;
   P.cell = cell; P.quality = q; INTERNAL_MAX = 4096; previewId = null; version++;   // l'export utilise toujours la Sortie, jamais l'aperçu d'un node
   try { return await readSheetPNG(); }
-  finally { P.cell = prev.cell; P.quality = prev.quality; INTERNAL_MAX = 2048; previewId = prev.pid; version++; fxTrim(M, 0); exporting = null; }
+  finally { P.cell = prev.cell; P.quality = prev.quality; INTERNAL_MAX = 2048; previewId = prev.pid; forcedOut = null; version++; fxTrim(M, 0); exporting = null; }
 }
 const sheetPNG = () => exportAt(P.cell, P.quality || 2);
 function exportDialog() {
@@ -2389,7 +2969,7 @@ function exportDialog() {
     <div class="row wide" data-tip="Size of one frame in the exported file. It can be bigger than the size you work with: the export is rendered again at this size."><label for="exSize">Frame size</label><select id="exSize">${sizes.map(c => `<option value="${c}">${c} px</option>`).join("")}</select></div>
     <div class="row wide" data-tip="Anti-aliasing used for the export. 4× gives the cleanest edges. It only makes the export slower, never the file bigger."><label for="exQ">Smoothing</label><select id="exQ"><option value="1">Off 1×</option><option value="2">Smooth 2×</option><option value="4">Very smooth 4×</option></select></div>
     <p class="hint" id="exInfo"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="exCancel">Cancel</button><button class="btn primary" id="exGo">Export PNG</button></div></div>`;
+    <div style="display:flex;gap:8px;justify-content:flex-end">${isImg() ? "" : `<button class="btn" id="exGif" style="margin-right:auto" data-tip="An animated GIF of the flipbook (256 px, over a dark background) to share a work in progress: Discord, Notion, Slack. Not for Unreal.">GIF preview</button>`}<button class="btn" id="exCancel">Cancel</button><button class="btn primary" id="exGo">Export PNG</button></div></div>`;
   document.body.appendChild(m);
   const sz = m.querySelector("#exSize"), qq = m.querySelector("#exQ"), info = m.querySelector("#exInfo");
   sz.value = def; qq.value = P.quality || 2;
@@ -2400,6 +2980,11 @@ function exportDialog() {
   let job = null;   // the running export (Cancel stops it)
   m.querySelector("#exCancel").onclick = () => { if (job) job.abort = true; else m.remove(); };
   m.onclick = e => { if (e.target === m && !job) m.remove(); };
+  const gb = m.querySelector("#exGif");
+  if (gb) gb.onclick = async () => { if (job) return; gb.disabled = true; gb.textContent = "Rendering…"; job = { abort: false, onProgress: f => { gb.textContent = `Rendering… ${Math.round(f * 100)}%`; } };
+    try { const blob = await exportGif(Math.min(256, P.cell), job); m.remove(); await offer(fileBase().replace(/^T_/, "") + "_preview.gif", blob); }
+    catch (e) { m.remove(); toast(job.abort ? "Export cancelled" : "GIF failed: " + e.message); }
+    job = null; };
   m.querySelector("#exGo").onclick = async () => {
     const go = m.querySelector("#exGo"); go.disabled = true; go.textContent = "Rendering…"; sz.disabled = qq.disabled = true; m.classList.add("working");
     job = { abort: false, onProgress: f => { go.textContent = `Rendering… ${Math.round(f * 100)}%`; } };
@@ -2409,14 +2994,64 @@ function exportDialog() {
     job = null;
   };
 }
+
+/* ---- Animated GIF preview (to share a WIP on Discord, Notion, Slack…): the flipbook frames over a dark background ---- */
+function gifEncode(w, h, frames, delayCs) {   // frames: Uint8Array RGB (w*h*3) each; one global palette (popularity of 5-bit colors)
+  const hist = new Uint32Array(32768);
+  frames.forEach(f => { for (let i = 0; i < f.length; i += 9) hist[((f[i] >> 3) << 10) | ((f[i + 1] >> 3) << 5) | (f[i + 2] >> 3)]++; });
+  const bins = []; for (let k = 0; k < 32768; k++) if (hist[k]) bins.push(k); bins.sort((a, b) => hist[b] - hist[a]);
+  const pal = []; const far = (k) => { const r = k >> 10, g = (k >> 5) & 31, b = k & 31; return pal.every(q => { const dr = r - (q >> 10), dg = g - ((q >> 5) & 31), db = b - (q & 31); return dr * dr + dg * dg + db * db > 2; }); };
+  for (const k of bins) { if (pal.length >= 256) break; if (pal.length < 64 || far(k)) pal.push(k); }
+  for (const k of bins) { if (pal.length >= 256) break; if (!pal.includes(k)) pal.push(k); }
+  while (pal.length < 256) pal.push(0);
+  const prgb = pal.map(k => [((k >> 10) << 3) | 4, (((k >> 5) & 31) << 3) | 4, ((k & 31) << 3) | 4]);
+  const cache = new Int16Array(32768).fill(-1);
+  const near = k => { let c = cache[k]; if (c >= 0) return c; const r = ((k >> 10) << 3) | 4, g = (((k >> 5) & 31) << 3) | 4, b = ((k & 31) << 3) | 4; let bd = 1e9;
+    for (let i = 0; i < 256; i++) { const p = prgb[i], d = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - b) ** 2; if (d < bd) { bd = d; c = i; } } cache[k] = c; return c; };
+  const out = []; const B = (...a) => a.forEach(x => out.push(x & 255)); const W16 = v => B(v, v >> 8); const S = t => { for (const ch of t) out.push(ch.charCodeAt(0)); };
+  S("GIF89a"); W16(w); W16(h); B(0xF7, 0, 0); prgb.forEach(p => B(p[0], p[1], p[2]));
+  B(0x21, 0xFF, 11); S("NETSCAPE2.0"); B(3, 1, 0, 0, 0);
+  for (const f of frames) {
+    B(0x21, 0xF9, 4, 0x04, delayCs & 255, delayCs >> 8, 0, 0);
+    B(0x2C); W16(0); W16(0); W16(w); W16(h); B(0);
+    const idx = new Uint8Array(w * h); for (let i = 0, j = 0; i < idx.length; i++, j += 3) idx[i] = near(((f[j] >> 3) << 10) | ((f[j + 1] >> 3) << 5) | (f[j + 2] >> 3));
+    // LZW, min code size 8
+    B(8); const bytes = []; let cur = 0, nb = 0; const put = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>= 8; nb -= 8; } };
+    let dict = new Map(), size = 9, next = 258; put(256, size);
+    let pfx = idx[0];
+    for (let i = 1; i < idx.length; i++) { const c = idx[i], key = pfx * 256 + c, hit = dict.get(key);
+      if (hit !== undefined) { pfx = hit; continue; }
+      put(pfx, size); if (next < 4096) { dict.set(key, next++); if (next > (1 << size) && size < 12) size++; } else { put(256, size); dict = new Map(); size = 9; next = 258; }
+      pfx = c; }
+    put(pfx, size); put(257, size); if (nb > 0) bytes.push(cur & 255);
+    for (let i = 0; i < bytes.length; i += 255) { const n = Math.min(255, bytes.length - i); B(n); for (let k = 0; k < n; k++) out.push(bytes[i + k]); }
+    B(0);
+  }
+  B(0x3B); return new Blob([new Uint8Array(out)], { type: "image/gif" });
+}
+async function exportGif(size, job) {
+  while (exporting) await new Promise(r => setTimeout(r, 50));
+  const prev = { cell: P.cell, quality: P.quality, pid: previewId }; exporting = job || {};
+  P.cell = size; P.quality = 2; previewId = null; version++;
+  let px, W, H;
+  try { await renderSheetAsync(); ({ W, H } = sheetDims()); px = await readPixelsAsync(W, H); }
+  finally { P.cell = prev.cell; P.quality = prev.quality; previewId = prev.pid; version++; fxTrim(M, 0); exporting = null; }
+  const n = frameCount(), cols = GC(), bg = [20, 22, 31], frames = [];
+  for (let f = 0; f < n; f++) { const cx = (f % cols) * size, cy = Math.floor(f / cols) * size, fr = new Uint8Array(size * size * 3);
+    for (let y = 0; y < size; y++) { const sy = H - 1 - (cy + y); for (let x = 0; x < size; x++) { const si = (sy * W + cx + x) * 4, di = (y * size + x) * 3, a = px[si + 3] / 255;
+      fr[di] = px[si] * a + bg[0] * (1 - a); fr[di + 1] = px[si + 1] * a + bg[1] * (1 - a); fr[di + 2] = px[si + 2] * a + bg[2] * (1 - a); } }
+    frames.push(fr); }
+  if (P.mode === "pingpong") for (let f = n - 2; f > 0; f--) frames.push(frames[f]);
+  return gifEncode(size, size, frames, Math.max(2, Math.round(100 / (P.fps || 30))));
+}
 function fileBase() { return "T_" + ((P.name || "Flipbook").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) || "Flipbook") + (isImg() ? "" : `_${GC()}x${GR()}`); }
 let dlApi = null; const dlReady = (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => dlApi = d).catch(() => dlApi = null);
 async function offer(filename, blob) {
   try { await Promise.race([dlReady, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
   if (dlApi) { try { await dlApi.save({ filename, data: blob }); toast("Saved: " + filename); return; }
     catch (e) { if (e && e.code === "declined") { toast("Save cancelled"); return; } if (e && e.code === "rate_limited") { toast("A save window is already open"); return; } } }
-  if (!/\.(png|json)$/i.test(filename)) { toast("Saving files needs the download permission of this page. Open the page in claude.ai and allow downloads."); return; }
-  const url = URL.createObjectURL(blob), m = document.createElement("div"), isImg = blob.type === "image/png"; m.className = "modal";
+  if (!/\.(png|json|gif)$/i.test(filename)) { toast("Saving files needs the download permission of this page. Open the page in claude.ai and allow downloads."); return; }
+  const url = URL.createObjectURL(blob), m = document.createElement("div"), isImg = /^image\/(png|gif)$/.test(blob.type); m.className = "modal";
   m.innerHTML = `<div class="box"><b>${filename}</b><p class="hint">Direct saving is not available in this view. ${isImg ? "Right-click the image, then <b>Save image as…</b>" : "Copy the text below into a .json file."}</p>${isImg ? `<img alt="Exported flipbook" src="${url}">` : `<textarea style="width:100%;height:220px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:11px" readonly></textarea>`}<button class="btn">Close</button></div>`;
   if (!isImg) blob.text().then(t => m.querySelector("textarea").value = t);
   m.querySelector("button").onclick = () => { URL.revokeObjectURL(url); m.remove(); };
@@ -2493,11 +3128,31 @@ clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
 requestAnimationFrame(() => fitAll(false));
 AF.app = {
   get P() { return P; }, get version() { return version; }, get frame() { return frame; }, get playing() { return playing; },
-  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS,
+  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
+  outputSuffix: () => texOutputs().length > 1 && outputNode() ? outSuffix(outputNode()) : "",
   thumbCtx, nodeEls, TH, viewportEl: $("meshViewport"), uvEl: $("uvViewport"), infoEl: $("meshInfo"), fileBase,
   /* dernière planche de texture rendue (pour l'aperçu de la texture sur le mesh) */
   getTextureSheet: () => ({ canvas: frontKey ? front : glc, cols: GC(), rows: GR(), frames: frameCount(), fps: P.fps, version: frontKey })
 };
+(AF.exportExtras = AF.exportExtras || []).push({ id: "outputs", label: "Other outputs of the graph", on: () => true,
+  tip: "Your graph has several Output nodes (Substance Designer style). The one shown in the result views is the main PNG; the others are saved next to it, each named after its output (…_N.png, …_M.png).",
+  when: () => texOutputs().length > 1,
+  files: async c => { const main = outputNode(), res = [];
+    for (const o of texOutputs()) { if (o === main) continue;
+      const blob = await exportAt(c.cell, c.quality, {}, o.id);
+      res.push({ name: c.name + "_" + outSuffix(o) + ".png", blob, ue: { kind: o.p.alphaMode === "normal" ? "normal" : o.p.alphaMode === "gray" ? "gray" : "color" } }); }
+    return res; } });
+(AF.exportExtras = AF.exportExtras || []).push({ id: "ramp", label: "Color ramp strip (256×1)", on: () => false,
+  tip: "Also saves the Output's color ramp as a 256×1 PNG (…_Ramp.png). For gradient mapping in Unreal: export the flipbook with the gray ramp, then color it in the material by sampling this strip (U = gray value, Clamp). One flipbook, many color variants.",
+  when: () => P.kind !== "mesh" && !!outputNode() && outputNode().p.alphaMode !== "normal",
+  files: async c => [{ name: c.name + "_Ramp.png", blob: await rampPNG(outputNode().p.ramp), ue: { kind: "color" } }] });
+(AF.exportExtras = AF.exportExtras || []).push({ id: "seeds", label: "Seed variations (4 more files)", on: () => false,
+  tip: "Also exports 4 other versions of the same graph, with every Seed changed (…_v2.png to …_v5.png): 5 different sparks, splashes or bolts in one click, to pick at random in Niagara or to choose from.",
+  when: () => P.kind !== "mesh" && P.nodes.some(n => DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k))),
+  files: async c => { const res = [];
+    try { for (let k = 1; k <= 4; k++) { seedShift = k * 13; res.push({ name: c.name + "_v" + (k + 1) + ".png", blob: await exportAt(c.cell, c.quality, {}) }); } }
+    finally { seedShift = 0; version++; }
+    return res; } });
 try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e) { console.error("mesh view", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart();

@@ -35,9 +35,11 @@
   function packLink() {
     const a = app(); if (!a) return null; const P = a.P;
     if (!P || P.kind !== "texture") return null;
-    const out = P.nodes.find(n => n.type === "output"); if (!out) return null;
+    const out = a.outputNode ? a.outputNode() : P.nodes.find(n => n.type === "output"); if (!out) return null;
     const l = P.links.find(l => l.to === out.id && l.ti === "rgba");
-    return l && a.node(l.from) ? { out, l, src: a.node(l.from) } : null;
+    const src = l && a.node(l.from);
+    if (src && AF.colorNodeTypes && AF.colorNodeTypes[src.type]) return null;   // a color (Colorize / Color Blend) is a color texture, not packed masks
+    return src ? { out, l, src } : null;
   }
   const isPacked = () => !!packLink();
   let infoCache = null, infoVer = -1;
@@ -49,7 +51,8 @@
       const pk = pl.src, P = a.P, isPack = pk.type === "chanpack";
       const channels = CH.map(c => {
         const pin = c.toLowerCase(), l = isPack ? P.links.find(x => x.to === pk.id && x.ti === pin) : null, s = l && a.node(l.from);
-        const name = isPack ? String(pk.p["l" + c] || "").trim() : "";
+        const SW = pk.type === "st_sixway" ? (pl.l.fo === "bbfe" ? { R: "Bottom light", G: "Back light", B: "Front light", A: "Emissive" } : { R: "Right light", G: "Left light", B: "Top light", A: "Alpha (density)" }) : null;
+        const name = SW ? SW[c] : isPack ? String(pk.p["l" + c] || "").trim() : "";
         const source = s ? a.DEFS[s.type].title : isPack ? "constant " + +Math.max(0, Math.min(1, +pk.p["in_" + pin] || 0)).toFixed(3) : "";
         return { channel: c, name: name || (s ? source : (isPack ? "unused" : "")), source, plugged: !!s };
       });

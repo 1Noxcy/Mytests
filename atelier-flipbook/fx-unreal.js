@@ -95,7 +95,7 @@
   const mvInfo = () => safe(() => AF.motionvec && typeof AF.motionvec.info === "function" ? (i => i && i.generated !== false ? liveInfo(i) : null)(AF.motionvec.info()) : null);
   const live = i => !!i && i.active !== false;
   const P = () => AF.app && AF.app.P;
-  const outNode = () => { const p = P(); return p && p.nodes ? p.nodes.find(n => n.type === "output") : null; };
+  const outNode = () => { const a = AF.app, p = P(); if (a && a.outputNode) return a.outputNode(); return p && p.nodes ? p.nodes.find(n => n.type === "output") : null; };   // the output shown (a graph can have several)
   const alphaMode = () => { const o = outNode(); return (o && o.p && o.p.alphaMode) || "color"; };
   function detect() {
     const p = P() || {}, img = p.output === "image";
@@ -155,7 +155,23 @@
     const S = [], prof = c.profile || {}, n = c.frames, dur = c.fps > 0 ? n / c.fps : 0, kind = c.kind;
     S.push({ id: "texture", title: "TEXTURE SETTINGS (Texture editor > Details)", lines: [].concat(...c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).lines), sharedLines(prof.maxSheet || 0, prof.neverStream !== false)),
              json: c.files.filter(f => /\.png$/i.test(f.name)).map(f => texBlock(f, prof.maxSheet || 0, prof.neverStream !== false).json) });
-    if (!c.isImg) {
+    const vary = !c.isImg && !!(AF.app && AF.app.P && AF.app.P.vary);
+    if (vary) {   // Variations mode: every cell is a different version, not an animation frame
+      S.push({ id: "flipbook", title: "VARIATIONS SHEET", lines: [
+        `Grid: ${c.cols} columns x ${c.rows} rows = ${n} variations (not an animation), read left to right, then top to bottom.`,
+        `Each particle picks one cell at random and keeps it.`],
+        json: { columns: c.cols, rows: c.rows, variations: n, animation: false } });
+      S.push({ id: "niagara", title: "NIAGARA (one random variation per particle)", lines: [
+        `Sprite Renderer > Sub UV > Sub Image Size: X = ${c.cols}, Y = ${c.rows}`,
+        `Sprite Renderer > Sub UV > Sub UV Blending Enabled: off (cells are not frames)`,
+        `Particle Update > Sub UV Animation: SubUV Animation Mode = Random, Random Change Interval = 0 (keeps the same cell for the whole life; names to verify on your UE version).`,
+        `Simpler alternative: Particle Spawn > Set "Particles.SubImageIndex" = Random Range Integer 0..${n - 1}, and no Sub UV Animation module.`,
+        `Material: Particle SubUV node, Blend unticked.`],
+        json: { spriteRenderer: { subImageSize: { x: c.cols, y: c.rows }, subUVBlendingEnabled: false },
+                subUVAnimation: { module: "Sub UV Animation", subUVAnimationMode: "Random", randomChangeInterval: 0, toVerify: true },
+                alternative: { parameter: "Particles.SubImageIndex", value: `random int 0..${n - 1}`, at: "Particle Spawn" } } });
+    }
+    if (!c.isImg && !vary) {
       S.push({ id: "flipbook", title: "FLIPBOOK", lines: [
         `Grid: ${c.cols} columns x ${c.rows} rows = ${n} frames, read left to right, then top to bottom (frame 0 = top-left).`,
         `Made at ${c.fps} fps: one cycle lasts ${f2(dur)} s. ${c.loop ? "It loops: the last frame joins the first one." : "One-shot: plays once, start to end."}`],
@@ -225,6 +241,7 @@
   function niagaraText(g) {
     const n = g.frames, dur = g.fps > 0 ? n / g.fps : 0;
     if (g.isImg) return `Texture (not a flipbook): no Sub UV settings needed.`;
+    if (AF.app && AF.app.P && AF.app.P.vary) return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: off`, `Sub UV Animation > SubUV Animation Mode: Random (Random Change Interval 0)`, `or Particles.SubImageIndex = random int 0..${n - 1} at spawn`].join("\n");
     return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: on`, `Sub UV Animation > SubUV Animation Mode: Linear`, `Start Frame: 0, End Frame: ${n - 1}`, `Particle Lifetime: ${f2(dur)} s (${n} frames at ${g.fps} fps${g.loop ? ", loops" : ""})`].join("\n");
   }
 
@@ -303,7 +320,7 @@
     }
     function renderExtras(checked) {
       const list = extras();
-      xs.innerHTML = `<label class="check" data-tip="Adds ${esc("<name>")}_Unreal.txt (for you) and ${esc("<name>")}_unreal.json (for scripts): texture settings, Niagara Sub UV values and a material recipe."><input type="checkbox" data-x="__sheet"> Unreal import sheet</label>` +
+      xs.innerHTML = `<label class="check" data-tip="Adds ${esc("<name>")}_Unreal.txt (for you) and ${esc("<name>")}_unreal.json (for scripts): texture settings, Niagara Sub UV values and a material recipe. Plus ${esc("<name>")}_import_unreal.py: run it in Unreal (Execute Python Script) to import every PNG with the right settings."><input type="checkbox" data-x="__sheet"> Unreal import sheet</label>` +
         list.map(x => `<label class="check" data-tip="${esc(x.tip || x.label)}"><input type="checkbox" data-x="${esc(x.id)}"> ${esc(x.label || x.id)}</label>`).join("");
       xs.querySelector('[data-x="__sheet"]').checked = checked.sheet;
       list.forEach(x => { const cb = xs.querySelector(`[data-x="${CSS.escape(x.id)}"]`); if (cb) cb.checked = checked.ids(x); });
@@ -359,7 +376,7 @@
       async finish(png, o) {
         o = o || {};
         const ctx = Object.assign(extraCtx(), { cell: o.cell || +sz.value, quality: o.quality || +qq.value, png });
-        const nm = ctx.name, kind = ctx.kind, files = [{ name: nm + ".png", blob: png, kind }];
+        const sfx = safe(() => AF.app.outputSuffix()) || "", nm = sfx ? ctx.name + "_" + sfx : ctx.name, kind = ctx.kind, files = [{ name: nm + ".png", blob: png, kind }];
         const ids = chosen(), list = extras().filter(x => ids.includes(x.id));
         for (const x of list) {
           if (o.job && o.job.abort) throw new Error("cancelled");
@@ -370,16 +387,62 @@
           const meta = [];
           for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
           const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
-          files.push({ name: nm + "_Unreal.txt", data: sh.txt }, { name: nm + "_unreal.json", data: sh.json });
+          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta) });
         }
         setLast(st.prof.id);
-        const out = files.length > 1 ? { name: nm + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
+        const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
         AF.unreal._last = { name: out.name, files: files.map(f => f.name), blob: out.blob };
         return out;
       }
     };
   }
 
+  /* Editor Python script: imports every PNG of the zip and applies its texture settings (compression, sRGB, Effects group, clamp for ramps) */
+  function pyScript(meta) {
+    const PYC = { color: "TC_DEFAULT", gray: "TC_GRAYSCALE", packed: "TC_MASKS", mv: "TC_VECTOR_DISPLACEMENTMAP", normal: "TC_NORMALMAP" };
+    const rows = meta.filter(f => /\.png$/i.test(f.name)).map(f => { const k = TEX[f.kind] ? f.kind : "color", t = TEX[k];
+      return `    (${JSON.stringify(f.name)}, "${PYC[k]}", ${t.srgb ? "True" : "False"}, ${/_Ramp\.png$/i.test(f.name) ? "True" : "False"}),`; });
+    return [
+      "# Atelier Flipbook - Unreal import script (Editor Python).",
+      "# 1. Unzip this folder.  2. In Unreal: Edit > Plugins > enable \"Python Editor Script Plugin\" (restart once).",
+      "# 3. Tools > Execute Python Script... (or File > Execute Python Script) and pick this file.",
+      "# It imports the PNGs next to this file into DEST and sets their texture settings. Names of the Python API to verify on your UE version.",
+      "import os",
+      "import unreal",
+      "",
+      "DEST = \"/Game/VFX/Textures\"   # change the Content Browser folder here",
+      "HERE = os.path.dirname(os.path.abspath(__file__)) if \"__file__\" in globals() else r\"C:/path/to/the/unzipped/folder\"",
+      "",
+      "# file, compression, sRGB, clamp (ramps)",
+      "FILES = [", ...rows, "]",
+      "",
+      "tasks = []",
+      "for name, comp, srgb, clamp in FILES:",
+      "    t = unreal.AssetImportTask()",
+      "    t.set_editor_property(\"filename\", os.path.join(HERE, name))",
+      "    t.set_editor_property(\"destination_path\", DEST)",
+      "    t.set_editor_property(\"automated\", True)",
+      "    t.set_editor_property(\"replace_existing\", True)",
+      "    t.set_editor_property(\"save\", False)",
+      "    tasks.append(t)",
+      "unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)",
+      "",
+      "for (name, comp, srgb, clamp), t in zip(FILES, tasks):",
+      "    for path in t.get_editor_property(\"imported_object_paths\"):",
+      "        tex = unreal.EditorAssetLibrary.load_asset(path)",
+      "        if not isinstance(tex, unreal.Texture2D):",
+      "            continue",
+      "        tex.set_editor_property(\"compression_settings\", getattr(unreal.TextureCompressionSettings, comp))",
+      "        tex.set_editor_property(\"srgb\", srgb)",
+      "        tex.set_editor_property(\"lod_group\", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)",
+      "        if clamp:",
+      "            tex.set_editor_property(\"address_x\", unreal.TextureAddress.TA_CLAMP)",
+      "            tex.set_editor_property(\"address_y\", unreal.TextureAddress.TA_CLAMP)",
+      "        unreal.EditorAssetLibrary.save_asset(path)",
+      "        unreal.log(\"Atelier Flipbook: imported \" + path)",
+      ""].join("\r\n");
+  }
+
   AF.exportUI = { mount };
-  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, resolveName, _last: null };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, resolveName, _last: null };
 })();
