@@ -754,6 +754,7 @@ function normalize(d) {
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
   d.meshFrames = Number.isFinite(+d.meshFrames) ? Math.max(2, Math.min(240, Math.round(+d.meshFrames))) : 32; d.meshLoop = d.meshLoop !== false;   // mesh animation timeline
+  d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
   d.other = d.other && typeof d.other === "object" && !Array.isArray(d.other) ? d.other : {};
   Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture") delete d.other[k]; });
@@ -2801,7 +2802,7 @@ function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX
 $("preset").onchange = e => { const k = e.target.value; if (!k) return; if (!k.startsWith("my:")) libCaptureSoon(k);
   if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
-  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
+  if (k.startsWith("mesh:")) { beginEdit(); const pr0 = AF.meshPresets[k.slice(5)](); P.meshName = pr0.name; const g = normalizeGraph(remapIds(pr0), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
 $("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };

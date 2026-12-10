@@ -1023,7 +1023,9 @@ void main(){
     ].filter(l => l != null).join("\r\n") + "\r\n";
   }
   function meshBaseName() {
-    let b = ""; try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
+    const clean = t => (t + "").replace(/\([^)]*\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    let b = app.P.meshName ? clean(app.P.meshName) : "";   // the mesh example loaded last (Butterfly, Slash…) names the export, not the project
+    if (!b) try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
     if (!b) b = ((app.P.name || "Mesh") + "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
     return "SM_" + (b || "Mesh");
   }
