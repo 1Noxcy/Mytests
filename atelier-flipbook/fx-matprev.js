@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-matprev.js (round 4, owner: matprev)
+/* VFX All-in-One · fx-matprev.js (round 4, owner: matprev)
    "Material" preview of the Combined result: the sheet as it looks on a Niagara sprite with a typical UE particle material
    (gradient map, erosion / dissolve over the particle age, emissive, tint, opacity, translucent / additive, backgrounds,
    optional 3×3 sprite cluster). Pure display: one small shader in its own tiny WebGL2 context, fed by the already rendered

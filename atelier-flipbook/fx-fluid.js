@@ -8,7 +8,7 @@
   const AF = window.AF = window.AF || {};
   if (!AF.registerTextureNodes) return;
 
-  const SIM_KEYS = ["loop", "src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed", "dir", "sx", "sy"];
+  const SIM_KEYS = ["loop", "src", "rad", "inject", "rate", "buoy", "weight", "vort", "turb", "wind", "diss", "cool", "res", "frames", "speed", "seed", "udir", "sx", "sy"];
 
   /* ---------- the solver (runs in a worker) ---------- */
   function solver(o, post) {
@@ -29,7 +29,7 @@
   const WARM = o.loop ? Math.round(F * 0.75) : 0, K = o.loop ? Math.max(2, F >> 2) : 0, REC = F + K;   // Loop: run a while first, record K more frames, cross-fade them into the start
   const out = new Uint8ClampedArray(REC * NN * 2);
   const dt = o.speed * N / 128 / S, srcR = o.rad * N, cx = N * (0.5 + (o.sx || 0)), cy = N * ((o.src === 2 ? 0.5 : o.src === 1 ? 0.08 : 0.16) + (o.sy || 0));
-  const ang = (o.dir || 0) * Math.PI / 180, ux = Math.sin(ang), uy = Math.cos(ang);   // the way "up" points: buoyancy and emission follow it
+  const ang = (90 - (Number.isFinite(o.udir) ? o.udir : 90)) * Math.PI / 180, ux = Math.sin(ang), uy = Math.cos(ang);   // the way "up" points: buoyancy and emission follow it
   const OB = o.obst || null;
   const steps = (WARM + REC) * S;
   for (let st = 0; st < steps; st++) {
@@ -124,7 +124,7 @@
           R("vort", "Vorticity", 0, 3, 0.01, 0.9, "Curls and small swirls."),
           R("turb", "Turbulence", 0, 4, 0.01, 1, "Random pushes that break the plume."),
           R("wind", "Wind", -3, 3, 0.01, 0, "Side push."),
-          R("dir", "Up direction°", -180, 180, 1, 0, "Which way the hot gas goes. 0 = up, 90 = right (a flamethrower, a jet), 180 = down."),
+          R("udir", "Up direction°", -180, 180, 1, 90, "Which way the hot gas goes, like every angle of the app: 90 = up, 0 = right (a flamethrower, a jet), 180 = left, -90 = down."),
           R("sx", "Source X", -0.45, 0.45, 0.005, 0, "Moves the source left / right."), R("sy", "Source Y", -0.45, 0.8, 0.005, 0, "Moves the source down / up."),
           R("diss", "Smoke fade", 0, 4, 0.01, 0.6, "How fast the smoke thins out."),
           R("cool", "Cooling", 0, 4, 0.01, 1, "How fast the heat goes away (the fire part shrinks)."),

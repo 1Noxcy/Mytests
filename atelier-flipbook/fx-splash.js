@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-splash.js — "Splash" generator: paint / ink / blood / water splatters.
+/* VFX All-in-One · fx-splash.js — "Splash" generator: paint / ink / blood / water splatters.
  * A wobbly core blob + tapered spikes (with a drop at the tip) + flying droplets shaped like tears, all smooth-unioned
  * like a liquid. Optional direction (impact on a wall) and growth over the life (impact flipbook).
  * Also: a texture preset "Paint splat" and a flipbook preset "Splash impact 4×4". */

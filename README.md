@@ -1,8 +1,15 @@
-# Atelier Flipbook
+# VFX All-in-One
+
+*(anciennement « Atelier Flipbook »)*
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 88** (10 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v88 : VFX All-in-One et application Windows (10 décembre 2026)
+
+- L'outil s'appelle maintenant **VFX All-in-One** (titre, interface, fiches et scripts d'export Unreal). Les projets et réglages enregistrés restent compatibles.
+- Application Windows autonome, hors ligne : voir « Application Windows (.exe) » plus bas.
 
 ## Nouveautés v83 : deux sortes de flipbooks (9 décembre 2026)
 
@@ -101,6 +108,27 @@ Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour oct
 | Synthèse complète (historique, décisions, idées) | https://claude.ai/artifact/BEd271bF2SWGLtqKKY52La |
 | Journal du projet (Notion) | https://app.notion.com/p/41b05934a21a81e1a73ef8bbb5f6c947 |
 | Tutoriel parallax « Un ciel en profondeur » | https://claude.ai/artifact/YTZpFKW883Qjpv3sBnQrFr |
+
+## Application Windows (.exe)
+
+Le dossier `desktop/` emballe l'outil dans une application Windows avec [Electron](https://www.electronjs.org/) (Chromium + Node). Tout le code et les polices sont inclus : aucune connexion Internet n'est nécessaire. Les exports ouvrent la fenêtre « Enregistrer sous » de Windows, qui se souvient du dernier dossier utilisé. Les projets et réglages sont gardés dans `%APPDATA%\vfx-all-in-one`.
+
+Deux formats sont produits :
+- `VFX-All-in-One-<version>-portable.exe` : un seul fichier, à lancer directement (démarrage un peu plus lent, il se décompresse à chaque lancement).
+- `VFX-All-in-One-<version>-win64.zip` : le dossier de l'application ; dézipper puis lancer `VFX All-in-One.exe` (démarrage plus rapide).
+
+L'exe n'est pas signé : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
+
+Reconstruire l'exe (Node 22) :
+
+```bash
+cd desktop
+npm install
+npm run start   # lance l'app pour tester
+npm run dist    # produit dist/VFX-All-in-One-<version>-portable.exe et dist/win-unpacked/
+```
+
+`npm run sync` recopie `atelier-flipbook/` dans `desktop/web/` et remplace le lien Google Fonts par les polices locales de `desktop/fonts/`. Sous Linux, l'icône et les infos de version de l'exe sont posées par `after-pack.js` (sans wine).
 
 ## Lancer l'outil en local
 

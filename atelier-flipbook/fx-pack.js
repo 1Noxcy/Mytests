@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-pack.js — Channel packing (RGBA), like VFX artists do for Unreal.
+/* VFX All-in-One · fx-pack.js — Channel packing (RGBA), like VFX artists do for Unreal.
  * Owner: pack (round 4). One texture holds four grayscale masks (R, G, B, A): fewer texture samples, less memory.
  * - Node "Channel Pack (RGBA)": four float inputs -> one RGBA pin (type "c4") for the Output's "Packed RGBA" input.
  * - AF.pack.tail(expr, edge): GLSL tail used by genSource (straight, linear RGBA, no premultiply, no ramp).

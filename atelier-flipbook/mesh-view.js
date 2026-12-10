@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-view.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-view.js — extension module (see mesh-core.js for the contract).
  * Owner: mesh viewport and export.
  * AF.meshView = { mount(app), pump(ts), setPreview(id|null), exportDialog() }
  * - 3D viewport (raw WebGL2): orbit / pan / zoom, grid floor, Unreal axis gizmo, lit / wire / normals check, back faces tinted.
@@ -11,9 +11,10 @@
   const AF = window.AF = window.AF || {};
   const SKEY = "atelier-flipbook-meshview-v1";
   const DEF_S = { mat: "checker", blend: "translucent", panU: 0, panV: 0, wire: false, quads: true, normals: false, twoSided: true, vcol: false,
-    exp: { fmt: "both", mtl: true, colors: true, uv2: true, scale: 1, up: "y", front: "x", normals: true, uvs: true, flip: false, quads: true } };
+    exp: { fmt: "both", mtl: true, colors: true, uv2: true, scale: 1, up: "z", objAxes90: true, front: "x", normals: true, uvs: true, flip: false, quads: true } };
   let S = JSON.parse(JSON.stringify(DEF_S));
-  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) }); } } catch (e) {}
+  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) });
+    if (!(d.exp && d.exp.objAxes90)) S.exp.up = "z"; }   /* v90: Unreal 5 (Interchange) reads OBJ as Z-up, so the old Y-up default came in lying down */ } catch (e) {}
   let saveT = 0;
   const saveS = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }, 300); };
 
@@ -800,25 +801,72 @@ void main(){
     const restMesh = Object.assign({}, m0, { positions: frames[rest].pos, normals: frames[rest].nrm, uv2 });
     const glb = buildGLB(restMesh, Object.assign({}, o, { normals: true, uvs: true, uv2: true }), base), enc = new TextEncoder(), f2 = v => (Math.round(v * 1000) / 1000).toFixed(3);
     const fps = Math.max(1, +app.P.fps || 30), dur = N / fps;
-    const notes = [`${base} - Vertex Animation Texture from Atelier Flipbook`, ``, `FILES`,
-      `- ${base}.glb: the mesh at rest (frame ${rest + 1} of ${N}). UV channel 1 holds the vertex index: U = (index + 0.5) / ${nv}.`,
-      `- ${tb}_VAT_P.png: ${nv} x ${N} px, 16-bit RGBA. Column = vertex, row = frame (top row = frame 1). RGB = offset from the rest pose in cm, Unreal axes.`,
-      `- ${tb}_VAT_N.png: ${nv} x ${N} px, 8-bit. RGB = vertex normal (Unreal axes) * 0.5 + 0.5.`, ``,
-      `OFFSET BOUNDS (cm, Unreal axes): offset = Min + RGB * (Max - Min)`,
-      `  Min = (${mn.map(f2).join(", ")})`, `  Max = (${mx.map(f2).join(", ")})`, ``,
-      `TEXTURE SETTINGS (both textures)`,
-      `  sRGB off · Filter: Nearest · Mip Gen Settings: NoMipmaps · Never Stream on · Address: Clamp`,
-      `  _VAT_P: Compression = HDR (RGBA16F) or "Uncompressed" (keeps the 16 bits; to verify per version). _VAT_N: VectorDisplacementmap (RGBA8).`, ``,
-      `MATERIAL (World Position Offset)`,
-      `  1. Frame: Time * ${fps} (fps), Floor, then Fmod by ${N} ${loop ? "(loops)" : "(or clamp to " + (N - 1) + " for a one-shot)"}. In Niagara, drive it with a Dynamic Parameter instead.`,
-      `  2. UV for the textures: U = TexCoord[1].x, V = (Frame + 0.5) / ${N}.`,
-      `  3. Texture Sample _VAT_P (Sampler Type: Linear Color) -> RGB -> Lerp(Min, Max, RGB) per channel = offset in cm (local space).`,
-      `  4. Transform Vector (Local -> World) if the mesh is rotated or scaled, then plug into World Position Offset.`,
-      `  5. Normals: Texture Sample _VAT_N -> RGB * 2 - 1 -> Transform Vector (Local -> World) -> Normal, with "Tangent Space Normal" unticked.`,
-      `  6. Raise the Bounds Scale of the mesh high enough that it is not culled when it moves.`, ``,
-      `NIAGARA`, `  Mesh Renderer with ${base}. Dynamic Parameter: Param 0 = frame (e.g. NormalizedAge * ${N}), plug it in step 1 instead of Time.`,
-      `  Duration of the animation at ${fps} fps: ${dur.toFixed(2)} s.`, ``,
-      `Axes: same as the mesh export (front faces Unreal ${o.front === "x" ? "+X" : "+Y"}, Z up). To verify in Unreal before production.`].join("\r\n") + "\r\n";
+    const pad = (v, w) => { const s = f2(v); return " ".repeat(Math.max(0, w - s.length)) + s; }, ext = k => Math.ceil(Math.max(Math.abs(mn[k]), Math.abs(mx[k])));
+    const notes = [`${base} - Vertex Animation Texture (VAT) from VFX All-in-One`, `Step-by-step tutorial: "VAT: from VFX All-in-One to Unreal".`, ``,
+      `=====================================================================`,
+      ` 1. THE VALUES TO TYPE IN UNREAL`,
+      `    (Material Instance of MM_VAT, group "VAT" - or the nodes of your own material)`,
+      `=====================================================================`,
+      `  FPS       = ${fps}            frames per second of the animation`,
+      `  NbImages  = ${N}            number of frames (rows of the textures)`,
+      `  VAT_Min   = R ${pad(mn[0], 9)}   G ${pad(mn[1], 9)}   B ${pad(mn[2], 9)}    -> Lerp A`,
+      `  VAT_Max   = R ${pad(mx[0], 9)}   G ${pad(mx[1], 9)}   B ${pad(mx[2], 9)}    -> Lerp B`,
+      `  VAT_P     = ${tb}_VAT_P   (positions)`,
+      `  VAT_N     = ${tb}_VAT_N   (normals)`,
+      `  Animation : ${N} frames at ${fps} fps = ${dur.toFixed(2)} s, ${loop ? "loops" : "one-shot (clamp the frame to " + (N - 1) + " instead of looping)"}.`,
+      `  Min / Max are in cm, Unreal axes (R = X, G = Y, B = Z). Type negative numbers as they are.`,
+      `  An axis that does not move gets -0.5 / 0.5: that is normal (a small margin so the texture stays valid).`, ``,
+      `=====================================================================`,
+      ` 2. FILES IN THIS ZIP`,
+      `=====================================================================`,
+      `  ${base}.glb         the mesh at rest (frame ${rest + 1} of ${N}), ${nv} vertices.`,
+      `                      UV channel 1 = vertex index: U = (index + 0.5) / ${nv}.`,
+      `  ${tb}_VAT_P.png     ${nv} x ${N} px, 16-bit. Column = vertex, row = frame (top row = frame 1).`,
+      `                      RGB = offset from the rest pose, remapped from [Min, Max] to [0, 1].`,
+      `  ${tb}_VAT_N.png     ${nv} x ${N} px, 8-bit. RGB = vertex normal * 0.5 + 0.5 (Unreal axes).`, ``,
+      `=====================================================================`,
+      ` 3. IMPORT SETTINGS`,
+      `=====================================================================`,
+      `  MESH (${base}.glb)`,
+      `    At import ............ Generate Lightmap UVs: OFF   (otherwise it overwrites UV channel 1)`,
+      `    Static Mesh Editor ... LOD 0 > Build Settings > Use Full Precision UVs: ON  (then Apply Changes)`,
+      `                           Nanite: OFF   (it can reorder the vertices)`,
+      `                           Positive Bounds Extension = (${ext(0)}, ${ext(1)}, ${ext(2)})`,
+      `                           Negative Bounds Extension = (${ext(0)}, ${ext(1)}, ${ext(2)})   (so it is not culled while it moves)`,
+      `  TEXTURE ${tb}_VAT_P`,
+      `    Compression Settings = HDR (RGBA16F)   sRGB = OFF   Filter = Nearest`,
+      `    Mip Gen Settings = NoMipmaps   X / Y Tiling = Clamp   Never Stream = ON`,
+      `  TEXTURE ${tb}_VAT_N`,
+      `    Compression Settings = VectorDisplacementmap (RGBA8)  - NOT Normalmap`,
+      `    sRGB = OFF   Filter = Nearest   Mip Gen Settings = NoMipmaps   X / Y Tiling = Clamp   Never Stream = ON`,
+      `  In the material, both Texture Samples: Sampler Type = Linear Color, Sampler Source = From texture asset.`, ``,
+      `=====================================================================`,
+      ` 4. THE MATERIAL (node by node)`,
+      `=====================================================================`,
+      `  Material details: Two Sided ON, Tangent Space Normal OFF.`,
+      `  a. Frame  = Floor( Frac( Time * FPS / NbImages ) * NbImages )`,
+      `  b. UV     = Append( TexCoord[Coordinate Index 1].R ,  (Frame + 0.5) / NbImages )`,
+      `  c. Offset = Transform Vector Local->World( Lerp( VAT_Min, VAT_Max, Texture Sample VAT_P (UV).RGB ) )   -> World Position Offset`,
+      `  d. Normal = VertexInterpolator( Transform Vector Local->World( Texture Sample VAT_N (UV).RGB * 2 - 1 ) )   -> Normal`,
+      `     (the VertexInterpolator makes every vertex read its own column; without it the shading steps)`,
+      `     (the Transform keeps the motion right when the actor or the particle is rotated or scaled)`,
+      `  Unlit or additive material (most slashes)? Skip d: one texture read per vertex instead of two.`, ``,
+      `=====================================================================`,
+      ` 5. NIAGARA`,
+      `=====================================================================`,
+      `  Mesh Renderer with ${base} and the material. To start each particle at frame 0:`,
+      `  Dynamic Parameter Param 0 = Normalized Age, and in the material Frame = Min( Floor( Param0 * ${N} ), ${N - 1} ) instead of a.`,
+      `  (the Min keeps the last frame when the age reaches exactly 1; the animation then plays once over the particle's life)`,
+      `  The material needs "Used with Niagara Mesh Particles" (ticked automatically when you apply it).`, ``,
+      `=====================================================================`,
+      ` 6. IT DOES NOT WORK?`,
+      `=====================================================================`,
+      `  The mesh is torn apart ........ TexCoord Coordinate Index is 0 (must be 1), or Lightmap UVs overwrote UV 1.`,
+      `  Wrong or shaky shapes ......... VAT_P not in HDR / sRGB ON / Filter not Nearest.`,
+      `  Black or odd lighting ......... VAT_N in Normalmap, Sampler Type Normal, or Tangent Space Normal ON.`,
+      `  Nothing moves ................. viewport not in Realtime (Ctrl+R), or the actor does not use the material.`,
+      `  Disappears at some angles ..... Bounds Extension too small.`,
+      `  Moves the wrong way ........... axes: front faces Unreal ${o.front === "x" ? "+X" : "+Y"}, Z up. Check the export Front setting.`].join("\r\n") + "\r\n";
     const files = [{ name: base + ".glb", data: glb }, { name: tb + "_VAT_P.png", data: await png16(nv, N, P16) }, { name: tb + "_VAT_N.png", data: await png8(nv, N, N8) }, { name: base + "_VAT.txt", data: enc.encode(notes) }];
     return { blob: zipStore(files), filename: base + "_VAT.zip", files: files.map(f => ({ name: f.name, size: f.data.length })), bounds: { min: mn, max: mx }, nv, frames: N, rest };
   }
@@ -886,8 +934,8 @@ void main(){
   }
   function buildOBJ(m, o, base) {
     const d = prepareMesh(m, o, "obj"), L = [];
-    L.push(`# Atelier Flipbook mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
-      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : "+Z"} of this file. Triangles counter-clockwise = front.`,
+    L.push(`# VFX All-in-One mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
+      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : o.up === "z" ? "-Y" : "+Z"} of this file.${o.up === "z" ? " Written for Unreal 5 (Interchange reads OBJ as Z-up: file (x, y, z) -> Unreal (x, -y, z))." : " Y-up: for Blender / Maya; Unreal 5 would import it lying down."} Triangles counter-clockwise = front.`,
       `# ${d.nv} vertices, ${d.idx.length / 3} triangles`);
     if (o.mtl) L.push(`mtllib ${base}.mtl`);
     L.push(`o ${base}`);
@@ -918,7 +966,7 @@ void main(){
   }
   function buildMTL(base) {
     const mat = "M_" + base.replace(/^SM_/, "");
-    return `# Atelier Flipbook material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
+    return `# VFX All-in-One material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
   }
   function buildGLB(m, o, base) {
     const d = weld(prepareMesh(m, o, "gltf")), views = [], accessors = [], chunks = []; let off = 0;
@@ -940,7 +988,7 @@ void main(){
     const indices = add(ind, 34963, small ? 5123 : 5125, "SCALAR", d.idx.length);
     const bin = new Uint8Array(off); chunks.forEach(([o2, b]) => bin.set(b, o2));
     const json = {
-      asset: { version: "2.0", generator: "Atelier Flipbook" },
+      asset: { version: "2.0", generator: "VFX All-in-One" },
       scene: 0, scenes: [{ name: base, nodes: [0] }], nodes: [{ name: base, mesh: 0 }],
       meshes: [{ name: base, primitives: [{ attributes, indices, material: 0, mode: 4 }] }],
       materials: [{ name: "M_" + base.replace(/^SM_/, ""), doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 } }],
@@ -956,11 +1004,11 @@ void main(){
   }
   function exportNotes(o, base, hasObj, hasGlb) {
     const front = o.front === "x" ? "+X (Unreal forward)" : "+Y";
-    return [`${base} - exported from Atelier Flipbook`, ``,
+    return [`${base} - exported from VFX All-in-One`, ``,
       `WHAT IS IN THE FILES`,
       hasGlb ? `- ${base}.glb: glTF 2.0 binary. glTF is always Y-up, right-handed, in meters (the spec), so positions are cm x ${fnum(+o.scale || 1)} / 100. UV V is flipped to the glTF top-left origin.` : null,
       hasObj ? `- ${base}.obj${o.mtl ? " + .mtl" : ""}: ${o.up === "z" ? "Z-up" : "Y-up"}, right-handed, 1 unit = 1 cm (x ${fnum(+o.scale || 1)}). UV origin bottom-left (OBJ standard).` : null,
-      `- The side of the mesh that faces you in the Atelier Flipbook editor is written to face ${front} once in Unreal (Z up).`,
+      `- The side of the mesh that faces you in the VFX All-in-One editor is written to face ${front} once in Unreal (Z up).`,
       `- UVs: the editor uses a bottom-left origin. OBJ keeps it (OBJ standard); in the .glb, V is written as 1 - V (glTF top-left origin). Unreal flips each format to its own top-left convention on import, so the texture lands as shown here (to verify).`,
       hasGlb ? `- .glb extras: second UV channel as TEXCOORD_1 (Unreal UV channel 1) and vertex colors as COLOR_0 (RGBA float, linear) when the mesh has them.` : null,
       hasObj ? `- The .obj has no vertex colors and no second UV channel (OBJ cannot carry them reliably): use the .glb for those.` : null,
@@ -969,14 +1017,16 @@ void main(){
       `- Triangles: counter-clockwise = front face${o.flip ? " (faces flipped at export: winding and normals reversed)" : ""}. Normals: ${o.normals ? "included" : "not included"}. UVs: ${o.uvs ? "included" : "not included"}.`,
       ``, `IMPORT INTO UNREAL ENGINE 5`,
       `1. Drag the ${hasGlb ? ".glb" : ".obj"} file into the Content Browser (or Import). It becomes a Static Mesh.`,
-      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (to verify on your version).`,
+      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (checked on UE 5.8).`,
       `3. Keep the file's normals: legacy FBX dialog "Normal Import Method = Import Normals"; Interchange: leave "Recompute Normals" off (option names to verify per version).`,
-      `4. Up axis: Unreal converts Y-up files to Z-up on import (to verify for OBJ with Interchange). If the mesh lies on its back, set Import Rotation X = 90 or re-export OBJ with the other Up axis.`,
+      `4. Axes: leave Import Rotation at 0. Checked on UE 5.8 (Interchange, default options): the .glb lands Z-up with the front where you chose it${hasObj ? (o.up === "z" ? ", and so does the .obj (OBJ axes = Unreal)" : ". The .obj was written Y-up for Blender / Maya: Unreal 5 reads OBJ as Z-up, so it would come in lying down; re-export with OBJ axes = Unreal for Unreal") : ""}.`,
       `5. For VFX: use it in Niagara (Mesh Renderer) or on a Static Mesh Actor; for a flipbook material use the Flipbook node or Particle SubUV with the same columns x rows.`
     ].filter(l => l != null).join("\r\n") + "\r\n";
   }
   function meshBaseName() {
-    let b = ""; try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
+    const clean = t => (t + "").replace(/\([^)]*\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    let b = app.P.meshName ? clean(app.P.meshName) : "";   // the mesh example loaded last (Butterfly, Slash…) names the export, not the project
+    if (!b) try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
     if (!b) b = ((app.P.name || "Mesh") + "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
     return "SM_" + (b || "Mesh");
   }
@@ -1013,7 +1063,7 @@ void main(){
       <div class="row wide" data-tip="glTF binary (.glb) carries normals and UVs with exact units (meters, converted by Unreal). OBJ is the most universal. Both are packed in one .zip."><label for="mvFmt">Format</label><select id="mvFmt"><option value="both">GLB + OBJ</option><option value="glb">glTF binary (.glb)</option><option value="obj">OBJ</option></select></div>
       <div class="row wide" data-tip="Size multiplier. 1 = keep the sizes shown here (1 unit = 1 cm, like Unreal). 0.5 makes it half as big."><label for="mvScale">Scale</label><input type="number" id="mvScale" min="0.001" max="1000" step="0.1"></div>
       <div class="row wide" data-tip="Which Unreal direction the side facing you here should point to. +X is Unreal's forward axis (what most Blueprints and Niagara mesh orientation expect). +Y is what Blender files give by default."><label for="mvFront">Front faces</label><select id="mvFront"><option value="x">Unreal +X (forward)</option><option value="y">Unreal +Y</option></select></div>
-      <div class="row wide" data-tip="OBJ only (glTF is always Y-up). Y-up is the OBJ convention and Unreal turns it Z-up on import. Pick Z-up only if your mesh comes in lying down (to verify per Unreal version)."><label for="mvUp">OBJ up axis</label><select id="mvUp"><option value="y">Y-up (standard)</option><option value="z">Z-up</option></select></div>
+      <div class="row wide" data-tip="OBJ only (the .glb is always right, Unreal converts glTF by itself). Unreal 5 reads an OBJ as Z-up (checked on UE 5.8 Interchange: file (x, y, z) becomes Unreal (x, -y, z)), so keep Unreal for Unreal. Pick Blender / Y-up only for tools that read OBJ as Y-up (Blender default, Maya)."><label for="mvUp">OBJ axes</label><select id="mvUp"><option value="z">Unreal (Z-up)</option><option value="y">Blender / Y-up</option></select></div>
       <div class="checks">
         <label class="check" data-tip="Write the vertex normals so Unreal keeps the shading you see here (smooth or hard edges)."><input type="checkbox" id="mvN"> Normals</label>
         <label class="check" data-tip="Write the UVs (texture coordinates). Needed for any texture or flipbook on the mesh."><input type="checkbox" id="mvUV"> UVs</label>
@@ -1023,13 +1073,13 @@ void main(){
         <label class="check" data-tip="Reverse every triangle (winding and normals). Use it only if the mesh shows red (back) faces where you expect the front."><input type="checkbox" id="mvFlip"> Flip faces</label>
       </div>
       <p class="hint" id="mvInfo"></p>
-      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> exports frame ${(app.frame | 0) + 1} as a static mesh.` : "Exports a static mesh."} Animation export (VAT) coming later.</p>
+      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> <b>Export .zip</b> freezes frame ${(app.frame | 0) + 1} as a static mesh; <b>Export VAT</b> keeps the whole animation (mesh + 2 textures + a .txt with the values to type in Unreal).` : "Exports a static mesh. Animate a setting (◆) to unlock the VAT export."}</p>
       <div class="ue"><b>Import into Unreal</b><ol>
         <li>Unzip, then drag the <code>.glb</code> (or <code>.obj</code>) into the Content Browser. It becomes a Static Mesh.</li>
         <li>Keep <code>Import Uniform Scale</code> at 1: sizes come in in centimeters.</li>
         <li>Keep the file's normals (do not recompute them).</li>
         <li>UVs are converted to each format's origin (OBJ bottom-left, glTF top-left), so textures land as shown here (to verify).</li>
-        <li>Up and front are already converted (Z-up). If it comes in lying down, use <code>Import Rotation</code> X = 90 (to verify per version).</li>
+        <li>Up and front are already converted: Z up, front toward the Front setting (checked in UE 5.8 for the .glb and the .obj with OBJ axes = Unreal). Leave <code>Import Rotation</code> at 0.</li>
         <li>Red faces here = back faces: make the material <code>Two Sided</code> or tick Flip faces.</li></ol></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button>${animated ? `<button class="btn" id="mvVat" data-tip="Vertex Animation Texture: plays this animated mesh in Unreal without a skeleton (Niagara mesh particles, props). Exports the mesh at rest + a 16-bit position texture and a normal texture (one column per vertex, one row per frame of the timeline) + the material recipe. Uses the scale and front settings above.">Export VAT (.zip)</button>` : ""}<button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
     document.body.appendChild(md);

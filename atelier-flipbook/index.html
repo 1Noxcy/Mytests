@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Atelier Flipbook</title>
+<title>VFX All-in-One</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -340,9 +340,9 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
 <div class="app">
   <header class="topbar card">
-    <div class="brand" title="Atelier Flipbook">
+    <div class="brand" title="VFX All-in-One">
       <span class="logo"><svg width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3c3.2 3.4 4.9 6 4.9 8.8A4.9 4.9 0 0 1 11 17a4.9 4.9 0 0 1-4.9-5.1c0-1.7.8-3.2 2.1-4.5.2 1.5 1 2.4 2 2.8C10 8.1 10.2 5.6 11 3z" fill="#fff"/><circle cx="12.7" cy="11.6" r="1.8" fill="#7b66ff"/></svg></span>
-      <span class="brand-name">Atelier Flipbook</span>
+      <span class="brand-name">VFX All-in-One</span>
     </div>
     <div class="tabs3" role="tablist" aria-label="Workspace">
       <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture.">Flipbook</button>
@@ -508,8 +508,8 @@ const DEFS = {
     code: c => `vUv*vec2(${c.p("tileX")},${c.p("tileY")})` },
   panner: { title: "Panner", cat: "coord", key: "P", kw: "panner scroll move défiler", desc: "Scrolls the UVs over time." + LOOP_TIP,
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
-    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("sy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Negative = the pattern rises (fire, smoke), positive = it falls." + LOOP_TIP)],
-    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},${c.p("sy")})*uT)` },
+    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("spy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Positive = the pattern rises (fire, smoke), negative = it falls, like Unreal's Panner (whose V axis points down)." + LOOP_TIP)],
+    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},-${c.p("spy")})*uT)` },
   rotator: { title: "Rotator", cat: "coord", kw: "rotator rotation spin tourner", desc: "Spins the UVs around the center of the frame.",
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
     params: [R("turns","Turns",-4,4,0.25,1,"Number of full turns over the whole animation. Negative = clockwise." + LOOP_TIP), R("angle","Angle°",-180,180,1,0,"Starting angle, in degrees.")],
@@ -754,6 +754,7 @@ function normalize(d) {
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
   d.meshFrames = Number.isFinite(+d.meshFrames) ? Math.max(2, Math.min(240, Math.round(+d.meshFrames))) : 32; d.meshLoop = d.meshLoop !== false;   // mesh animation timeline
+  d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
   d.other = d.other && typeof d.other === "object" && !Array.isArray(d.other) ? d.other : {};
   Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture") delete d.other[k]; });
@@ -782,6 +783,7 @@ function cleanParams(type, raw) {
 }
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
+    .map(n => AF.migrateMeshNode ? AF.migrateMeshNode(n) : n)   // v89: Transform node moved to Unreal axes
     .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
       expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
   const ids = new Set(g.nodes.map(n => n.id));
@@ -1343,7 +1345,7 @@ function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phy
 /* Contexte principal : la planche du flipbook */
 const glc = document.createElement("canvas");
 const M = makeGL(glc);
-if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which Atelier Flipbook needs.</p>'; return; }
+if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which VFX All-in-One needs.</p>'; return; }
 const gl = M.gl;
 const MAXTEX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
 const EXPORT_MAX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0], 8192);
@@ -2286,6 +2288,30 @@ function animEdit(n, k, x) {
   if (kv) { kv[1] = x; return false; }
   s.keys.push([t, x]); s.keys.sort((a, b) => a[0] - b[0]); return true;
 }
+/* double-click on the curve: a key at that time and value. A From/To animation first becomes keyframes that keep its shape
+   (a key on every From and To of each cycle), so the click only adds a point to the curve already seen. */
+function animSnapT(t) { if (P.kind === "texture" && isImg()) return Math.round(t * 1000) / 1000; const n = nFrames(); return Math.min(frameT(tToFrame(t)), animLoop() ? (n - 1) / n : 1); }
+function animAddKeyAt(n, f, k, t, v) {
+  const s = n.anim && n.anim[k]; if (!s) return;
+  const step = f.step || 0.01; v = Math.max(f.min, Math.min(f.max, v)); v = step >= 1 ? Math.round(v / step) * step : +(Math.round(v / step) * step).toFixed(4);
+  t = animSnapT(t); beginEdit(); animToKeys(n, f, k);
+  const kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
+  if (kv) kv[1] = v; else { s.keys.push([t, v]); s.keys.sort((a, b) => a[0] - b[0]); }
+  if (P.kind === "texture" && isImg()) { P.stillT = t; } else frame = tToFrame(t);
+  playing = false; setPlayIcon(); paramChanged(true, n.id);
+}
+function animToKeys(n, f, k) {
+  const s = n.anim && n.anim[k]; if (!s || s.mode === "keys") return;
+  {
+    const ts = new Set(), cyc = s.mode === "linear" ? 1 : Math.max(1, Math.round(s.cycles) || 1);
+    if (s.mode === "linear") { ts.add(0); ts.add(1); }
+    else for (let j = 0; j < 2 * cyc; j++) { let u = (j / (2 * cyc) - (+s.phase || 0) / cyc) % 1; if (u < 0) u += 1; ts.add(u); }
+    if (!animLoop()) ts.add(1);
+    const keys = [...ts].map(u => animSnapT(u)).filter((u, i, a) => a.indexOf(u) === i).map(u => [u, +AF.anim.sample(s, u, animLoop(), f).toFixed(4)]);
+    s.ease = s.ease === "linear" && s.mode !== "osc" ? "linear" : "smooth"; s.mode = "keys"; s.keys = keys.sort((a, b) => a[0] - b[0]);
+    if (animLoop()) s.keys = s.keys.filter(kv => kv[0] < 1);
+  }
+}
 function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
   const commit = rebuild => { paramChanged(rebuild, n.id); if (!rebuild) syncAnimRows(true); };
@@ -2337,7 +2363,10 @@ function animEditor(n, f, k, row) {
   if (s.mode === "linear") { msg.className = "warn"; msg.textContent = "Linear does not loop: the last frame jumps back to From. Use Ping-pong or Oscillate for a seamless loop."; }
   else if (s.mode === "keys") { msg.className = "tip2"; msg.textContent = animLoop() ? "Loop is on: the last key flows back into the first one." : "Pause, go to a frame, move the slider: it sets a key there."; }
   else { msg.className = "tip2"; msg.textContent = "Whole cycles keep the loop seamless: the last frame joins the first one."; }
-  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k)); } catch (e) {}   // curve of the animated value (fx-curves.js)
+  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, { add: (t, v) => animAddKeyAt(n, f, k, t, v), open: () => AF.curves.openEditor(n, f, k, {
+    frames: () => nFrames(), loop: () => animLoop(), snapT: animSnapT, toast, beginEdit, toKeys: () => animToKeys(n, f, k),
+    commit: rebuild => paramChanged(rebuild, n.id),
+    setTime: t => { if (P.kind === "texture" && isImg()) { P.stillT = t; version++; markDown(null); } else frame = tToFrame(t); playing = false; setPlayIcon(); syncAnimRows(true); } }) })); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
   ed.appendChild(msg);
   return ed;
 }
@@ -2801,7 +2830,7 @@ function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX
 $("preset").onchange = e => { const k = e.target.value; if (!k) return; if (!k.startsWith("my:")) libCaptureSoon(k);
   if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
-  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
+  if (k.startsWith("mesh:")) { beginEdit(); const pr0 = AF.meshPresets[k.slice(5)](); P.meshName = pr0.name; const g = normalizeGraph(remapIds(pr0), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
 $("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };
@@ -2862,7 +2891,7 @@ function showHelp() {
   <kbd>Esc</kbd><span>Close a dialog or menu, leave the node preview</span>
   <kbd>← →</kbd><span>On the tabs: switch between Flipbook, Texture and Mesh</span>
   ${keys ? `<div class="h">Hold a key + left-click on empty space</div>${keys}` : ""}
-  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are Atelier extras.</p>` : ""}<button class="btn">Close</button></div>`;
+  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are VFX All-in-One extras.</p>` : ""}<button class="btn">Close</button></div>`;
   m.querySelector("button").onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
   document.body.appendChild(m); m.querySelector(".box > .btn").focus();
 }
@@ -3060,7 +3089,7 @@ async function offer(filename, blob) {
 $("exportPng").onclick = () => { if (P.kind === "mesh") { if (AF.meshView && AF.meshView.exportDialog) AF.meshView.exportDialog(); else toast("Mesh export is not available yet."); } else exportDialog(); };
 $("saveProj").onclick = () => offer(fileBase().replace(/^T_/, "") + ".json", new Blob([JSON.stringify(P)], { type: "application/json" }));
 $("openProj").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an Atelier Flipbook node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
+  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an VFX All-in-One node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
   rd.readAsText(f); e.target.value = ""; };
 let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
 
@@ -3102,7 +3131,7 @@ function showStart(fromUser) {
     else if (g === "mesh") { loadProject(Object.assign({ name: "Mesh", kind: "mesh" }, (AF.meshPresets.default || AF.meshPresets.basic)()), "New mesh"); close(); }
   });
   m.querySelector("#startOpen").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an Atelier Flipbook node project."); } };
+    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an VFX All-in-One node project."); } };
     rd.readAsText(f); };
   setTimeout(() => { const first = m.querySelector(hadSaved && !fromUser ? "[data-go=continue]" : "[data-go=flip]"); if (first) first.focus(); }, 0);
 }

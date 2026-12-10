@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-ref.js — reference image over the Combined result (display only, never exported).
+/* VFX All-in-One · fx-ref.js — reference image over the Combined result (display only, never exported).
  * Drop or pick a PNG / JPG / GIF (an animated GIF of a reference VFX plays), then compare:
  *   Overlay (opacity), Split (wipe line you drag), Difference. Kept for the session only. */
 (function () {
