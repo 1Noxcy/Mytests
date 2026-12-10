@@ -11,9 +11,10 @@
   const AF = window.AF = window.AF || {};
   const SKEY = "atelier-flipbook-meshview-v1";
   const DEF_S = { mat: "checker", blend: "translucent", panU: 0, panV: 0, wire: false, quads: true, normals: false, twoSided: true, vcol: false,
-    exp: { fmt: "both", mtl: true, colors: true, uv2: true, scale: 1, up: "y", front: "x", normals: true, uvs: true, flip: false, quads: true } };
+    exp: { fmt: "both", mtl: true, colors: true, uv2: true, scale: 1, up: "z", objAxes90: true, front: "x", normals: true, uvs: true, flip: false, quads: true } };
   let S = JSON.parse(JSON.stringify(DEF_S));
-  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) }); } } catch (e) {}
+  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) });
+    if (!(d.exp && d.exp.objAxes90)) S.exp.up = "z"; }   /* v90: Unreal 5 (Interchange) reads OBJ as Z-up, so the old Y-up default came in lying down */ } catch (e) {}
   let saveT = 0;
   const saveS = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }, 300); };
 
@@ -934,7 +935,7 @@ void main(){
   function buildOBJ(m, o, base) {
     const d = prepareMesh(m, o, "obj"), L = [];
     L.push(`# VFX All-in-One mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
-      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : "+Z"} of this file. Triangles counter-clockwise = front.`,
+      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : o.up === "z" ? "-Y" : "+Z"} of this file.${o.up === "z" ? " Written for Unreal 5 (Interchange reads OBJ as Z-up: file (x, y, z) -> Unreal (x, -y, z))." : " Y-up: for Blender / Maya; Unreal 5 would import it lying down."} Triangles counter-clockwise = front.`,
       `# ${d.nv} vertices, ${d.idx.length / 3} triangles`);
     if (o.mtl) L.push(`mtllib ${base}.mtl`);
     L.push(`o ${base}`);
@@ -1016,9 +1017,9 @@ void main(){
       `- Triangles: counter-clockwise = front face${o.flip ? " (faces flipped at export: winding and normals reversed)" : ""}. Normals: ${o.normals ? "included" : "not included"}. UVs: ${o.uvs ? "included" : "not included"}.`,
       ``, `IMPORT INTO UNREAL ENGINE 5`,
       `1. Drag the ${hasGlb ? ".glb" : ".obj"} file into the Content Browser (or Import). It becomes a Static Mesh.`,
-      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (to verify on your version).`,
+      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (checked on UE 5.8).`,
       `3. Keep the file's normals: legacy FBX dialog "Normal Import Method = Import Normals"; Interchange: leave "Recompute Normals" off (option names to verify per version).`,
-      `4. Up axis: Unreal converts Y-up files to Z-up on import (to verify for OBJ with Interchange). If the mesh lies on its back, set Import Rotation X = 90 or re-export OBJ with the other Up axis.`,
+      `4. Axes: leave Import Rotation at 0. Checked on UE 5.8 (Interchange, default options): the .glb lands Z-up with the front where you chose it${hasObj ? (o.up === "z" ? ", and so does the .obj (OBJ axes = Unreal)" : ". The .obj was written Y-up for Blender / Maya: Unreal 5 reads OBJ as Z-up, so it would come in lying down; re-export with OBJ axes = Unreal for Unreal") : ""}.`,
       `5. For VFX: use it in Niagara (Mesh Renderer) or on a Static Mesh Actor; for a flipbook material use the Flipbook node or Particle SubUV with the same columns x rows.`
     ].filter(l => l != null).join("\r\n") + "\r\n";
   }
@@ -1062,7 +1063,7 @@ void main(){
       <div class="row wide" data-tip="glTF binary (.glb) carries normals and UVs with exact units (meters, converted by Unreal). OBJ is the most universal. Both are packed in one .zip."><label for="mvFmt">Format</label><select id="mvFmt"><option value="both">GLB + OBJ</option><option value="glb">glTF binary (.glb)</option><option value="obj">OBJ</option></select></div>
       <div class="row wide" data-tip="Size multiplier. 1 = keep the sizes shown here (1 unit = 1 cm, like Unreal). 0.5 makes it half as big."><label for="mvScale">Scale</label><input type="number" id="mvScale" min="0.001" max="1000" step="0.1"></div>
       <div class="row wide" data-tip="Which Unreal direction the side facing you here should point to. +X is Unreal's forward axis (what most Blueprints and Niagara mesh orientation expect). +Y is what Blender files give by default."><label for="mvFront">Front faces</label><select id="mvFront"><option value="x">Unreal +X (forward)</option><option value="y">Unreal +Y</option></select></div>
-      <div class="row wide" data-tip="OBJ only (glTF is always Y-up). Y-up is the OBJ convention and Unreal turns it Z-up on import. Pick Z-up only if your mesh comes in lying down (to verify per Unreal version)."><label for="mvUp">OBJ up axis</label><select id="mvUp"><option value="y">Y-up (standard)</option><option value="z">Z-up</option></select></div>
+      <div class="row wide" data-tip="OBJ only (the .glb is always right, Unreal converts glTF by itself). Unreal 5 reads an OBJ as Z-up (checked on UE 5.8 Interchange: file (x, y, z) becomes Unreal (x, -y, z)), so keep Unreal for Unreal. Pick Blender / Y-up only for tools that read OBJ as Y-up (Blender default, Maya)."><label for="mvUp">OBJ axes</label><select id="mvUp"><option value="z">Unreal (Z-up)</option><option value="y">Blender / Y-up</option></select></div>
       <div class="checks">
         <label class="check" data-tip="Write the vertex normals so Unreal keeps the shading you see here (smooth or hard edges)."><input type="checkbox" id="mvN"> Normals</label>
         <label class="check" data-tip="Write the UVs (texture coordinates). Needed for any texture or flipbook on the mesh."><input type="checkbox" id="mvUV"> UVs</label>
@@ -1078,7 +1079,7 @@ void main(){
         <li>Keep <code>Import Uniform Scale</code> at 1: sizes come in in centimeters.</li>
         <li>Keep the file's normals (do not recompute them).</li>
         <li>UVs are converted to each format's origin (OBJ bottom-left, glTF top-left), so textures land as shown here (to verify).</li>
-        <li>Up and front are already converted (Z-up). If it comes in lying down, use <code>Import Rotation</code> X = 90 (to verify per version).</li>
+        <li>Up and front are already converted: Z up, front toward the Front setting (checked in UE 5.8 for the .glb and the .obj with OBJ axes = Unreal). Leave <code>Import Rotation</code> at 0.</li>
         <li>Red faces here = back faces: make the material <code>Two Sided</code> or tick Flip faces.</li></ol></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button>${animated ? `<button class="btn" id="mvVat" data-tip="Vertex Animation Texture: plays this animated mesh in Unreal without a skeleton (Niagara mesh particles, props). Exports the mesh at rest + a 16-bit position texture and a normal texture (one column per vertex, one row per frame of the timeline) + the material recipe. Uses the scale and front settings above.">Export VAT (.zip)</button>` : ""}<button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
     document.body.appendChild(md);
