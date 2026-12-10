@@ -181,17 +181,42 @@
   const clampN = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
   A.ease = (u, e) => e === "linear" ? u : e === "in" ? u * u : e === "out" ? 1 - (1 - u) * (1 - u) : u * u * (3 - 2 * u);
   A.has = n => !!(n && n.anim && Object.keys(n.anim).length);
+  /* keys: [t, v, mode?, tin?, tout?] ; mode (per key, like Unreal's curve editor): "auto" | "user" | "break" | "flat" | "linear" | "constant".
+     No mode = the curve's global Curve setting: smooth = flat tangents (ease in / out at every key), linear = straight lines.
+     tin / tout: slopes (value per whole animation) of "user" / "break" keys. A segment uses the mode of its left key. */
+  A.KEY_MODES = ["auto", "user", "break", "flat", "linear", "constant"];
+  const kmode = (kv, ease) => kv[2] || (ease === "linear" ? "linear" : "flat");
+  A.keySlopes = (keys, i, loop, ease) => {   // [in slope, out slope] of key i
+    const n = keys.length, kv = keys[i], m = kmode(kv, ease);
+    if (m === "user") { const s = Number.isFinite(kv[3]) ? kv[3] : 0; return [s, s]; }
+    if (m === "break") return [Number.isFinite(kv[3]) ? kv[3] : 0, Number.isFinite(kv[4]) ? kv[4] : 0];
+    if (m === "auto") {
+      let p = i > 0 ? keys[i - 1] : loop && n > 1 ? [keys[n - 1][0] - 1, keys[n - 1][1]] : null;
+      let q = i < n - 1 ? keys[i + 1] : loop && n > 1 ? [keys[0][0] + 1, keys[0][1]] : null;
+      if (!p && !q) return [0, 0]; if (!p) p = kv; if (!q) q = kv;
+      const dt = q[0] - p[0], sl = dt > 1e-9 ? (q[1] - p[1]) / dt : 0; return [sl, sl];
+    }
+    return [0, 0];
+  };
+  const seg = (keys, i, j, t0, t1, t, loop, ease) => {   // value between key i (at t0) and key j (at t1)
+    const k0 = keys[i], k1 = keys[j], sp = t1 - t0; if (!(sp > 1e-9)) return k1[1];
+    const u = clampN((t - t0) / sp, 0, 1), m = kmode(k0, ease);
+    if (m === "constant") return u >= 1 ? k1[1] : k0[1];
+    if (m === "linear") return k0[1] + (k1[1] - k0[1]) * u;
+    const m0 = A.keySlopes(keys, i, loop, ease)[1], m1 = A.keySlopes(keys, j, loop, ease)[0];
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * k0[1] + (u3 - 2 * u2 + u) * sp * m0 + (-2 * u3 + 3 * u2) * k1[1] + (u3 - u2) * sp * m1;
+  };
   A.keysAt = (keys, t, loop, ease) => {
     const n = keys ? keys.length : 0; if (!n) return 0; if (n === 1) return keys[0][1];
-    const e = ease === "linear" ? "linear" : "smooth", f = keys[0], l = keys[n - 1];
+    const f = keys[0], l = keys[n - 1];
     if (t < f[0] || t >= l[0]) {
       if (!loop) return t < f[0] ? f[1] : l[1];
-      const span = f[0] + 1 - l[0], d = t >= l[0] ? t - l[0] : t + 1 - l[0];   // wraps from the last key to the first one
-      return span > 1e-9 ? l[1] + (f[1] - l[1]) * A.ease(clampN(d / span, 0, 1), e) : f[1];
+      const d = t >= l[0] ? t : t + 1;   // wraps from the last key to the first one
+      return seg(keys, n - 1, 0, l[0], f[0] + 1, d, loop, ease);
     }
     let i = 0; while (i < n - 2 && t >= keys[i + 1][0]) i++;
-    const k0 = keys[i], k1 = keys[i + 1], sp = k1[0] - k0[0];
-    return sp > 1e-9 ? k0[1] + (k1[1] - k0[1]) * A.ease(clampN((t - k0[0]) / sp, 0, 1), e) : k1[1];
+    return seg(keys, i, i + 1, keys[i][0], keys[i + 1][0], t, loop, ease);
   };
   A.sample = (s, t, loop, f) => {
     let v;
@@ -223,7 +248,10 @@
       const a = num(s.a, 0), o = { mode: A.MODES.includes(s.mode) ? s.mode : "osc", a, b: num(s.b, a),
         cycles: Number.isFinite(+s.cycles) ? clampN(Math.round(+s.cycles), 1, 32) : 1,
         phase: Number.isFinite(+s.phase) ? clampN(+s.phase, 0, 1) : 0, ease: A.EASES.includes(s.ease) ? s.ease : "smooth", keys: [] };
-      if (Array.isArray(s.keys)) s.keys.slice(0, 64).forEach(kv => { if (Array.isArray(kv) && Number.isFinite(+kv[0]) && Number.isFinite(+kv[1])) o.keys.push([clampN(+kv[0], 0, 1), clampN(+kv[1], -1e6, 1e6)]); });
+      if (Array.isArray(s.keys)) s.keys.slice(0, 256).forEach(kv => { if (Array.isArray(kv) && Number.isFinite(+kv[0]) && Number.isFinite(+kv[1])) {
+        const k = [clampN(+kv[0], 0, 1), clampN(+kv[1], -1e6, 1e6)];
+        if (A.KEY_MODES.includes(kv[2])) { k[2] = kv[2]; if (kv[2] === "user" || kv[2] === "break") { k[3] = num(kv[3], 0); k[4] = num(kv[4], k[3]); } }
+        o.keys.push(k); } });
       o.keys.sort((x, y) => x[0] - y[0]); o.keys = o.keys.filter((kv, i) => i === 0 || kv[0] - o.keys[i - 1][0] > 1e-6);
       if (o.mode === "keys" && !o.keys.length) o.keys.push([0, a]);
       out[k] = o;
