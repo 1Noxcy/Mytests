@@ -845,15 +845,17 @@ void main(){
       `  Material details: Two Sided ON, Tangent Space Normal OFF.`,
       `  a. Frame  = Floor( Frac( Time * FPS / NbImages ) * NbImages )`,
       `  b. UV     = Append( TexCoord[Coordinate Index 1].R ,  (Frame + 0.5) / NbImages )`,
-      `  c. Offset = Lerp( VAT_Min, VAT_Max, Texture Sample VAT_P (UV).RGB )      -> World Position Offset`,
+      `  c. Offset = Transform Vector Local->World( Lerp( VAT_Min, VAT_Max, Texture Sample VAT_P (UV).RGB ) )   -> World Position Offset`,
       `  d. Normal = VertexInterpolator( Transform Vector Local->World( Texture Sample VAT_N (UV).RGB * 2 - 1 ) )   -> Normal`,
       `     (the VertexInterpolator makes every vertex read its own column; without it the shading steps)`,
-      `  If the mesh is rotated or scaled in the level: Transform Vector Local->World on the Offset too.`, ``,
+      `     (the Transform keeps the motion right when the actor or the particle is rotated or scaled)`,
+      `  Unlit or additive material (most slashes)? Skip d: one texture read per vertex instead of two.`, ``,
       `=====================================================================`,
       ` 5. NIAGARA`,
       `=====================================================================`,
       `  Mesh Renderer with ${base} and the material. To start each particle at frame 0:`,
-      `  Dynamic Parameter Param 0 = Normalized Age, and in the material Frame = Floor( Param0 * ${N} ) instead of a.`,
+      `  Dynamic Parameter Param 0 = Normalized Age, and in the material Frame = Min( Floor( Param0 * ${N} ), ${N - 1} ) instead of a.`,
+      `  (the Min keeps the last frame when the age reaches exactly 1; the animation then plays once over the particle's life)`,
       `  The material needs "Used with Niagara Mesh Particles" (ticked automatically when you apply it).`, ``,
       `=====================================================================`,
       ` 6. IT DOES NOT WORK?`,
@@ -1068,7 +1070,7 @@ void main(){
         <label class="check" data-tip="Reverse every triangle (winding and normals). Use it only if the mesh shows red (back) faces where you expect the front."><input type="checkbox" id="mvFlip"> Flip faces</label>
       </div>
       <p class="hint" id="mvInfo"></p>
-      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> exports frame ${(app.frame | 0) + 1} as a static mesh.` : "Exports a static mesh."} Animation export (VAT) coming later.</p>
+      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> <b>Export .zip</b> freezes frame ${(app.frame | 0) + 1} as a static mesh; <b>Export VAT</b> keeps the whole animation (mesh + 2 textures + a .txt with the values to type in Unreal).` : "Exports a static mesh. Animate a setting (◆) to unlock the VAT export."}</p>
       <div class="ue"><b>Import into Unreal</b><ol>
         <li>Unzip, then drag the <code>.glb</code> (or <code>.obj</code>) into the Content Browser. It becomes a Static Mesh.</li>
         <li>Keep <code>Import Uniform Scale</code> at 1: sizes come in in centimeters.</li>
