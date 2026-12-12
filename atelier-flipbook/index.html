@@ -441,6 +441,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
 <script src="mesh-grow.js"></script>
+<script src="lib-thumbs.js"></script>
 <script src="mesh-view.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
@@ -1526,11 +1527,34 @@ function flushSheet() {
 
 /* Aperçus des nodes : seulement ceux qui ont changé, ceux qui sont animés (15 i/s max) et ceux qui sont visibles */
 const TH = 160;
-const tc = document.createElement("canvas"); tc.width = tc.height = TH;
+/* All node previews of one batch are drawn side by side in this atlas (TCOLS × TROWS tiles), read back once, without waiting for the GPU
+   (pixel buffer + fence), then put into their nodes. Before v94 each node copied the WebGL canvas into its own small canvas, a GPU stall
+   per node and per frame: the previews jumped (about 3 fps on a big graph). */
+const TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
+const tc = document.createElement("canvas"); tc.width = TCOLS * TH; tc.height = TROWS * TH;
 const T = makeGL(tc);
+const thumbReads = [];   // { pbo, fence, copies, rows }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
+const thumbPbos = [];
+const thumbScratch = document.createElement("canvas"); thumbScratch.width = thumbScratch.height = TH;
+function finishThumbRead() {
+  const gl = T.gl;
+  while (thumbReads.length && gl.clientWaitSync(thumbReads[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) putThumbRead(thumbReads.shift());
+  return thumbReads.length < 2;
+}
+function putThumbRead(R) {
+  const gl = T.gl; gl.deleteSync(R.fence); thumbPbos.push(R.pbo);
+  const W = tc.width, Hr = R.rows * TH, px = new Uint8Array(W * Hr * 4);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  const sctx = thumbScratch.getContext("2d");
+  for (const [ctx, tx, ty, isOut] of R.copies) {
+    const im = new ImageData(TH, TH), d = im.data, y0 = Hr - ty - TH;
+    for (let r = 0; r < TH; r++) { const o = ((y0 + TH - 1 - r) * W + tx) * 4; d.set(px.subarray(o, o + TH * 4), r * TH * 4); }   // GL rows go up, image rows go down
+    if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TH, TH, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
+  }
+}
 const thumbCtx = new Map(); // id -> 2d ctx
 const dirtyThumbs = new Set(), thumbSrc = new Map();
-let animSet = new Set(), animSv = -1, lastAnimThumb = 0, lastThumbFrame = -1, thumbBudget = 12;
+let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = TSLOTS;
 const ANIM_TYPES = new Set(["panner", "rotator", "transform", "warp", "noise", "particles", "curve", "pulse", "time"]);
 function markDown(id) {
   if (id == null) { P.nodes.forEach(n => dirtyThumbs.add(n.id)); return; }
@@ -1555,18 +1579,20 @@ function thumbSource(n) {
 function pumpThumbs(ts) {
   if (!T) return;
   computeAnim();
-  if (frame !== lastThumbFrame && (!playing || ts - lastAnimThumb > 66)) { lastAnimThumb = ts; lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }
+  if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
+  if (!finishThumbRead()) return;   // the previous previews are still on the GPU
   if (!dirtyThumbs.size) return;
-  if (gpuBusy(T)) return;   // the previous thumbnails are still on the GPU
+  if (gpuBusy(T)) return;
   const tg = T.gl, out = outputNode(), r = graph.getBoundingClientRect();
   if (out) syncRamp(T, out);
   const t = frameT(frame), data = uniformsAt(t);
-  tg.viewport(0, 0, TH, TH); tg.bindVertexArray(T.vao); tg.disable(tg.BLEND);
-  let budget = thumbBudget = gpuBudget(T, thumbBudget, 12), newProgs = 0, drawn = 0;
+  tg.bindVertexArray(T.vao); tg.disable(tg.BLEND);
+  let budget = thumbBudget = gpuBudget(T, thumbBudget, TSLOTS), newProgs = 0, drawn = 0;
+  const copies = [];   // [ctx, tile x, tile y, is output]
   const ready = src => { const e = T.cache.get(src); return !!e && (e.ready || !!e.err); };
   for (const id of [...dirtyThumbs]) {
     if (P.kind !== "texture") break;
-    if (budget <= 0) break;
+    if (budget <= 0 || copies.length >= TSLOTS) break;
     const n = node(id), ctx = thumbCtx.get(id), el = nodeEls.get(id);
     if (!n || !ctx || !el || DEFS[n.type].domain !== "texture") { dirtyThumbs.delete(id); continue; }
     const sx = r.left + view.x + n.x * view.z, sy = r.top + view.y + n.y * view.z;
@@ -1578,17 +1604,25 @@ function pumpThumbs(ts) {
     catch (e) { el.classList.add("err"); ctx.fillStyle = "#2a0d14"; ctx.fillRect(0, 0, TH, TH); dirtyThumbs.delete(id); continue; }
     if (!prog || !progs) continue;
     const phys = runPlan(T, built, progs, t, data, TH);
-    if (phys) { tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(0, 0, TH, TH); }
+    const slot = copies.length, tx = (slot % TCOLS) * TH, ty = Math.floor(slot / TCOLS) * TH;
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(tx, tc.height - ty - TH, TH, TH);
     if (n.type === "output") syncRamp(T, n);   // several outputs: each one has its own ramp
-    tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT);
+    tg.enable(tg.SCISSOR_TEST); tg.scissor(tx, tc.height - ty - TH, TH, TH); tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT); tg.disable(tg.SCISSOR_TEST);
     bindCommon(T, prog, t, data, built.samplers);
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
     tg.drawArrays(tg.TRIANGLES, 0, 3);
     fxDone(T, built, phys);
     if (phys) budget -= built.plan.passes.length >> 2;   // les filtres coûtent plus cher
-    if (n.type === "output") bgFill(ctx, TH, TH, "checker"); else ctx.clearRect(0, 0, TH, TH);
-    ctx.drawImage(tc, 0, 0);
+    copies.push([ctx, tx, ty, n.type === "output"]);
     el.classList.remove("err"); dirtyThumbs.delete(id); budget--; drawn++;
+  }
+  if (copies.length) {
+    const rows = Math.ceil(copies.length / TCOLS);
+    const pbo = thumbPbos.pop() || tg.createBuffer();
+    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TH * 4, tg.STREAM_READ);
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TH, tc.width, rows * TH, tg.RGBA, tg.UNSIGNED_BYTE, 0);
+    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, null);
+    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows });
   }
   if (drawn) gpuMark(T, newProgs > 0);
 }
@@ -2797,11 +2831,15 @@ const LIBCATS = [["all", "All"], ["anime", "Anime & UI", /anime|speed line|manga
   ["surface", "Surfaces", /paver|brick|stone|scratch|rock|wood|metal|tile|erosion|terrain|flood|normal map/i],
   ["mine", "My presets"]];
 let libThumbs = null;
-const libLoad = () => { if (!libThumbs) { try { libThumbs = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) { libThumbs = {}; } } return libThumbs; };
+/* lib-thumbs.js ships a preview of every example (made when the version is built): the Library shows them as soon as it opens.
+   Previews captured in this browser (your own presets, examples added later) come on top. */
+const libBuiltin = () => AF.libThumbsBuiltin || {};
+const libLoad = () => { if (!libThumbs) { let st = {}; try { st = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) {} libThumbs = Object.assign({}, st, libBuiltin()); } return libThumbs; };
 const FAVKEY = "atelier-flipbook-lib-favs";
 const libFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(FAVKEY) || "[]")); } catch (e) { return new Set(); } };
 const libFavToggle = k => { const f = libFavs(); f.has(k) ? f.delete(k) : f.add(k); try { localStorage.setItem(FAVKEY, JSON.stringify([...f])); } catch (e) {} };
-const libSave = () => { try { localStorage.setItem(LIBKEY, JSON.stringify(libThumbs || {})); } catch (e) { /* full: keep the ones we have */ } };
+const libSave = () => { const b = libBuiltin(), own = {}; Object.entries(libThumbs || {}).forEach(([k, v]) => { if (b[k] !== v) own[k] = v; });
+  try { localStorage.setItem(LIBKEY, JSON.stringify(own)); } catch (e) { /* full: keep the ones we have */ } };
 function libItems() {
   const k = tabKind(), texP = AF.texturePresets || {}, out = [];
   if (k === "mesh") Object.keys(AF.meshPresets).forEach(x => out.push({ key: "mesh:" + x, name: AF.meshPresets[x]().name }));
@@ -2813,7 +2851,7 @@ function libItems() {
 }
 let libPending = null;   // key of the example just loaded from the Library: its preview is captured once it has rendered
 function libCaptureSoon(key) {
-  if (P.kind === "mesh" || /^my:/.test(key)) return;
+  if (P.kind === "mesh" || /^my:/.test(key) || libBuiltin()[key]) return;
   libPending = key; const t0 = performance.now();
   const tick = () => { if (libPending !== key) return;
     const ready = !mainPending && cellVer.length && cellVer.every(v => v === version);
@@ -2872,7 +2910,7 @@ function openLibrary() {
   const m = document.createElement("div"); m.className = "modal"; let cat = "all", q = "";
   m.innerHTML = `<div class="box lib" role="dialog" aria-label="Library"><div class="lhead"><b>Library · ${tabKind() === "mesh" ? "Mesh" : tabKind() === "image" ? "Texture" : "Flipbook"}</b><input type="search" id="libQ" placeholder="Search: fire, smoke, ring, tileable…" aria-label="Search the examples" autocomplete="off"></div>
     <div class="chips"></div><div class="lgrid"></div>
-    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews appear once an example has been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
+    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews of new examples appear once they have been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
   const grid = m.querySelector(".lgrid"), chips = m.querySelector(".chips"), qi = m.querySelector("#libQ");
   const draw = () => { const all = libItems(), th = libLoad();
     const used = new Set(all.map(i => i.cat));
