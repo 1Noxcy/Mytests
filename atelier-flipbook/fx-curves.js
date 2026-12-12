@@ -115,6 +115,13 @@
 .cve-c { position: relative; min-height: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line, #2a2f3f); }
 .cve-c canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
 .cve-help { font-size: 11px; color: var(--muted, #959cb2); }
+.cve { grid-template-rows: auto auto 1fr auto; }
+.cve-p { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.cve-p .lbl { font-size: 11px; color: var(--muted, #959cb2); margin-right: 2px; }
+.cve-p .btn { padding: 3px 9px; font-size: 11.5px; }
+.cve-p .btn.anim::before { content: "◆ "; color: #ffd479; }
+.cve-p .btn.on { background: #9a88ff; color: #0d0f16; font-weight: 700; }
+.cve-tool.on { background: #5fe0c4; color: #0d0f16; font-weight: 700; }
 .anim-ed .cv-host.cv-anim { height: 84px; border-radius: 8px; border: 1px solid var(--line, #2a2f3f); cursor: crosshair; }`;
   document.head.appendChild(st);
 
@@ -181,9 +188,11 @@
     ov.innerHTML = `<div class="cve"><div class="cve-h"><b>Curve Editor</b><span class="cve-t"></span><span class="cve-sp"></span>
       <span class="cve-modes">${KM.map(m => `<button class="btn cve-m" data-m="${m[0]}" data-tip="${m[2]} Applies to the selected keys.">${m[1]}</button>`).join("")}</span>
       <label class="cve-f" data-tip="Frame of the selected key">Frame <input type="number" step="1" class="cve-fr"></label><label class="cve-f" data-tip="Value of the selected key">Value <input type="number" step="any" class="cve-v"></label>
+      <button class="btn cve-add" data-tip="Add a key at the current frame (K), on the curve's value there.">+ Key</button><button class="btn cve-tool" data-tip="Draw tool (D): hold the left button and draw the curve freely; keys are placed along your stroke. Click again to go back to the selection tool.">✎ Draw</button>
       <button class="btn cve-fit" data-tip="Frame all (F)">Frame all</button><button class="btn icon cve-x" aria-label="Close the curve editor (Esc)" data-tip="Close (Esc)">×</button></div>
+      <div class="cve-p"></div>
       <div class="cve-c"><canvas></canvas></div>
-      <div class="cve-help">Middle-click or double-click: add a key · Click: select (Shift: add) · Drag: move (Shift: one axis) · Drag empty space: box select · Handles: tangents (Alt: break) · Delete: remove · Wheel: zoom (Ctrl: value, Shift: time) · Right-drag: pan · Ruler: go to frame · F: frame all</div></div>`;
+      <div class="cve-help">Middle-click or double-click: add a key · + Key / K: key at the current frame · ✎ Draw / D: draw the curve by hand · Click: select (Shift: add) · Drag: move (Shift: one axis) · Drag empty space: box select · Handles: tangents (Alt: break) · Auto…Constant: tangent of the selected keys (all keys when none is selected) · Delete: remove · Wheel: zoom (Ctrl: value, Shift: time) · Right-drag: pan · Ruler: go to frame · F: frame all</div></div>`;
     document.body.appendChild(ov);
     ov.querySelector(".cve-t").textContent = `${(a.DEFS[n.type] && a.DEFS[n.type].title) || n.type} · ${label}`;
     const cv = ov.querySelector("canvas"), host = ov.querySelector(".cve-c"), ctx = cv.getContext("2d");
@@ -191,7 +200,7 @@
     const keys = () => { const s = spec(); return s && s.mode === "keys" ? s.keys : null; };
     const N = () => api.frames(), loopOn = () => api.loop(), tOfF = fr => loopOn() ? fr / N() : fr / Math.max(1, N() - 1), fOfT = t => t * (loopOn() ? N() : N() - 1);
     const val = t => { const s = spec(); return s ? A.sample(s, t, loopOn(), null) : +n.p[k]; };
-    let sel = new Set(), view = null, drag = null, hover = null;
+    let sel = new Set(), view = null, drag = null, hover = null, tool = "select";
     const PADL = 56, PADB = 26, PADT = 10, PADR = 14;
     const W = () => cv.clientWidth, H = () => cv.clientHeight;
     const X = t => PADL + (t - view.t0) / (view.t1 - view.t0) * (W() - PADL - PADR), Y = v => PADT + (view.v1 - v) / (view.v1 - view.v0) * (H() - PADT - PADB);
@@ -202,8 +211,9 @@
       if (!(hi - lo > 1e-6)) { const c = Number.isFinite(lo) ? lo : 0, d = Math.max(1, Math.abs(c) * 0.5); lo = c - d; hi = c + d; }
       const m = (hi - lo) * 0.15; view = { t0: -0.04, t1: 1.04, v0: lo - m, v1: hi + m }; draw();
     }
-    const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), r = span / p; return (r < 2 ? 0.2 : r < 5 ? 0.5 : 1) * p; };
+    const nice = span => { const p = Math.pow(10, Math.floor(Math.log10(span))), r = span / p; return (r < 1.5 ? 1 : r < 3.5 ? 2 : r < 7.5 ? 5 : 10) * p; };
     function draw() {
+      if (!view) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1), w = W(), h = H(); if (!w || !h || !view) return;
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.fillStyle = "#11131b"; ctx.fillRect(0, 0, w, h);
@@ -234,6 +244,7 @@
         ctx.fillStyle = on ? "#ffffff" : hover === kv ? "#ffe6a8" : "#ffd479"; ctx.strokeStyle = "#11131b"; ctx.lineWidth = 1.5; const r = on ? 6 : 5;
         ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke(); });
       if (drag && drag.kind === "box") { ctx.fillStyle = "rgba(154,136,255,.12)"; ctx.strokeStyle = "rgba(154,136,255,.7)"; const x0 = Math.min(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1); ctx.fillRect(x0, y0, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); }
+      if (drag && drag.kind === "draw" && drag.pts.length > 1) { ctx.strokeStyle = "#5fe0c4"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); drag.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]); }
       ctx.restore();
       if (!ks) { ctx.fillStyle = "#959cb2"; ctx.textAlign = "left"; ctx.fillText(`${(spec() && spec().mode) || ""} curve: middle-click or double-click to start placing keys (the current shape is kept).`, PADL + 10, PADT + 14); }
       syncFields();
@@ -246,7 +257,8 @@
       const fr = ov.querySelector(".cve-fr"), vv = ov.querySelector(".cve-v"), one = sel.size === 1 ? [...sel][0] : null;
       [fr, vv].forEach(i => i.disabled = !one); if (one && document.activeElement !== fr) fr.value = Math.round(fOfT(one[0])) + 1; if (one && document.activeElement !== vv) vv.value = +one[1].toFixed(4);
       if (!one) { fr.value = ""; vv.value = ""; }
-      ov.querySelectorAll(".cve-m").forEach(b => { b.disabled = !sel.size; b.classList.toggle("on", !!sel.size && [...sel].every(kv => kmodeOf(kv) === b.dataset.m)); });
+      const tgt = sel.size ? [...sel] : (keys() || []);
+      ov.querySelectorAll(".cve-m").forEach(b => { b.disabled = false; b.classList.toggle("on", !!tgt.length && tgt.every(kv => kmodeOf(kv) === b.dataset.m)); });
     }
     const stp = f.step > 0 ? f.step : 0.001, clampV = v => { v = Math.max(f.min ?? -1e6, Math.min(f.max ?? 1e6, v)); return +(Math.round(v / stp) * stp).toFixed(6); };
     const snapT = t => api.snapT(Math.max(0, Math.min(1, t)));
@@ -258,6 +270,25 @@
       begin(); const ks = keys(), t = snapT(T(x)), v = clampV(Vv(y)); let kv = ks.find(e => Math.abs(e[0] - t) < 1e-6);
       if (kv) kv[1] = v; else { kv = [t, v, "auto"]; ks.push(kv); } sel = new Set([kv]); changed(); end();
     }
+    /* hand-drawn stroke -> keys: one sample per frame under the stroke, simplified (Ramer–Douglas–Peucker, 4 px), replacing the keys in that time range */
+    function strokeToKeys(pts) {
+      if (pts.length < 2) { const [x, y] = pts[0]; addKey(x, y); return; }
+      const sp = pts.map(([x, y]) => [Math.max(0, Math.min(1, T(x))), Vv(y), x, y]).sort((a, b) => a[0] - b[0]);
+      const ta = sp[0][0], tb = sp[sp.length - 1][0], fa = Math.round(fOfT(ta)), fb = Math.round(fOfT(tb)); if (fb <= fa) { addKey(sp[0][2], sp[0][3]); return; }
+      const valAt = t => { let i = 0; while (i < sp.length - 2 && sp[i + 1][0] < t) i++; const a = sp[i], b = sp[i + 1] || a, d = b[0] - a[0]; return d > 1e-9 ? a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (t - a[0]) / d)) : a[1]; };
+      const smp = []; for (let fr = fa; fr <= fb; fr++) { const t = snapT(tOfF(fr)); if (smp.length && Math.abs(smp[smp.length - 1][0] - t) < 1e-9) continue; smp.push([t, clampV(valAt(t))]); }
+      const keep = new Uint8Array(smp.length); keep[0] = keep[smp.length - 1] = 1;
+      const rdp = (i, j) => { if (j <= i + 1) return; const ax = X(smp[i][0]), ay = Y(smp[i][1]), bx = X(smp[j][0]), by = Y(smp[j][1]); let best = -1, bd = 4;
+        for (let k = i + 1; k < j; k++) { const px = X(smp[k][0]), py = Y(smp[k][1]), L = Math.hypot(bx - ax, by - ay) || 1, d = Math.abs((bx - ax) * (ay - py) - (ax - px) * (by - ay)) / L; if (d > bd) { bd = d; best = k; } }
+        if (best > 0) { keep[best] = 1; rdp(i, best); rdp(best, j); } };
+      rdp(0, smp.length - 1);
+      begin(); const ks = keys(), t0 = smp[0][0], t1 = smp[smp.length - 1][0];
+      const left = ks.filter(kv => kv[0] < t0 - 1e-6 || kv[0] > t1 + 1e-6); ks.length = 0; left.forEach(kv => ks.push(kv));
+      sel = new Set(); smp.forEach((q, i) => { if (keep[i]) { const kv = [q[0], q[1], "auto"]; ks.push(kv); sel.add(kv); } });
+      changed(); end();
+    }
+    function addNow() { const t = snapT(api.now ? api.now() : tNow()); begin(); const ks = keys(), v = clampV(val(t)); let kv = ks.find(e => Math.abs(e[0] - t) < 1e-6); if (kv) kv[1] = v; else { kv = [t, v, "auto"]; ks.push(kv); } sel = new Set([kv]); changed(); end(); }
+    const setTool = tl => { tool = tl; ov.querySelector(".cve-tool").classList.toggle("on", tl === "draw"); cv.style.cursor = tl === "draw" ? "cell" : "crosshair"; };
     const pick = (x, y) => { const ks = keys(); if (!ks) return null; let best = null, bd = 9; ks.forEach(kv => { const d = Math.hypot(X(kv[0]) - x, Y(kv[1]) - y); if (d < bd) { bd = d; best = kv; } }); return best; };
     const pickHandle = (x, y) => { const ks = keys(); if (!ks) return null; const s = spec(); let r = null;
       ks.forEach((kv, i) => { if (!sel.has(kv) || kmodeOf(kv) === "linear" || kmodeOf(kv) === "constant") return; const sl = A.keySlopes(ks, i, loopOn(), s.ease);
@@ -268,6 +299,7 @@
       const [x, y] = pos(e); cv.setPointerCapture(e.pointerId);
       if (e.button === 2 || e.button === 1) { drag = { kind: "pan", x, y, v: Object.assign({}, view), moved: false, mid: e.button === 1 }; e.preventDefault(); return; }
       if (y > H() - PADB) { drag = { kind: "scrub" }; api.setTime(snapT(T(x))); draw(); return; }
+      if (tool === "draw" && e.button === 0) { drag = { kind: "draw", pts: [[x, y]] }; draw(); return; }
       const hd = pickHandle(x, y); if (hd) { begin(); drag = { kind: "handle", hd, alt: e.altKey }; return; }
       const kv = pick(x, y);
       if (kv) { if (e.shiftKey || e.ctrlKey || e.metaKey) { if (sel.has(kv) && (e.ctrlKey || e.metaKey)) sel.delete(kv); else sel.add(kv); } else if (!sel.has(kv)) sel = new Set([kv]);
@@ -276,10 +308,11 @@
     });
     cv.addEventListener("pointermove", e => {
       const [x, y] = pos(e);
-      if (!drag) { const h = pick(x, y); if (h !== hover) { hover = h; cv.style.cursor = h ? "grab" : "crosshair"; draw(); } return; }
+      if (!drag) { if (tool === "draw") return; const h = pick(x, y); if (h !== hover) { hover = h; cv.style.cursor = h ? "grab" : "crosshair"; draw(); } return; }
       if (drag.kind === "pan") { if (Math.hypot(x - drag.x, y - drag.y) > 3) drag.moved = true; const dt = (x - drag.x) / (W() - PADL - PADR) * (drag.v.t1 - drag.v.t0), dv = (y - drag.y) / (H() - PADT - PADB) * (drag.v.v1 - drag.v.v0);
         view = { t0: drag.v.t0 - dt, t1: drag.v.t1 - dt, v0: drag.v.v0 + dv, v1: drag.v.v1 + dv }; draw(); return; }
       if (drag.kind === "scrub") { api.setTime(snapT(T(x))); draw(); return; }
+      if (drag.kind === "draw") { const l = drag.pts[drag.pts.length - 1]; if (Math.hypot(x - l[0], y - l[1]) >= 2) drag.pts.push([x, y]); draw(); return; }
       if (drag.kind === "box") { drag.x1 = x; drag.y1 = y; const ks = keys() || [], x0 = Math.min(drag.x0, x), x1 = Math.max(drag.x0, x), y0 = Math.min(drag.y0, y), y1 = Math.max(drag.y0, y);
         sel = new Set(drag.add ? drag.base : []); ks.forEach(kv => { const kx = X(kv[0]), ky = Y(kv[1]); if (kx >= x0 && kx <= x1 && ky >= y0 && ky <= y1) sel.add(kv); }); draw(); return; }
       if (drag.kind === "handle") { const kv = drag.hd.kv, dx = (x - X(kv[0])) * drag.hd.dir, px = (view.t1 - view.t0) / (W() - PADL - PADR), pv = (view.v1 - view.v0) / (H() - PADT - PADB);
@@ -299,6 +332,7 @@
       const [x, y] = pos(e);
       if (drag && drag.kind === "pan" && drag.mid && !drag.moved) { drag = null; addKey(x, y); return; }   // middle-click: add a key (Unreal)
       if (drag && (drag.kind === "move" || drag.kind === "handle")) { drag = null; end(); draw(); return; }
+      if (drag && drag.kind === "draw") { const pts = drag.pts; drag = null; strokeToKeys(pts); return; }
       drag = null; draw();
     };
     cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { drag = null; end(); draw(); });
@@ -310,21 +344,34 @@
       begin(); ks.length = 0; left.forEach(kv => ks.push(kv)); sel.clear(); changed(); end(); };
     const onKey = e => { if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { if (e.key === "Escape") e.target.blur(); return; }
       if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); delSel(); }
-      else if (e.key === "f" || e.key === "F") { e.preventDefault(); fit(); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); sel = new Set(keys() || []); draw(); }
+      else if (e.key === "f" || e.key === "F") { e.preventDefault(); fit(); }
+      else if ((e.key === "k" || e.key === "K") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); addNow(); }
+      else if ((e.key === "d" || e.key === "D") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); setTool(tool === "draw" ? "select" : "draw"); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") { e.preventDefault(); sel = new Set(keys() || []); draw(); }
       e.stopPropagation(); };
     window.addEventListener("keydown", onKey, true);
-    ov.querySelectorAll(".cve-m").forEach(b => b.onclick = () => { if (!sel.size) return; begin(); const ks = keys(), s = spec();
-      sel.forEach(kv => { const m = b.dataset.m; if ((m === "user" || m === "break") && kv[2] !== "user" && kv[2] !== "break") { const sl = A.keySlopes(ks, ks.indexOf(kv), loopOn(), s.ease); kv[3] = sl[0]; kv[4] = sl[1]; if (m === "user") kv[4] = kv[3]; }
+    ov.querySelectorAll(".cve-m").forEach(b => b.onclick = () => { begin(); const ks = keys(), s = spec(), tgt = sel.size ? [...sel] : ks.slice();
+      tgt.forEach(kv => { const m = b.dataset.m; if ((m === "user" || m === "break") && kv[2] !== "user" && kv[2] !== "break") { const sl = A.keySlopes(ks, ks.indexOf(kv), loopOn(), s.ease); kv[3] = sl[0]; kv[4] = sl[1]; if (m === "user") kv[4] = kv[3]; }
         kv[2] = m; if (m !== "user" && m !== "break") kv.length = 3; }); changed(); end(); });
     const fr = ov.querySelector(".cve-fr"), vv = ov.querySelector(".cve-v");
     fr.onchange = () => { const one = sel.size === 1 && [...sel][0]; if (!one || !Number.isFinite(+fr.value)) return; begin(); one[0] = snapT(tOfF(Math.round(+fr.value) - 1)); changed(); end(); };
     vv.onchange = () => { const one = sel.size === 1 && [...sel][0]; if (!one || !Number.isFinite(+vv.value)) return; begin(); one[1] = clampV(+vv.value); changed(); end(); };
     ov.querySelector(".cve-fit").onclick = fit;
+    ov.querySelector(".cve-add").onclick = addNow;
+    ov.querySelector(".cve-tool").onclick = () => setTool(tool === "draw" ? "select" : "draw");
+    cv.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });   // Windows: no autoscroll on middle-click
+    cv.addEventListener("auxclick", e => e.preventDefault());
+    { const pr = ov.querySelector(".cve-p"), list = api.params ? api.params() : [];
+      if (list.length > 1 && api.switchTo) { pr.innerHTML = `<span class="lbl">Curves of this node:</span>`;
+        list.forEach(q => { const b = document.createElement("button"); b.className = "btn" + (q.k === k ? " on" : q.on ? " anim" : ""); b.textContent = q.label.replace(/<[^>]*>/g, "");
+          b.dataset.tip = q.k === k ? "The curve you are editing." : q.on ? "Animated: open its curve." : "Not animated yet: click to animate it and draw its curve here.";
+          if (q.k !== k) b.onclick = () => { close(); api.switchTo(q.k); }; pr.appendChild(b); }); }
+      else pr.hidden = true; }
     function close() { window.removeEventListener("keydown", onKey, true); ro.disconnect(); ov.remove(); edOpen = null; cancelAnimationFrame(raf); api.commit(true); }
     ov.querySelector(".cve-x").onclick = close; ov.addEventListener("pointerdown", e => { if (e.target === ov) close(); });
     const ro = new ResizeObserver(() => draw()); ro.observe(host);
-    let raf = 0, lastT = NaN; const tick = () => { const t = tNow(); if (t !== lastT && !drag) { lastT = t; draw(); } raf = requestAnimationFrame(tick); }; raf = requestAnimationFrame(tick);
-    requestAnimationFrame(fit);
+    let raf = 0, lastT = NaN; const tick = () => { raf = requestAnimationFrame(tick); const t = tNow(); if (t !== lastT && !drag) { lastT = t; draw(); } }; raf = requestAnimationFrame(tick);
+    try { fit(); } catch (e) { console.error("curve editor fit", e); view = { t0: -0.04, t1: 1.04, v0: -1, v1: 1 }; }
+    requestAnimationFrame(() => { try { fit(); } catch (e) { console.error("curve editor fit", e); } });
     edOpen = { close, n, k };
     return edOpen;
   }

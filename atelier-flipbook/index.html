@@ -292,6 +292,18 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 .row.animated input[type=range]::-webkit-slider-thumb { background: var(--accent); }
 .row.animated input[type=range]::-moz-range-thumb { background: var(--accent); }
 .row.animated input[type=number] { color: var(--accent); }
+.vkey { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dim); font-size: 12px; line-height: 18px; cursor: pointer; }
+.vkey:hover { color: var(--mint, #5fe0c4); background: rgba(95,224,196,.12); }
+.vkey.on { color: var(--mint, #5fe0c4); text-shadow: 0 0 8px rgba(95,224,196,.6); }
+.row.varied input[type=number] { color: var(--mint, #5fe0c4); }
+.vary-ed { grid-column: 1 / -1; margin: 2px 0 4px; padding: 9px 10px; border-radius: var(--r-sm); background: var(--field); border: 1px solid rgba(95,224,196,.35); display: grid; gap: 7px; }
+.vary-ed .vh { color: var(--mint, #5fe0c4); font-size: 11.5px; font-weight: 700; }
+.vary-ed .vg { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 10px; }
+.vary-ed .af { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 11.5px; min-width: 0; }
+.vary-ed .af input { width: 74px; } .vary-ed .af select { flex: 1; min-width: 0; }
+.vary-list { display: grid; gap: 5px; padding: 6px 2px; } .vary-list .vh { color: var(--mint, #5fe0c4); font-size: 12px; font-weight: 700; }
+.vary-list .vit { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--field); font-size: 12px; cursor: pointer; } .vary-list .vit span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vary-ed .vprev { font: 11px var(--mono, monospace); color: var(--dim); overflow-wrap: anywhere; }
 .anim-ed { grid-column: 1 / -1; margin: 2px 0 4px; padding: 9px 10px; border-radius: var(--r-sm); background: var(--field); border: 1px solid var(--accent-line); display: grid; gap: 7px; }
 .anim-ed .ah { display: flex; align-items: center; gap: 6px; }
 .anim-ed .ah select { flex: 1; min-width: 0; }
@@ -783,11 +795,20 @@ function cleanParams(type, raw) {
   if (type === "output") { const r = src.ramp; p.ramp = Array.isArray(r) && r.length >= 2 && r.every(s => Array.isArray(s) && Number.isFinite(+s[0]) && /^#[0-9a-f]{6}$/i.test(s[1])) ? r.map(s => [Math.max(0, Math.min(1, +s[0])), s[1]]) : p.ramp; }
   return p;
 }
+/* Random atlas, per setting (v93): n.vary = { key: [min, max, mode] }, mode 0 random, 1 evenly spread in cell order, 2 evenly spread, shuffled */
+function cleanVary(raw, d) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !d) return undefined;
+  const out = {};
+  Object.keys(raw).slice(0, 64).forEach(k => { const f = d.params.find(x => x.k === k && x.t === "range"), v = raw[k];
+    if (!f || !Array.isArray(v) || !Number.isFinite(+v[0]) || !Number.isFinite(+v[1])) return;
+    out[k] = [Math.max(-1e6, Math.min(1e6, +v[0])), Math.max(-1e6, Math.min(1e6, +v[1])), [0, 1, 2].includes(+v[2]) ? +v[2] : 0]; });
+  return Object.keys(out).length ? out : undefined;
+}
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
     .map(n => AF.migrateMeshNode ? AF.migrateMeshNode(n) : n)   // v89: Transform node moved to Unreal axes
     .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
-      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
+      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined, vary: cleanVary(n.vary, DEFS[n.type]) }));
   const ids = new Set(g.nodes.map(n => n.id));
   g.links = (g.links || []).filter(l => ids.has(l.from) && ids.has(l.to));
   return g;
@@ -1461,12 +1482,26 @@ function renderCell(f, c) {
 let varyBuf = null;
 let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
 function varySeeds(data, f) {
-  const sh = (P.vary && !isImg() ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
-  if (P.kind !== "texture" || !sh) return data;
+  const atlas = P.vary && !isImg(), sh = (atlas ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
+  const per = atlas && P.nodes.some(n => n.vary);
+  if (P.kind !== "texture" || (!sh && !per)) return data;
   if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
   varyBuf.set(data);
-  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k) && !(per && n.vary && n.vary[pf.k])) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  if (per) for (const n of P.nodes) if (n.vary) for (const k in n.vary) { const sl = slotOf(n.id, k), pf = DEFS[n.type].params.find(x => x.k === k); if (sl === undefined || sl >= varyBuf.length || !pf) continue;
+    varyBuf[sl] = varyValue(n, k, pf, f); }
   return varyBuf;
+}
+/* value of a varied setting in cell f of the random atlas */
+function varyHash(f, id, k) { let h = 2166136261 ^ ((P.varySeed || 0) * 977); const s = id + ":" + k + ":" + f; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function varyValue(n, k, pf, f) {
+  const [lo, hi, mode] = n.vary[k], N = frameCount();
+  let u;
+  if (mode === 0) u = varyHash(f, n.id, k);
+  else { let i = f; if (mode === 2) { const order = [...Array(N).keys()].sort((a, b) => varyHash(a, n.id, k + "#") - varyHash(b, n.id, k + "#")); i = order.indexOf(f); } u = N > 1 ? i / (N - 1) : 0.5; }
+  let v = lo + (hi - lo) * u;
+  if (pf.step >= 1) v = Math.round(v / pf.step) * pf.step;
+  return v;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
 function pumpSheet(budget) {
@@ -1873,7 +1908,7 @@ function paste(at) {
   beginEdit();
   const minX = Math.min(...list.map(n => n.x)), minY = Math.min(...list.map(n => n.y));
   const pos = at || { x: minX + 40, y: minY + 40 }, map = new Map(); sel.clear();
-  list.forEach(n => { const c = addNode(n.type, pos.x + n.x - minX, pos.y + n.y - minY, JSON.parse(JSON.stringify(n.p))); c.img = n.img; c.preview = n.preview; if (n.anim) c.anim = JSON.parse(JSON.stringify(n.anim)); map.set(n.id, c.id); sel.add(c.id); });
+  list.forEach(n => { const c = addNode(n.type, pos.x + n.x - minX, pos.y + n.y - minY, JSON.parse(JSON.stringify(n.p))); c.img = n.img; c.preview = n.preview; if (n.anim) c.anim = JSON.parse(JSON.stringify(n.anim)); if (n.vary) c.vary = JSON.parse(JSON.stringify(n.vary)); map.set(n.id, c.id); sel.add(c.id); });
   clipboard.links.forEach(l => { if (map.has(l.from) && map.has(l.to)) P.links.push({ from: map.get(l.from), fo: l.fo, to: map.get(l.to), ti: l.ti }); });
   structChanged();
 }
@@ -2275,6 +2310,20 @@ const keyTol = () => P.kind === "texture" && isImg() ? 0.0025 : 0.5 / Math.max(1
 const animVal = (n, k, f) => AF.anim.sample(n.anim[k], animNow(), animLoop(), f);
 function tLabel(t) { if (P.kind === "texture" && isImg()) return "t " + t.toFixed(2); const n = nFrames(); return "Frame " + (Math.round(t * (animLoop() ? n : n - 1)) + 1); }
 function tToFrame(t) { const n = nFrames(); return Math.max(0, Math.min(n - 1, Math.round(t * (animLoop() ? n : n - 1)))); }
+/* big Curve Editor (fx-curves.js): the api it needs, plus the list of the node's settings so it can switch curve without closing */
+function openCurveEditor(n, f, k) {
+  if (!AF.curves) return;
+  const d = DEFS[n.type];
+  return AF.curves.openEditor(n, f, k, {
+    frames: () => nFrames(), loop: () => animLoop(), snapT: animSnapT, toast, beginEdit, toKeys: () => animToKeys(n, f, k),
+    commit: rebuild => paramChanged(rebuild, n.id),
+    now: () => animNow(),
+    params: () => d.params.filter(x => animOk(n, x, n.p) && (!x.when || x.when(n.p))).map(x => ({ k: x.k, label: typeof x.label === "function" ? x.k : x.label, on: !!(n.anim && n.anim[x.k]) })),
+    switchTo: k2 => { const f2 = d.params.find(x => x.k === k2); if (!f2) return;
+      if (!(n.anim && n.anim[k2])) { beginEdit(); const v = Number.isFinite(+n.p[k2]) ? +n.p[k2] : f2.def; n.anim = n.anim || {}; n.anim[k2] = { mode: "keys", a: v, b: v, cycles: 1, phase: 0, ease: "smooth", keys: [[animSnapT(0), v]] }; animVer++; paramChanged(true, n.id); }
+      openCurveEditor(n, f2, k2); },
+    setTime: t => { if (P.kind === "texture" && isImg()) { P.stillT = t; version++; markDown(null); } else frame = tToFrame(t); playing = false; setPlayIcon(); syncAnimRows(true); } });
+}
 function defaultAnim(f, v) {
   const lo = f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max, span = hi - lo;
   let b = v + span * 0.25; if (b > hi) b = v - span * 0.25;
@@ -2365,10 +2414,7 @@ function animEditor(n, f, k, row) {
   if (s.mode === "linear") { msg.className = "warn"; msg.textContent = "Linear does not loop: the last frame jumps back to From. Use Ping-pong or Oscillate for a seamless loop."; }
   else if (s.mode === "keys") { msg.className = "tip2"; msg.textContent = animLoop() ? "Loop is on: the last key flows back into the first one." : "Pause, go to a frame, move the slider: it sets a key there."; }
   else { msg.className = "tip2"; msg.textContent = "Whole cycles keep the loop seamless: the last frame joins the first one."; }
-  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, { add: (t, v) => animAddKeyAt(n, f, k, t, v), open: () => AF.curves.openEditor(n, f, k, {
-    frames: () => nFrames(), loop: () => animLoop(), snapT: animSnapT, toast, beginEdit, toKeys: () => animToKeys(n, f, k),
-    commit: rebuild => paramChanged(rebuild, n.id),
-    setTime: t => { if (P.kind === "texture" && isImg()) { P.stillT = t; version++; markDown(null); } else frame = tToFrame(t); playing = false; setPlayIcon(); syncAnimRows(true); } }) })); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
+  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, { add: (t, v) => animAddKeyAt(n, f, k, t, v), open: () => openCurveEditor(n, f, k) })); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
   ed.appendChild(msg);
   return ed;
 }
@@ -2388,6 +2434,36 @@ function syncAnimRows(force) {
     const tv = numTxt(v, a.f.step); if (a.num.value !== tv) a.num.value = tv;
   }
 }
+/* output drawer, Random atlas: every setting that varies between the cells, on any node */
+function varyList() {
+  const el = document.createElement("div"); el.className = "vary-list";
+  const items = []; P.nodes.forEach(n => { if (n.vary) Object.keys(n.vary).forEach(k => { const f = DEFS[n.type].params.find(x => x.k === k); if (f) items.push({ n, k, f }); }); });
+  el.innerHTML = `<div class="vh">± Settings that vary per cell</div>` + (items.length ? "" : `<div class="tip2">None yet. Select any node and click <b>±</b> beside a setting (size, rotation, intensity, colour position…) to give every cell its own value between a Min and a Max. Seeds already change by themselves.</div>`);
+  items.forEach(({ n, k, f }) => { const it = document.createElement("div"); it.className = "vit"; const v = n.vary[k];
+    it.innerHTML = `<span></span><button class="btn icon" aria-label="Stop varying this setting">×</button>`;
+    it.querySelector("span").textContent = `${DEFS[n.type].title} · ${typeof f.label === "function" ? f.k : f.label}: ${numTxt(v[0], f.step)} → ${numTxt(v[1], f.step)}${v[2] ? " (spread)" : ""}`;
+    it.dataset.tip = "Click to open this node. × stops the variation.";
+    it.onclick = e => { if (e.target.closest("button")) return; sel.clear(); sel.add(n.id); selectionChanged(); };
+    it.querySelector("button").onclick = () => { beginEdit(); delete n.vary[k]; if (!Object.keys(n.vary).length) delete n.vary; paramChanged(true, n.id); };
+    el.appendChild(it); });
+  return el;
+}
+function varyEditor(n, f) {
+  const ed = document.createElement("div"); ed.className = "vary-ed"; const v = n.vary[f.k], st = f.step || 0.01;
+  ed.innerHTML = `<div class="vh">± Varies between the atlas cells</div><div class="vg">
+    <label class="af" data-tip="Smallest value a cell can get."><span>Min</span><input type="number" step="${st}" value="${numTxt(v[0], st)}" aria-label="Minimum"></label>
+    <label class="af" data-tip="Largest value a cell can get."><span>Max</span><input type="number" step="${st}" value="${numTxt(v[1], st)}" aria-label="Maximum"></label></div>
+    <label class="af" data-tip="Random: every cell picks its own value between Min and Max. Evenly spread: values from Min to Max in cell order (cell 1 = Min, last cell = Max). Spread, shuffled: the same even steps, in random cells."><span>Values</span><select aria-label="How the values are spread">
+    <option value="0">Random</option><option value="1">Evenly spread (in order)</option><option value="2">Evenly spread, shuffled</option></select></label>
+    <div class="vprev"></div>`;
+  const [a, b] = ed.querySelectorAll("input"), se = ed.querySelector("select"); se.value = String(v[2] || 0);
+  const prev = () => { const N = frameCount(), list = []; for (let i = 0; i < Math.min(N, 16); i++) list.push(numTxt(varyValue(n, f.k, f, i), st)); ed.querySelector(".vprev").textContent = "Cells: " + list.join(" · ") + (N > 16 ? " …" : ""); };
+  const put = (i, inp) => { const x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(v[i], st); return; } beginEdit(); v[i] = Math.max(-1e6, Math.min(1e6, x)); paramChanged(false, n.id); prev(); };
+  a.onchange = () => put(0, a); b.onchange = () => put(1, b);
+  [a, b].forEach(inp => inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.onchange(); inp.select(); } }));
+  se.onchange = () => { beginEdit(); v[2] = +se.value; paramChanged(false, n.id); prev(); };
+  prev(); return ed;
+}
 function buildRow(f, obj, n, onChange) {
   if (f.t === "custom") { const el = f.render({ node: n, p: obj, beginEdit, onChange: rebuild => onChange(f, rebuild) }); el.classList.add("custom-field"); return el; }
   const row = document.createElement("div"), id = "f_" + (f.k || f.t) + "_" + (n ? n.id : "p");
@@ -2396,7 +2472,9 @@ function buildRow(f, obj, n, onChange) {
     row.className = "row"; const can = animOk(n, f, obj), isAnim = () => !!(can && n.anim && n.anim[f.k]);
     const v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sf = sliderField(f, v), sm = sliderMap(sf);
     const akey = can ? `<button class="akey${isAnim() ? " on" : ""}" aria-label="${isAnim() ? "Remove the animation of" : "Animate"} ${label}" aria-pressed="${isAnim()}" data-tip="${isAnim() ? "Animated (◆). Click to remove the animation: the setting goes back to its fixed value." : "Animate this setting over time (like the stopwatch in After Effects): oscillate, ping-pong, linear or keyframes."}">${isAnim() ? "◆" : "◇"}</button>` : "";
-    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
+    const vOk = can && P.kind === "texture" && P.vary && !isImg(), isVary = () => !!(vOk && n.vary && n.vary[f.k]);
+    const vkey = vOk ? `<button class="vkey${isVary() ? " on" : ""}" aria-label="${isVary() ? "Stop varying" : "Vary"} ${label} between the atlas cells" aria-pressed="${isVary()}" data-tip="${isVary() ? "Varies between the cells of the atlas (±). Click to stop: every cell uses the slider value again." : "Random atlas: make this setting different in every cell, between a Min and a Max you choose."}">±</button>` : "";
+    row.innerHTML = `${can ? '<span class="lcell">' + akey + vkey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
     const [r, num] = row.querySelectorAll("input"); paintRange(r);
     let newKey = false;
     const start = () => { if (!editing) { editing = true; beginEdit(); if (isAnim() && n.anim[f.k].mode === "keys" && playing) { playing = false; setPlayIcon(); } } };
@@ -2447,6 +2525,16 @@ function buildRow(f, obj, n, onChange) {
         animVer++; paramChanged(true, n.id);
       };
       if (isAnim()) { row.classList.add("animated"); row.appendChild(animEditor(n, f, f.k, row)); animRows.push({ n, k: f.k, f, r, num, sm, row }); }
+    }
+    if (vOk) {
+      row.querySelector(".vkey").onclick = () => {
+        beginEdit();
+        if (isVary()) { delete n.vary[f.k]; if (!Object.keys(n.vary).length) delete n.vary; }
+        else { const v0 = Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sp = ((f.softMax ?? f.max) - f.min) * 0.25, rd = x => f.step >= 1 ? Math.round(x / f.step) * f.step : +x.toFixed(4);
+          n.vary = n.vary || {}; n.vary[f.k] = [rd(Math.max(f.min, v0 - sp)), rd(Math.min(f.softMax ?? f.max, v0 + sp)), 0]; }
+        paramChanged(true, n.id);
+      };
+      if (isVary()) { row.classList.add("varied"); row.appendChild(varyEditor(n, f)); }
     }
   } else if (f.t === "select") {
     row.className = "row wide";
@@ -2534,7 +2622,8 @@ function renderDrawerBody() {
         fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "The moment of the animation shown in every cell, from 0 (start) to 1 (end). For a one-shot effect, pick the moment where it looks best." }, P, null, vcb),
         fieldRow({ k: "varyMoment", t: "range", label: "Moment spread", min: 0, max: 1, step: 0.01, tip: "Each cell is also taken at its own random moment around Moment. 0 = all cells at the same moment (only the seed changes). Useful for graphs without a Seed: smoke puffs, noise that moves." }, P, null, vcb),
         fieldRow({ k: "varyTurn", t: "check", label: "Random turn / flip", tip: "Turns or mirrors each cell (quarter turns, flips), so the same shape points another way: electric arcs, cracks, sparks look far more varied. The first cell stays as drawn. Ignored for normal maps." }, P, null, vcb),
-        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb)]));
+        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb),
+        varyList()]));
     }
     const seamCb = () => { version++; markDown(null); schedulePersist(); renderDrawer(); };
     pj.push(fieldRow({ k: "seam", t: "select", label: "Seamless", opts: [["off", "Off"], ["wrap", "Tileable graph"], ["blend", "Blend edges"]], tip: "Makes every frame tile without a visible seam (the right edge continues on the left, the top on the bottom). Tileable graph: filters and particles wrap around the edges and Edge fade is turned off: perfect for graphs made of Noise, Voronoi, Grid… (true seamless, nothing blended). Blend edges: works with anything (shapes, splashes, rotations): the borders are cross-faded with the frame shifted by half, like Photoshop's Offset trick. Flipbook: each frame tiles on itself (never onto its neighbour), great for animated noise used as distortion, panning masks or erosion in Niagara. For sprite flipbooks (fire, impacts) keep Off." }, P, null, seamCb));

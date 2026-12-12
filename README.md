@@ -4,7 +4,15 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 92** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 93** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v93 : Curve Editor réparé, variations contrôlées dans l'atlas aléatoire (12 décembre 2026)
+
+- **Curve Editor (bouton ⤢)** : dans l'application Windows, le double-clic et le clic molette n'ajoutaient aucune clé (la vue n'était initialisée qu'à l'image suivante, qui n'arrivait pas toujours). Corrigé et testé dans l'exe (`atelier-flipbook/tests/curve-editor-electron.js`).
+- Nouveau bouton **+ Key** (touche K) : clé à l'image courante. Nouvel outil **✎ Draw** (touche D) : on dessine la courbe à main levée, des clés sont posées le long du trait.
+- Les boutons Auto / User / Break / Flat / Linear / Constant marchent toujours : sur les clés sélectionnées, ou sur toutes les clés si aucune ne l'est.
+- Ligne **Curves of this node** : passer d'une courbe du node à l'autre sans fermer l'éditeur ; un paramètre pas encore animé s'anime au clic.
+- **Atlas aléatoire** : bouton **±** devant chaque réglage d'un node (onglets Flipbook et Texture, Type = Random atlas). On choisit Min, Max et la façon de répartir les valeurs (au hasard, régulier dans l'ordre des cases, régulier mélangé). Chaque case de l'atlas prend sa propre valeur. La liste des réglages qui varient est dans le panneau de sortie, section Random atlas. Test : `atelier-flipbook/tests/atlas-vary-check.js`.
 
 ## Nouveautés v92 : croissance, bulle qui voyage, mesh témoin, Skew (12 décembre 2026)
 
