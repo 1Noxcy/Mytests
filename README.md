@@ -4,7 +4,11 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 95** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 96** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v96 : courbes Profile et Tip shape réparées (12 décembre 2026)
+
+- Dans Travelling Bulge (Profile) et Grow Along (Tip shape), une clé ajoutée ou déplacée ne modifiait ni la courbe affichée ni le mesh : la courbe était gardée en cache par tableau, et l'éditeur modifiait le tableau sur place. L'éditeur crée maintenant un nouveau tableau à chaque modification : la courbe passe par les clés, et le mesh suit. Test : `atelier-flipbook/tests/profile-curve-check.js`.
 
 ## Nouveautés v95 : aperçus des nodes Mesh fluides (12 décembre 2026)
 

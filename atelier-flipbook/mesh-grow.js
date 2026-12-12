@@ -143,7 +143,7 @@
         <canvas aria-label="${opt.label} curve"></canvas><div class="agr-modes"></div>`;
       wrap.querySelector("b").textContent = opt.label;
       const cv = wrap.querySelector("canvas"), modes = wrap.querySelector(".agr-modes");
-      const st = { get: () => p[k], set: a => { p[k] = a; } };
+      const st = { get: () => p[k], set: a => { p[k] = a.map(q => q.slice()); } };   // a new array each time: the curve and the mesh are cached per array (WeakMap), an edit in place kept the old curve
       const changed = () => onChange(false);
       const ed = profEditor(cv, st, opt, changed, beginEdit, false);
       const MB = [["Auto", 0, "Smooth tangents through the key (Unreal's Auto)."], ["Linear", 1, "Straight line to the next key."], ["Constant", 2, "Holds the value until the next key (a step)."], ["Flat", 3, "Flat tangent: eases in and out of the key."]];
@@ -166,7 +166,7 @@
     const d = AF.app && AF.app.DEFS[node.type];
     ov.querySelector(".agr-t").textContent = `${d ? d.title : node.type} · ${opt.label}`;
     const cv = ov.querySelector("canvas"), modes = ov.querySelector(".agr-modes");
-    const st = { get: () => p[k], set: a => { p[k] = a; } };
+    const st = { get: () => p[k], set: a => { p[k] = a.map(q => q.slice()); } };   // a new array each time: the curve and the mesh are cached per array (WeakMap), an edit in place kept the old curve
     const ed = profEditor(cv, st, opt, changed, beginEdit, true);
     modes.innerHTML = [["Auto", 0], ["Linear", 1], ["Constant", 2], ["Flat", 3]].map(m => `<button class="btn" data-m="${m[1]}">${m[0]}</button>`).join("");
     st.onSel = i => modes.querySelectorAll("button").forEach(b => { b.disabled = i < 0; b.classList.toggle("on", i >= 0 && p[k][i] && (p[k][i][2] | 0) === +b.dataset.m); });
