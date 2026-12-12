@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-erosion.js — "Erosion" texture node.
+/* VFX All-in-One · fx-erosion.js — "Erosion" texture node.
  * A preview of how a particle material dissolves in Unreal: opacity = saturate((mask − erosion) / softness),
  * the erosion going from Start to End over the animation (= the particle's life), like a Dynamic Parameter driven by Niagara.
  * Outputs the eroded mask and the burning edge (for a hot rim color). */

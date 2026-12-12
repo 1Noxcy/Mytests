@@ -230,11 +230,11 @@
     const own = SECTIONS.map(fn => safe(() => fn(c))).filter(s => s && s.title);
     const ids = new Set(own.map(s => s.id).filter(Boolean));
     const secs = builtinSections(c).filter(s => !ids.has(s.id)).concat(own);
-    const hdr = [`${c.name} - Unreal import sheet (Atelier Flipbook, profile "${(c.profile || {}).name || "-"}")`,
+    const hdr = [`${c.name} - Unreal import sheet (VFX All-in-One, profile "${(c.profile || {}).name || "-"}")`,
       `Files: ${c.files.map(f => f.name).join(", ")}`,
       `Import: drag the PNG file(s) into the Content Browser, open each texture and set what is listed below. "(to verify)" = check the name on your UE version.`];
     const txt = hdr.concat(...secs.map(s => ["", s.title].concat(s.lines.map(l => "  " + l)))).join("\r\n") + "\r\n";
-    const json = { generator: "Atelier Flipbook", sheetVersion: 1, name: c.name, profile: (c.profile || {}).name || null, isTexture: !!c.isImg, files: c.files.map(f => ({ name: f.name, content: f.kind || null, width: f.width || null, height: f.height || null })) };
+    const json = { generator: "VFX All-in-One", sheetVersion: 1, name: c.name, profile: (c.profile || {}).name || null, isTexture: !!c.isImg, files: c.files.map(f => ({ name: f.name, content: f.kind || null, width: f.width || null, height: f.height || null })) };
     secs.forEach(s => { json[s.id || s.title] = s.json != null ? s.json : s.lines; });
     return { txt, json: JSON.stringify(json, null, 2) };
   }
@@ -248,7 +248,7 @@
   /* ---------------- mesh export: machine-readable hints ---------------- */
   function meshFiles(a) {
     const o = a.o || {}, m = a.mesh || {}, tris = m.indices ? m.indices.length / 3 : 0, verts = m.positions ? m.positions.length / 3 : 0;
-    const j = { generator: "Atelier Flipbook", sheetVersion: 1, asset: a.base, type: "Static Mesh", files: [a.wantGlb && a.base + ".glb", a.wantObj && a.base + ".obj"].filter(Boolean),
+    const j = { generator: "VFX All-in-One", sheetVersion: 1, asset: a.base, type: "Static Mesh", files: [a.wantGlb && a.base + ".glb", a.wantObj && a.base + ".obj"].filter(Boolean),
       triangles: tris, vertices: verts, units: "centimeters (glTF: meters, converted by Unreal)", scale: +o.scale || 1, front: o.front === "x" ? "+X" : "+Y",
       objUpAxis: a.wantObj ? (o.up === "z" ? "Z" : "Y") : null, normals: !!o.normals, uvs: !!o.uvs, uv2: !!(o.uv2 && m.uv2 && m.uv2.length), vertexColors: !!(o.colors && m.colors && m.colors.length),
       materialSlot: "M_" + String(a.base).replace(/^SM_/, ""),
@@ -403,7 +403,7 @@
     const rows = meta.filter(f => /\.png$/i.test(f.name)).map(f => { const k = TEX[f.kind] ? f.kind : "color", t = TEX[k];
       return `    (${JSON.stringify(f.name)}, "${PYC[k]}", ${t.srgb ? "True" : "False"}, ${/_Ramp\.png$/i.test(f.name) ? "True" : "False"}),`; });
     return [
-      "# Atelier Flipbook - Unreal import script (Editor Python).",
+      "# VFX All-in-One - Unreal import script (Editor Python).",
       "# 1. Unzip this folder.  2. In Unreal: Edit > Plugins > enable \"Python Editor Script Plugin\" (restart once).",
       "# 3. Tools > Execute Python Script... (or File > Execute Python Script) and pick this file.",
       "# It imports the PNGs next to this file into DEST and sets their texture settings. Names of the Python API to verify on your UE version.",
@@ -439,7 +439,7 @@
       "            tex.set_editor_property(\"address_x\", unreal.TextureAddress.TA_CLAMP)",
       "            tex.set_editor_property(\"address_y\", unreal.TextureAddress.TA_CLAMP)",
       "        unreal.EditorAssetLibrary.save_asset(path)",
-      "        unreal.log(\"Atelier Flipbook: imported \" + path)",
+      "        unreal.log(\"VFX All-in-One: imported \" + path)",
       ""].join("\r\n");
   }
 

@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-uv.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-uv.js — extension module (see mesh-core.js for the contract).
  * Owner: UV specialist. UV nodes (category "muv") + AF.uvView (UV layout drawing) + a rect/cell picker custom field.
  * Conventions: UV origin (0,0) bottom-left, V up (like the texture graph). Flipbook cell 0 = top-left, row-major (like Unreal SubUV).
  * Nodes never mutate their input: they return a shallow copy that shares positions/normals/indices and owns new uvs (or colors).
@@ -299,9 +299,10 @@
           S("ch", "Channel", [["0", "UV 0 (main)"], ["1", "UV 1 (second)"]], "0", "Which UV set this node reads and writes. UV 0 = TexCoord[0] in Unreal (the main texture). UV 1 = TexCoord[1], e.g. a second mask that scrolls differently; it starts as a copy of UV 0."),
           S("type", "Projection", [["planar", "Planar"], ["cyl", "Cylindrical"], ["sph", "Spherical"], ["box", "Box (6 sides)"], ["polar", "Polar (circle → rectangle)"]], "planar",
             "Planar: flat projection along one axis. Cylindrical: around an axis (tornadoes, tubes). Spherical: around the center (domes, explosions). Box: each face takes its best side (rocks, debris). Polar: a round mesh seen along the axis is unrolled into a rectangle, U around and V from the center to the edge (shockwaves, impacts, portals)."),
-          S("axis", "Axis", [["z", "Z (front)"], ["y", "Y (top)"], ["x", "X (side)"]], "z", "Planar: the direction the texture is projected from. Cylindrical: the axis it wraps around (Y = vertical).", { when: p => p.type === "planar" || p.type === "cyl" }),
+          S("axis", "Axis", [["z", "X (front)"], ["y", "Z (top)"], ["x", "Y (side)"]], "z", "Planar: the Unreal axis the texture is projected along (X = from the front, Z = from above, Y = from the side). Cylindrical: the axis it wraps around (Z = vertical).", { when: p => p.type === "planar" || p.type === "cyl" }),
           S("pc", "Center at", [["top", "Top (V = 1, like Blender)"], ["bottom", "Bottom (V = 0)"]], "top", "Polar: where the center of the circle lands in the UV rectangle. Top matches a Blender unwrap; the edge of the circle is then at the bottom. The circle is read along the mesh's thinnest direction (a flat disc lying down = seen from the top).", { when: p => p.type === "polar" }),
-          R("seam", "Seam angle", 0, 360, 1, 0, "Polar: where the left and right edges of the UV rectangle meet, in degrees around the circle. 0 = +X, the same place as the seam of Disc / Ring, so no triangle is cut.", { when: p => p.type === "polar" }),
+          R("useam", "Seam angle", 0, 360, 1, 0, "Polar: where the left and right edges of the UV rectangle meet, in degrees around the circle, with the same angles as Disc / Ring: lying flat 0 = Unreal +X, 90 = +Y; standing 0 = +Y, 90 = +Z. Same value as the disc's Start angle = no triangle cut.", { when: p => p.type === "polar" }),
+          R("seamOld", "Seam (before v91)", -1, 360, 1, -1, "Internal: seam of a project saved before v91, kept so its UVs do not move.", { when: () => false }),
           S("fit", "Size", [["aspect", "Fit, keep ratio"], ["stretch", "Fit, stretch"], ["world", "World size (cm)"]], "aspect",
             "Fit: the mesh covers the 0–1 square once. World size: the texture repeats every N cm, so several meshes get the same texel size."),
           R("texel", "Tile size cm", 1, 2000, 1, 100, "Size of one texture repeat in centimeters, when Size is World size.", { when: p => p.fit === "world" }),
@@ -366,7 +367,11 @@
             const half = 0.5 * Math.max(ax === "x" ? 0 : sz[0], ax === "y" ? 0 : sz[1], ax === "z" ? 0 : sz[2]);
             if (best >= 0 && bd < 0.06 * half) { qx = p[best]; qy = p[best + 1]; qz = p[best + 2]; }
           }
-          const seamA = polar ? (+c.p("seam") || 0) * Math.PI / 180 : 0;
+          let seamA = 0;
+          if (polar) {   // Unreal angle of the seam -> angle in this projection plane (internal axes)
+            const us = +c.p("useam") || 0, so = +c.p("seamOld"), d = ((us - (-90 - so)) % 360 + 360) % 360;
+            seamA = (so >= 0 && (d < 1e-6 || d > 360 - 1e-6) ? so : ax === "y" ? -90 - us : ax === "z" ? 180 - us : us) * Math.PI / 180;
+          }
           for (let i = 0; i < nv; i++) {
             const dx = p[i * 3] - qx, dy = p[i * 3 + 1] - qy, dz = p[i * 3 + 2] - qz;
             let a, r;

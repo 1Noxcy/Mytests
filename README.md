@@ -1,8 +1,42 @@
-# Atelier Flipbook
+# VFX All-in-One
+
+*(anciennement « Atelier Flipbook »)*
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 94** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v94 : aperçus des nodes en temps réel, Library prête dès l'ouverture (12 décembre 2026)
+
+- **Vignettes des nodes** : avant, chaque vignette animée était recopiée du GPU vers sa case une par une, avec une attente à chaque copie, et pas plus de 15 fois par seconde : sur un grand graphe, les aperçus sautaient des images. Maintenant toutes les vignettes d'une image sont dessinées ensemble dans un atlas, relues en une seule fois sans faire attendre l'interface (pixel buffer + fence), et suivent chaque image de la lecture, comme l'aperçu principal.
+- **Library (Maj+L)** : le nouveau fichier `lib-thumbs.js` contient une miniature de chaque exemple (122, onglets Flipbook, Texture et Mesh) : elles s'affichent dès l'ouverture. Générées par `atelier-flipbook/tests/make-lib-thumbs.js` puis `tests/pack-lib-thumbs.py` (à relancer quand des exemples s'ajoutent).
+
+## Nouveautés v93 : Curve Editor réparé, variations contrôlées dans l'atlas aléatoire (12 décembre 2026)
+
+- **Curve Editor (bouton ⤢)** : dans l'application Windows, le double-clic et le clic molette n'ajoutaient aucune clé (la vue n'était initialisée qu'à l'image suivante, qui n'arrivait pas toujours). Corrigé et testé dans l'exe (`atelier-flipbook/tests/curve-editor-electron.js`).
+- Nouveau bouton **+ Key** (touche K) : clé à l'image courante. Nouvel outil **✎ Draw** (touche D) : on dessine la courbe à main levée, des clés sont posées le long du trait.
+- Les boutons Auto / User / Break / Flat / Linear / Constant marchent toujours : sur les clés sélectionnées, ou sur toutes les clés si aucune ne l'est.
+- Ligne **Curves of this node** : passer d'une courbe du node à l'autre sans fermer l'éditeur ; un paramètre pas encore animé s'anime au clic.
+- **Atlas aléatoire** : bouton **±** devant chaque réglage d'un node (onglets Flipbook et Texture, Type = Random atlas). On choisit Min, Max et la façon de répartir les valeurs (au hasard, régulier dans l'ordre des cases, régulier mélangé). Chaque case de l'atlas prend sa propre valeur. La liste des réglages qui varient est dans le panneau de sortie, section Random atlas. Test : `atelier-flipbook/tests/atlas-vary-check.js`.
+
+## Nouveautés v92 : croissance, bulle qui voyage, mesh témoin, Skew (12 décembre 2026)
+
+Nouveau module `mesh-grow.js` (tests : `atelier-flipbook/tests/grow-check.js`).
+
+- **Skew UV** (graphe texture, catégorie Coordinates) : cisaille les UV. Skew X positif = le haut du motif penche vers la droite (+X), Skew Y positif = le côté droit monte. Entrée Strength pour moduler.
+- **UV Skew** (onglet Mesh, catégorie UV) : la même chose sur les UV du mesh (canal 0 ou 1).
+- **Travelling Bulge (scale wave)** : un gonflement (ou un pincement) qui parcourt le mesh, comme une boule d'eau dans un tuyau. Seule la section sous la bulle est mise à l'échelle autour de son centre. Profil dessiné dans un éditeur de courbe façon Unreal (bouton ⤢). Se déplace tout seul (Cycles, boucle propre) ou par la Position animée au chronomètre.
+- **Grow Along (vines / roots)** : fait pousser un mesh le long de sa longueur. Au-delà de la pointe, le mesh est écrasé dans la pointe, et la pointe est effilée par la courbe Tip shape. Modes : pousser, pousser puis rentrer, pousser puis lâcher (la base se retire), serpent qui voyage, manuel (Head / Tail). Option « Thicken behind » pour que la liane s'épaississe derrière la pointe.
+- Les deux nœuds gardent le même nombre de sommets à chaque image : **Export VAT** fonctionne directement. « Along » : la courbe branchée sur Path (exact sur un Sweep de cette courbe), l'U des UV, ou un axe Unreal.
+- **Vine Wrap (curve around)** : une racine qui rampe au sol puis monte en spirale organique autour d'un point (un personnage). **Curve Noise (organic)** : rend n'importe quelle courbe organique.
+- **Witness Mesh (reference)**, nouvelle catégorie Scene : mannequin 180 cm tourné vers +X, capsule de Character, cube 100 cm, sphère, mesh branché ou fichier OBJ / GLB importé. Affiché en fantôme dans la vue 3D, jamais exporté.
+- Exemples : « Pipe with water bulge (VAT) », « Vines growing around a character (VAT) », « Root crawling toward a target (VAT) ».
+- Vue 3D : un mesh qui part de rien (croissance) est cadré sur ce qu'il devient, et le mesh témoin entre dans le cadrage.
+
+## Nouveautés v88 : VFX All-in-One et application Windows (10 décembre 2026)
+
+- L'outil s'appelle maintenant **VFX All-in-One** (titre, interface, fiches et scripts d'export Unreal). Les projets et réglages enregistrés restent compatibles.
+- Application Windows autonome, hors ligne : voir « Application Windows (.exe) » plus bas.
 
 ## Nouveautés v83 : deux sortes de flipbooks (9 décembre 2026)
 
@@ -101,6 +135,27 @@ Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour oct
 | Synthèse complète (historique, décisions, idées) | https://claude.ai/artifact/BEd271bF2SWGLtqKKY52La |
 | Journal du projet (Notion) | https://app.notion.com/p/41b05934a21a81e1a73ef8bbb5f6c947 |
 | Tutoriel parallax « Un ciel en profondeur » | https://claude.ai/artifact/YTZpFKW883Qjpv3sBnQrFr |
+
+## Application Windows (.exe)
+
+Le dossier `desktop/` emballe l'outil dans une application Windows avec [Electron](https://www.electronjs.org/) (Chromium + Node). Tout le code et les polices sont inclus : aucune connexion Internet n'est nécessaire. Les exports ouvrent la fenêtre « Enregistrer sous » de Windows, qui se souvient du dernier dossier utilisé. Les projets et réglages sont gardés dans `%APPDATA%\vfx-all-in-one`.
+
+Deux formats sont produits :
+- `VFX-All-in-One-<version>-portable.exe` : un seul fichier, à lancer directement (démarrage un peu plus lent, il se décompresse à chaque lancement).
+- `VFX-All-in-One-<version>-win64.zip` : le dossier de l'application ; dézipper puis lancer `VFX All-in-One.exe` (démarrage plus rapide).
+
+L'exe n'est pas signé : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
+
+Reconstruire l'exe (Node 22) :
+
+```bash
+cd desktop
+npm install
+npm run start   # lance l'app pour tester
+npm run dist    # produit dist/VFX-All-in-One-<version>-portable.exe et dist/win-unpacked/
+```
+
+`npm run sync` recopie `atelier-flipbook/` dans `desktop/web/` et remplace le lien Google Fonts par les polices locales de `desktop/fonts/`. Sous Linux, l'icône et les infos de version de l'exe sont posées par `after-pack.js` (sans wine).
 
 ## Lancer l'outil en local
 

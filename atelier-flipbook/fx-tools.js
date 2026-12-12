@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-tools.js — texture tools borrowed from Substance Designer and IlluGen, for VFX textures:
+/* VFX All-in-One · fx-tools.js — texture tools borrowed from Substance Designer and IlluGen, for VFX textures:
  *   Slope Blur      smears a texture along the slopes of another one (wispy smoke, flames, cracks that melt, ink)
  *   Curl Flow       the same smear, turned 90° so it swirls around the bumps (curl noise look, IlluGen's UV from Derivative + directional blur)
  *   Tile Sampler    scatters a shape on a grid with random position, size, rotation, value and holes (always tileable)
@@ -1413,13 +1413,13 @@ vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
         desc: "A radial wipe that fills around a ring or a disc: ability cooldowns, charge-up rings, timers. Progress follows the life (Over the life) or the slider. The Edge output is the bright line at the front.",
         inputs: [], outputs: [{ n: "out", t: "f", label: "Fill" }, { n: "edge", t: "f", label: "Edge" }],
         params: [S("mode", "Progress", [["life", "Over the life"], ["manual", "Manual"]], "life", "Over the life: empty at the first frame, full at the last."),
-          R("amt", "Amount", 0, 1, 0.005, 0.6, "Fill amount (Manual)."), R("start", "Start angle°", -180, 180, 1, 0, "Where it starts (0 = top)."),
+          R("amt", "Amount", 0, 1, 0.005, 0.6, "Fill amount (Manual)."), R("ustart", "Start angle°", -180, 180, 1, 90, "Where it starts, in degrees, like every angle of the app: 0 = right, 90 = top (12 o'clock), 180 = left."),
           S("dir", "Direction", [["1", "Clockwise"], ["-1", "Counter-clockwise"]], "1", "Which way it fills."),
           R("glow", "Edge glow", 0.01, 2, 0.01, 0.4, "Width of the bright edge."), R("soft", "Softness", 0, 0.1, 0.001, 0.004, "Soft front edge."),
           R("inner", "Inner radius", 0, 0.95, 0.005, 0.7, "0 = a full disc (pie)."), R("outer", "Outer radius", 0.1, 1, 0.005, 0.92, "Outer edge."),
           R("ticks", "Ticks", 0, 60, 1, 0, "Segment marks around the ring. 0 = none.")],
         code: c => { const prog = `(${c.p("mode")}<0.5?clamp(uT,0.,1.):${c.p("amt")})`, dir = `(${c.p("dir")}<0.5?1.:-1.)`;
-          const e = `vg_clock(vUv, vec4(${prog},${c.p("start")},${c.p("glow")},${c.p("soft")}), vec4(${c.p("inner")},${c.p("outer")},${dir},${c.p("ticks")}))`;
+          const e = `vg_clock(vUv, vec4(${prog},(90.-${c.p("ustart")}),${c.p("glow")},${c.p("soft")}), vec4(${c.p("inner")},${c.p("outer")},${dir},${c.p("ticks")}))`;
           return { out: `${e}.x`, edge: `${e}.y` }; } }
     };
   });

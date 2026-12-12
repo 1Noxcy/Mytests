@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Atelier Flipbook</title>
+<title>VFX All-in-One</title>
+<meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas, watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -291,6 +292,18 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 .row.animated input[type=range]::-webkit-slider-thumb { background: var(--accent); }
 .row.animated input[type=range]::-moz-range-thumb { background: var(--accent); }
 .row.animated input[type=number] { color: var(--accent); }
+.vkey { flex: none; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dim); font-size: 12px; line-height: 18px; cursor: pointer; }
+.vkey:hover { color: var(--mint, #5fe0c4); background: rgba(95,224,196,.12); }
+.vkey.on { color: var(--mint, #5fe0c4); text-shadow: 0 0 8px rgba(95,224,196,.6); }
+.row.varied input[type=number] { color: var(--mint, #5fe0c4); }
+.vary-ed { grid-column: 1 / -1; margin: 2px 0 4px; padding: 9px 10px; border-radius: var(--r-sm); background: var(--field); border: 1px solid rgba(95,224,196,.35); display: grid; gap: 7px; }
+.vary-ed .vh { color: var(--mint, #5fe0c4); font-size: 11.5px; font-weight: 700; }
+.vary-ed .vg { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 10px; }
+.vary-ed .af { display: flex; align-items: center; justify-content: space-between; gap: 6px; color: var(--muted); font-size: 11.5px; min-width: 0; }
+.vary-ed .af input { width: 74px; } .vary-ed .af select { flex: 1; min-width: 0; }
+.vary-list { display: grid; gap: 5px; padding: 6px 2px; } .vary-list .vh { color: var(--mint, #5fe0c4); font-size: 12px; font-weight: 700; }
+.vary-list .vit { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--r-sm); background: var(--field); font-size: 12px; cursor: pointer; } .vary-list .vit span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vary-ed .vprev { font: 11px var(--mono, monospace); color: var(--dim); overflow-wrap: anywhere; }
 .anim-ed { grid-column: 1 / -1; margin: 2px 0 4px; padding: 9px 10px; border-radius: var(--r-sm); background: var(--field); border: 1px solid var(--accent-line); display: grid; gap: 7px; }
 .anim-ed .ah { display: flex; align-items: center; gap: 6px; }
 .anim-ed .ah select { flex: 1; min-width: 0; }
@@ -340,9 +353,9 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
 <div class="app">
   <header class="topbar card">
-    <div class="brand" title="Atelier Flipbook">
+    <div class="brand" title="VFX All-in-One">
       <span class="logo"><svg width="18" height="18" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 3c3.2 3.4 4.9 6 4.9 8.8A4.9 4.9 0 0 1 11 17a4.9 4.9 0 0 1-4.9-5.1c0-1.7.8-3.2 2.1-4.5.2 1.5 1 2.4 2 2.8C10 8.1 10.2 5.6 11 3z" fill="#fff"/><circle cx="12.7" cy="11.6" r="1.8" fill="#7b66ff"/></svg></span>
-      <span class="brand-name">Atelier Flipbook</span>
+      <span class="brand-name">VFX All-in-One</span>
     </div>
     <div class="tabs3" role="tablist" aria-label="Workspace">
       <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture.">Flipbook</button>
@@ -427,6 +440,8 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="fx-fluid.js"></script>
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
+<script src="mesh-grow.js"></script>
+<script src="lib-thumbs.js"></script>
 <script src="mesh-view.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
@@ -445,7 +460,7 @@ const CATS = {
   math: { name: "Math", color: "var(--c-math)" }, blend: { name: "Blend", color: "var(--c-blend)" },
   time: { name: "Time", color: "var(--c-time)" }, fx: { name: "Filters", color: "var(--c-fx)" }, out: { name: "Output", color: "var(--c-out)" },
   mprim: { name: "Mesh primitives", color: "var(--c-gen)" }, mcurve: { name: "Curves", color: "var(--pin-c)" }, mmod: { name: "Modifiers", color: "var(--c-math)" },
-  muv: { name: "UV", color: "var(--c-coord)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
+  muv: { name: "UV", color: "var(--c-coord)" }, mscene: { name: "Scene (reference)", color: "var(--c-time)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
 };
 const SHAPES = [["circle","Circle"],["ring","Ring"],["drop","Drop (flame)"],["box","Square"],["star","Star"],["line","Line"]];
 const NOISES = [["fbm","Perlin (fBm)"],["ridged","Ridged"],["cells","Cells (Voronoi)"],["edges","Cell edges"]];
@@ -508,8 +523,8 @@ const DEFS = {
     code: c => `vUv*vec2(${c.p("tileX")},${c.p("tileY")})` },
   panner: { title: "Panner", cat: "coord", key: "P", kw: "panner scroll move défiler", desc: "Scrolls the UVs over time." + LOOP_TIP,
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
-    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("sy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Negative = the pattern rises (fire, smoke), positive = it falls." + LOOP_TIP)],
-    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},${c.p("sy")})*uT)` },
+    params: [R("sx","Speed X",-8,8,0.25,0,"How many frame widths the pattern travels horizontally over the whole animation. Positive = the pattern moves left (the UVs slide right), like Unreal's Panner." + LOOP_TIP), R("spy","Speed Y",-8,8,0.25,1,"How many frame heights the pattern travels vertically over the whole animation. Positive = the pattern rises (fire, smoke), negative = it falls, like Unreal's Panner (whose V axis points down)." + LOOP_TIP)],
+    code: c => `(${c.in("uv")}+vec2(${c.p("sx")},-${c.p("spy")})*uT)` },
   rotator: { title: "Rotator", cat: "coord", kw: "rotator rotation spin tourner", desc: "Spins the UVs around the center of the frame.",
     inputs: [UVIN], outputs: [{ n: "out", t: "v", label: "UV" }],
     params: [R("turns","Turns",-4,4,0.25,1,"Number of full turns over the whole animation. Negative = clockwise." + LOOP_TIP), R("angle","Angle°",-180,180,1,0,"Starting angle, in degrees.")],
@@ -754,6 +769,7 @@ function normalize(d) {
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
   d.meshFrames = Number.isFinite(+d.meshFrames) ? Math.max(2, Math.min(240, Math.round(+d.meshFrames))) : 32; d.meshLoop = d.meshLoop !== false;   // mesh animation timeline
+  d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
   d.other = d.other && typeof d.other === "object" && !Array.isArray(d.other) ? d.other : {};
   Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture") delete d.other[k]; });
@@ -780,10 +796,20 @@ function cleanParams(type, raw) {
   if (type === "output") { const r = src.ramp; p.ramp = Array.isArray(r) && r.length >= 2 && r.every(s => Array.isArray(s) && Number.isFinite(+s[0]) && /^#[0-9a-f]{6}$/i.test(s[1])) ? r.map(s => [Math.max(0, Math.min(1, +s[0])), s[1]]) : p.ramp; }
   return p;
 }
+/* Random atlas, per setting (v93): n.vary = { key: [min, max, mode] }, mode 0 random, 1 evenly spread in cell order, 2 evenly spread, shuffled */
+function cleanVary(raw, d) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) || !d) return undefined;
+  const out = {};
+  Object.keys(raw).slice(0, 64).forEach(k => { const f = d.params.find(x => x.k === k && x.t === "range"), v = raw[k];
+    if (!f || !Array.isArray(v) || !Number.isFinite(+v[0]) || !Number.isFinite(+v[1])) return;
+    out[k] = [Math.max(-1e6, Math.min(1e6, +v[0])), Math.max(-1e6, Math.min(1e6, +v[1])), [0, 1, 2].includes(+v[2]) ? +v[2] : 0]; });
+  return Object.keys(out).length ? out : undefined;
+}
 function normalizeGraph(g, kind) {
   g.nodes = (Array.isArray(g.nodes) ? g.nodes : []).filter(n => n && DEFS[n.type] && DEFS[n.type].domain === kind && Number.isFinite(+n.id))
+    .map(n => AF.migrateMeshNode ? AF.migrateMeshNode(n) : n)   // v89: Transform node moved to Unreal axes
     .map(n => ({ id: +n.id, type: n.type, x: +n.x || 0, y: +n.y || 0, preview: n.preview !== false, p: cleanParams(n.type, n.p), img: typeof n.img === "string" && n.img.startsWith("data:image/") ? n.img : null, bypass: n.bypass === true && n.type !== "output" && n.type !== "meshout" ? true : undefined,
-      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined }));
+      expose: Array.isArray(n.expose) ? n.expose.filter(k => DEFS[n.type].params.some(pf => pf.k === k && pf.t === "range")).slice(0, 12) : undefined, anim: AF.anim ? AF.anim.clean(n.anim, DEFS[n.type]) : undefined, vary: cleanVary(n.vary, DEFS[n.type]) }));
   const ids = new Set(g.nodes.map(n => n.id));
   g.links = (g.links || []).filter(l => ids.has(l.from) && ids.has(l.to));
   return g;
@@ -1343,7 +1369,7 @@ function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phy
 /* Contexte principal : la planche du flipbook */
 const glc = document.createElement("canvas");
 const M = makeGL(glc);
-if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which Atelier Flipbook needs.</p>'; return; }
+if (!M) { document.body.innerHTML = '<p style="padding:24px;color:#fff">This browser does not support WebGL2, which VFX All-in-One needs.</p>'; return; }
 const gl = M.gl;
 const MAXTEX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
 const EXPORT_MAX = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE), gl.getParameter(gl.MAX_VIEWPORT_DIMS)[0], 8192);
@@ -1457,12 +1483,26 @@ function renderCell(f, c) {
 let varyBuf = null;
 let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
 function varySeeds(data, f) {
-  const sh = (P.vary && !isImg() ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
-  if (P.kind !== "texture" || !sh) return data;
+  const atlas = P.vary && !isImg(), sh = (atlas ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
+  const per = atlas && P.nodes.some(n => n.vary);
+  if (P.kind !== "texture" || (!sh && !per)) return data;
   if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
   varyBuf.set(data);
-  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k) && !(per && n.vary && n.vary[pf.k])) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  if (per) for (const n of P.nodes) if (n.vary) for (const k in n.vary) { const sl = slotOf(n.id, k), pf = DEFS[n.type].params.find(x => x.k === k); if (sl === undefined || sl >= varyBuf.length || !pf) continue;
+    varyBuf[sl] = varyValue(n, k, pf, f); }
   return varyBuf;
+}
+/* value of a varied setting in cell f of the random atlas */
+function varyHash(f, id, k) { let h = 2166136261 ^ ((P.varySeed || 0) * 977); const s = id + ":" + k + ":" + f; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function varyValue(n, k, pf, f) {
+  const [lo, hi, mode] = n.vary[k], N = frameCount();
+  let u;
+  if (mode === 0) u = varyHash(f, n.id, k);
+  else { let i = f; if (mode === 2) { const order = [...Array(N).keys()].sort((a, b) => varyHash(a, n.id, k + "#") - varyHash(b, n.id, k + "#")); i = order.indexOf(f); } u = N > 1 ? i / (N - 1) : 0.5; }
+  let v = lo + (hi - lo) * u;
+  if (pf.step >= 1) v = Math.round(v / pf.step) * pf.step;
+  return v;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
 function pumpSheet(budget) {
@@ -1487,11 +1527,34 @@ function flushSheet() {
 
 /* Aperçus des nodes : seulement ceux qui ont changé, ceux qui sont animés (15 i/s max) et ceux qui sont visibles */
 const TH = 160;
-const tc = document.createElement("canvas"); tc.width = tc.height = TH;
+/* All node previews of one batch are drawn side by side in this atlas (TCOLS × TROWS tiles), read back once, without waiting for the GPU
+   (pixel buffer + fence), then put into their nodes. Before v94 each node copied the WebGL canvas into its own small canvas, a GPU stall
+   per node and per frame: the previews jumped (about 3 fps on a big graph). */
+const TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
+const tc = document.createElement("canvas"); tc.width = TCOLS * TH; tc.height = TROWS * TH;
 const T = makeGL(tc);
+const thumbReads = [];   // { pbo, fence, copies, rows }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
+const thumbPbos = [];
+const thumbScratch = document.createElement("canvas"); thumbScratch.width = thumbScratch.height = TH;
+function finishThumbRead() {
+  const gl = T.gl;
+  while (thumbReads.length && gl.clientWaitSync(thumbReads[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) putThumbRead(thumbReads.shift());
+  return thumbReads.length < 2;
+}
+function putThumbRead(R) {
+  const gl = T.gl; gl.deleteSync(R.fence); thumbPbos.push(R.pbo);
+  const W = tc.width, Hr = R.rows * TH, px = new Uint8Array(W * Hr * 4);
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  const sctx = thumbScratch.getContext("2d");
+  for (const [ctx, tx, ty, isOut] of R.copies) {
+    const im = new ImageData(TH, TH), d = im.data, y0 = Hr - ty - TH;
+    for (let r = 0; r < TH; r++) { const o = ((y0 + TH - 1 - r) * W + tx) * 4; d.set(px.subarray(o, o + TH * 4), r * TH * 4); }   // GL rows go up, image rows go down
+    if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TH, TH, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
+  }
+}
 const thumbCtx = new Map(); // id -> 2d ctx
 const dirtyThumbs = new Set(), thumbSrc = new Map();
-let animSet = new Set(), animSv = -1, lastAnimThumb = 0, lastThumbFrame = -1, thumbBudget = 12;
+let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = TSLOTS;
 const ANIM_TYPES = new Set(["panner", "rotator", "transform", "warp", "noise", "particles", "curve", "pulse", "time"]);
 function markDown(id) {
   if (id == null) { P.nodes.forEach(n => dirtyThumbs.add(n.id)); return; }
@@ -1516,18 +1579,20 @@ function thumbSource(n) {
 function pumpThumbs(ts) {
   if (!T) return;
   computeAnim();
-  if (frame !== lastThumbFrame && (!playing || ts - lastAnimThumb > 66)) { lastAnimThumb = ts; lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }
+  if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
+  if (!finishThumbRead()) return;   // the previous previews are still on the GPU
   if (!dirtyThumbs.size) return;
-  if (gpuBusy(T)) return;   // the previous thumbnails are still on the GPU
+  if (gpuBusy(T)) return;
   const tg = T.gl, out = outputNode(), r = graph.getBoundingClientRect();
   if (out) syncRamp(T, out);
   const t = frameT(frame), data = uniformsAt(t);
-  tg.viewport(0, 0, TH, TH); tg.bindVertexArray(T.vao); tg.disable(tg.BLEND);
-  let budget = thumbBudget = gpuBudget(T, thumbBudget, 12), newProgs = 0, drawn = 0;
+  tg.bindVertexArray(T.vao); tg.disable(tg.BLEND);
+  let budget = thumbBudget = gpuBudget(T, thumbBudget, TSLOTS), newProgs = 0, drawn = 0;
+  const copies = [];   // [ctx, tile x, tile y, is output]
   const ready = src => { const e = T.cache.get(src); return !!e && (e.ready || !!e.err); };
   for (const id of [...dirtyThumbs]) {
     if (P.kind !== "texture") break;
-    if (budget <= 0) break;
+    if (budget <= 0 || copies.length >= TSLOTS) break;
     const n = node(id), ctx = thumbCtx.get(id), el = nodeEls.get(id);
     if (!n || !ctx || !el || DEFS[n.type].domain !== "texture") { dirtyThumbs.delete(id); continue; }
     const sx = r.left + view.x + n.x * view.z, sy = r.top + view.y + n.y * view.z;
@@ -1539,17 +1604,25 @@ function pumpThumbs(ts) {
     catch (e) { el.classList.add("err"); ctx.fillStyle = "#2a0d14"; ctx.fillRect(0, 0, TH, TH); dirtyThumbs.delete(id); continue; }
     if (!prog || !progs) continue;
     const phys = runPlan(T, built, progs, t, data, TH);
-    if (phys) { tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(0, 0, TH, TH); }
+    const slot = copies.length, tx = (slot % TCOLS) * TH, ty = Math.floor(slot / TCOLS) * TH;
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(tx, tc.height - ty - TH, TH, TH);
     if (n.type === "output") syncRamp(T, n);   // several outputs: each one has its own ramp
-    tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT);
+    tg.enable(tg.SCISSOR_TEST); tg.scissor(tx, tc.height - ty - TH, TH, TH); tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT); tg.disable(tg.SCISSOR_TEST);
     bindCommon(T, prog, t, data, built.samplers);
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
     tg.drawArrays(tg.TRIANGLES, 0, 3);
     fxDone(T, built, phys);
     if (phys) budget -= built.plan.passes.length >> 2;   // les filtres coûtent plus cher
-    if (n.type === "output") bgFill(ctx, TH, TH, "checker"); else ctx.clearRect(0, 0, TH, TH);
-    ctx.drawImage(tc, 0, 0);
+    copies.push([ctx, tx, ty, n.type === "output"]);
     el.classList.remove("err"); dirtyThumbs.delete(id); budget--; drawn++;
+  }
+  if (copies.length) {
+    const rows = Math.ceil(copies.length / TCOLS);
+    const pbo = thumbPbos.pop() || tg.createBuffer();
+    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TH * 4, tg.STREAM_READ);
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TH, tc.width, rows * TH, tg.RGBA, tg.UNSIGNED_BYTE, 0);
+    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, null);
+    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows });
   }
   if (drawn) gpuMark(T, newProgs > 0);
 }
@@ -1869,7 +1942,7 @@ function paste(at) {
   beginEdit();
   const minX = Math.min(...list.map(n => n.x)), minY = Math.min(...list.map(n => n.y));
   const pos = at || { x: minX + 40, y: minY + 40 }, map = new Map(); sel.clear();
-  list.forEach(n => { const c = addNode(n.type, pos.x + n.x - minX, pos.y + n.y - minY, JSON.parse(JSON.stringify(n.p))); c.img = n.img; c.preview = n.preview; if (n.anim) c.anim = JSON.parse(JSON.stringify(n.anim)); map.set(n.id, c.id); sel.add(c.id); });
+  list.forEach(n => { const c = addNode(n.type, pos.x + n.x - minX, pos.y + n.y - minY, JSON.parse(JSON.stringify(n.p))); c.img = n.img; c.preview = n.preview; if (n.anim) c.anim = JSON.parse(JSON.stringify(n.anim)); if (n.vary) c.vary = JSON.parse(JSON.stringify(n.vary)); map.set(n.id, c.id); sel.add(c.id); });
   clipboard.links.forEach(l => { if (map.has(l.from) && map.has(l.to)) P.links.push({ from: map.get(l.from), fo: l.fo, to: map.get(l.to), ti: l.ti }); });
   structChanged();
 }
@@ -2271,6 +2344,20 @@ const keyTol = () => P.kind === "texture" && isImg() ? 0.0025 : 0.5 / Math.max(1
 const animVal = (n, k, f) => AF.anim.sample(n.anim[k], animNow(), animLoop(), f);
 function tLabel(t) { if (P.kind === "texture" && isImg()) return "t " + t.toFixed(2); const n = nFrames(); return "Frame " + (Math.round(t * (animLoop() ? n : n - 1)) + 1); }
 function tToFrame(t) { const n = nFrames(); return Math.max(0, Math.min(n - 1, Math.round(t * (animLoop() ? n : n - 1)))); }
+/* big Curve Editor (fx-curves.js): the api it needs, plus the list of the node's settings so it can switch curve without closing */
+function openCurveEditor(n, f, k) {
+  if (!AF.curves) return;
+  const d = DEFS[n.type];
+  return AF.curves.openEditor(n, f, k, {
+    frames: () => nFrames(), loop: () => animLoop(), snapT: animSnapT, toast, beginEdit, toKeys: () => animToKeys(n, f, k),
+    commit: rebuild => paramChanged(rebuild, n.id),
+    now: () => animNow(),
+    params: () => d.params.filter(x => animOk(n, x, n.p) && (!x.when || x.when(n.p))).map(x => ({ k: x.k, label: typeof x.label === "function" ? x.k : x.label, on: !!(n.anim && n.anim[x.k]) })),
+    switchTo: k2 => { const f2 = d.params.find(x => x.k === k2); if (!f2) return;
+      if (!(n.anim && n.anim[k2])) { beginEdit(); const v = Number.isFinite(+n.p[k2]) ? +n.p[k2] : f2.def; n.anim = n.anim || {}; n.anim[k2] = { mode: "keys", a: v, b: v, cycles: 1, phase: 0, ease: "smooth", keys: [[animSnapT(0), v]] }; animVer++; paramChanged(true, n.id); }
+      openCurveEditor(n, f2, k2); },
+    setTime: t => { if (P.kind === "texture" && isImg()) { P.stillT = t; version++; markDown(null); } else frame = tToFrame(t); playing = false; setPlayIcon(); syncAnimRows(true); } });
+}
 function defaultAnim(f, v) {
   const lo = f.min, hi = f.softMax != null ? Math.min(f.softMax, f.max) : f.max, span = hi - lo;
   let b = v + span * 0.25; if (b > hi) b = v - span * 0.25;
@@ -2285,6 +2372,30 @@ function animEdit(n, k, x) {
   const t = animNow(), kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
   if (kv) { kv[1] = x; return false; }
   s.keys.push([t, x]); s.keys.sort((a, b) => a[0] - b[0]); return true;
+}
+/* double-click on the curve: a key at that time and value. A From/To animation first becomes keyframes that keep its shape
+   (a key on every From and To of each cycle), so the click only adds a point to the curve already seen. */
+function animSnapT(t) { if (P.kind === "texture" && isImg()) return Math.round(t * 1000) / 1000; const n = nFrames(); return Math.min(frameT(tToFrame(t)), animLoop() ? (n - 1) / n : 1); }
+function animAddKeyAt(n, f, k, t, v) {
+  const s = n.anim && n.anim[k]; if (!s) return;
+  const step = f.step || 0.01; v = Math.max(f.min, Math.min(f.max, v)); v = step >= 1 ? Math.round(v / step) * step : +(Math.round(v / step) * step).toFixed(4);
+  t = animSnapT(t); beginEdit(); animToKeys(n, f, k);
+  const kv = s.keys.find(e => Math.abs(e[0] - t) < keyTol());
+  if (kv) kv[1] = v; else { s.keys.push([t, v]); s.keys.sort((a, b) => a[0] - b[0]); }
+  if (P.kind === "texture" && isImg()) { P.stillT = t; } else frame = tToFrame(t);
+  playing = false; setPlayIcon(); paramChanged(true, n.id);
+}
+function animToKeys(n, f, k) {
+  const s = n.anim && n.anim[k]; if (!s || s.mode === "keys") return;
+  {
+    const ts = new Set(), cyc = s.mode === "linear" ? 1 : Math.max(1, Math.round(s.cycles) || 1);
+    if (s.mode === "linear") { ts.add(0); ts.add(1); }
+    else for (let j = 0; j < 2 * cyc; j++) { let u = (j / (2 * cyc) - (+s.phase || 0) / cyc) % 1; if (u < 0) u += 1; ts.add(u); }
+    if (!animLoop()) ts.add(1);
+    const keys = [...ts].map(u => animSnapT(u)).filter((u, i, a) => a.indexOf(u) === i).map(u => [u, +AF.anim.sample(s, u, animLoop(), f).toFixed(4)]);
+    s.ease = s.ease === "linear" && s.mode !== "osc" ? "linear" : "smooth"; s.mode = "keys"; s.keys = keys.sort((a, b) => a[0] - b[0]);
+    if (animLoop()) s.keys = s.keys.filter(kv => kv[0] < 1);
+  }
 }
 function animEditor(n, f, k, row) {
   const ed = document.createElement("div"); ed.className = "anim-ed"; const s = n.anim[k], id = n.id + ":" + k, step = f.step || 0.01;
@@ -2337,7 +2448,7 @@ function animEditor(n, f, k, row) {
   if (s.mode === "linear") { msg.className = "warn"; msg.textContent = "Linear does not loop: the last frame jumps back to From. Use Ping-pong or Oscillate for a seamless loop."; }
   else if (s.mode === "keys") { msg.className = "tip2"; msg.textContent = animLoop() ? "Loop is on: the last key flows back into the first one." : "Pause, go to a frame, move the slider: it sets a key there."; }
   else { msg.className = "tip2"; msg.textContent = "Whole cycles keep the loop seamless: the last frame joins the first one."; }
-  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k)); } catch (e) {}   // curve of the animated value (fx-curves.js)
+  if (AF.curves) try { ed.appendChild(AF.curves.anim(n, f, k, { add: (t, v) => animAddKeyAt(n, f, k, t, v), open: () => openCurveEditor(n, f, k) })); } catch (e) {}   // curve of the animated value (fx-curves.js), double-click adds a key
   ed.appendChild(msg);
   return ed;
 }
@@ -2357,6 +2468,36 @@ function syncAnimRows(force) {
     const tv = numTxt(v, a.f.step); if (a.num.value !== tv) a.num.value = tv;
   }
 }
+/* output drawer, Random atlas: every setting that varies between the cells, on any node */
+function varyList() {
+  const el = document.createElement("div"); el.className = "vary-list";
+  const items = []; P.nodes.forEach(n => { if (n.vary) Object.keys(n.vary).forEach(k => { const f = DEFS[n.type].params.find(x => x.k === k); if (f) items.push({ n, k, f }); }); });
+  el.innerHTML = `<div class="vh">± Settings that vary per cell</div>` + (items.length ? "" : `<div class="tip2">None yet. Select any node and click <b>±</b> beside a setting (size, rotation, intensity, colour position…) to give every cell its own value between a Min and a Max. Seeds already change by themselves.</div>`);
+  items.forEach(({ n, k, f }) => { const it = document.createElement("div"); it.className = "vit"; const v = n.vary[k];
+    it.innerHTML = `<span></span><button class="btn icon" aria-label="Stop varying this setting">×</button>`;
+    it.querySelector("span").textContent = `${DEFS[n.type].title} · ${typeof f.label === "function" ? f.k : f.label}: ${numTxt(v[0], f.step)} → ${numTxt(v[1], f.step)}${v[2] ? " (spread)" : ""}`;
+    it.dataset.tip = "Click to open this node. × stops the variation.";
+    it.onclick = e => { if (e.target.closest("button")) return; sel.clear(); sel.add(n.id); selectionChanged(); };
+    it.querySelector("button").onclick = () => { beginEdit(); delete n.vary[k]; if (!Object.keys(n.vary).length) delete n.vary; paramChanged(true, n.id); };
+    el.appendChild(it); });
+  return el;
+}
+function varyEditor(n, f) {
+  const ed = document.createElement("div"); ed.className = "vary-ed"; const v = n.vary[f.k], st = f.step || 0.01;
+  ed.innerHTML = `<div class="vh">± Varies between the atlas cells</div><div class="vg">
+    <label class="af" data-tip="Smallest value a cell can get."><span>Min</span><input type="number" step="${st}" value="${numTxt(v[0], st)}" aria-label="Minimum"></label>
+    <label class="af" data-tip="Largest value a cell can get."><span>Max</span><input type="number" step="${st}" value="${numTxt(v[1], st)}" aria-label="Maximum"></label></div>
+    <label class="af" data-tip="Random: every cell picks its own value between Min and Max. Evenly spread: values from Min to Max in cell order (cell 1 = Min, last cell = Max). Spread, shuffled: the same even steps, in random cells."><span>Values</span><select aria-label="How the values are spread">
+    <option value="0">Random</option><option value="1">Evenly spread (in order)</option><option value="2">Evenly spread, shuffled</option></select></label>
+    <div class="vprev"></div>`;
+  const [a, b] = ed.querySelectorAll("input"), se = ed.querySelector("select"); se.value = String(v[2] || 0);
+  const prev = () => { const N = frameCount(), list = []; for (let i = 0; i < Math.min(N, 16); i++) list.push(numTxt(varyValue(n, f.k, f, i), st)); ed.querySelector(".vprev").textContent = "Cells: " + list.join(" · ") + (N > 16 ? " …" : ""); };
+  const put = (i, inp) => { const x = +inp.value; if (inp.value.trim() === "" || !Number.isFinite(x)) { inp.value = numTxt(v[i], st); return; } beginEdit(); v[i] = Math.max(-1e6, Math.min(1e6, x)); paramChanged(false, n.id); prev(); };
+  a.onchange = () => put(0, a); b.onchange = () => put(1, b);
+  [a, b].forEach(inp => inp.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); inp.onchange(); inp.select(); } }));
+  se.onchange = () => { beginEdit(); v[2] = +se.value; paramChanged(false, n.id); prev(); };
+  prev(); return ed;
+}
 function buildRow(f, obj, n, onChange) {
   if (f.t === "custom") { const el = f.render({ node: n, p: obj, beginEdit, onChange: rebuild => onChange(f, rebuild) }); el.classList.add("custom-field"); return el; }
   const row = document.createElement("div"), id = "f_" + (f.k || f.t) + "_" + (n ? n.id : "p");
@@ -2365,7 +2506,9 @@ function buildRow(f, obj, n, onChange) {
     row.className = "row"; const can = animOk(n, f, obj), isAnim = () => !!(can && n.anim && n.anim[f.k]);
     const v = isAnim() ? animVal(n, f.k, f) : Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sf = sliderField(f, v), sm = sliderMap(sf);
     const akey = can ? `<button class="akey${isAnim() ? " on" : ""}" aria-label="${isAnim() ? "Remove the animation of" : "Animate"} ${label}" aria-pressed="${isAnim()}" data-tip="${isAnim() ? "Animated (◆). Click to remove the animation: the setting goes back to its fixed value." : "Animate this setting over time (like the stopwatch in After Effects): oscillate, ping-pong, linear or keyframes."}">${isAnim() ? "◆" : "◇"}</button>` : "";
-    row.innerHTML = `${can ? '<span class="lcell">' + akey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
+    const vOk = can && P.kind === "texture" && P.vary && !isImg(), isVary = () => !!(vOk && n.vary && n.vary[f.k]);
+    const vkey = vOk ? `<button class="vkey${isVary() ? " on" : ""}" aria-label="${isVary() ? "Stop varying" : "Vary"} ${label} between the atlas cells" aria-pressed="${isVary()}" data-tip="${isVary() ? "Varies between the cells of the atlas (±). Click to stop: every cell uses the slider value again." : "Random atlas: make this setting different in every cell, between a Min and a Max you choose."}">±</button>` : "";
+    row.innerHTML = `${can ? '<span class="lcell">' + akey + vkey : ""}<label for="${id}" class="scrub">${label}</label>${can ? "</span>" : ""}<input type="range" id="${id}" min="0" max="${sm.res}" step="1" value="${sm.toPos(v)}"><input type="number" id="${id}_n" aria-label="${label}" step="${f.step}" value="${numTxt(v, f.step)}">`;
     const [r, num] = row.querySelectorAll("input"); paintRange(r);
     let newKey = false;
     const start = () => { if (!editing) { editing = true; beginEdit(); if (isAnim() && n.anim[f.k].mode === "keys" && playing) { playing = false; setPlayIcon(); } } };
@@ -2416,6 +2559,16 @@ function buildRow(f, obj, n, onChange) {
         animVer++; paramChanged(true, n.id);
       };
       if (isAnim()) { row.classList.add("animated"); row.appendChild(animEditor(n, f, f.k, row)); animRows.push({ n, k: f.k, f, r, num, sm, row }); }
+    }
+    if (vOk) {
+      row.querySelector(".vkey").onclick = () => {
+        beginEdit();
+        if (isVary()) { delete n.vary[f.k]; if (!Object.keys(n.vary).length) delete n.vary; }
+        else { const v0 = Number.isFinite(+obj[f.k]) ? +obj[f.k] : f.def, sp = ((f.softMax ?? f.max) - f.min) * 0.25, rd = x => f.step >= 1 ? Math.round(x / f.step) * f.step : +x.toFixed(4);
+          n.vary = n.vary || {}; n.vary[f.k] = [rd(Math.max(f.min, v0 - sp)), rd(Math.min(f.softMax ?? f.max, v0 + sp)), 0]; }
+        paramChanged(true, n.id);
+      };
+      if (isVary()) { row.classList.add("varied"); row.appendChild(varyEditor(n, f)); }
     }
   } else if (f.t === "select") {
     row.className = "row wide";
@@ -2503,7 +2656,8 @@ function renderDrawerBody() {
         fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "The moment of the animation shown in every cell, from 0 (start) to 1 (end). For a one-shot effect, pick the moment where it looks best." }, P, null, vcb),
         fieldRow({ k: "varyMoment", t: "range", label: "Moment spread", min: 0, max: 1, step: 0.01, tip: "Each cell is also taken at its own random moment around Moment. 0 = all cells at the same moment (only the seed changes). Useful for graphs without a Seed: smoke puffs, noise that moves." }, P, null, vcb),
         fieldRow({ k: "varyTurn", t: "check", label: "Random turn / flip", tip: "Turns or mirrors each cell (quarter turns, flips), so the same shape points another way: electric arcs, cracks, sparks look far more varied. The first cell stays as drawn. Ignored for normal maps." }, P, null, vcb),
-        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb)]));
+        fieldRow({ k: "varySeed", t: "range", label: "Atlas seed", min: 0, max: 999, step: 1, tip: "Draws a whole new set of variations. Every cell still differs from the others." }, P, null, vcb),
+        varyList()]));
     }
     const seamCb = () => { version++; markDown(null); schedulePersist(); renderDrawer(); };
     pj.push(fieldRow({ k: "seam", t: "select", label: "Seamless", opts: [["off", "Off"], ["wrap", "Tileable graph"], ["blend", "Blend edges"]], tip: "Makes every frame tile without a visible seam (the right edge continues on the left, the top on the bottom). Tileable graph: filters and particles wrap around the edges and Edge fade is turned off: perfect for graphs made of Noise, Voronoi, Grid… (true seamless, nothing blended). Blend edges: works with anything (shapes, splashes, rotations): the borders are cross-faded with the frame shifted by half, like Photoshop's Offset trick. Flipbook: each frame tiles on itself (never onto its neighbour), great for animated noise used as distortion, panning masks or erosion in Niagara. For sprite flipbooks (fire, impacts) keep Off." }, P, null, seamCb));
@@ -2677,11 +2831,15 @@ const LIBCATS = [["all", "All"], ["anime", "Anime & UI", /anime|speed line|manga
   ["surface", "Surfaces", /paver|brick|stone|scratch|rock|wood|metal|tile|erosion|terrain|flood|normal map/i],
   ["mine", "My presets"]];
 let libThumbs = null;
-const libLoad = () => { if (!libThumbs) { try { libThumbs = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) { libThumbs = {}; } } return libThumbs; };
+/* lib-thumbs.js ships a preview of every example (made when the version is built): the Library shows them as soon as it opens.
+   Previews captured in this browser (your own presets, examples added later) come on top. */
+const libBuiltin = () => AF.libThumbsBuiltin || {};
+const libLoad = () => { if (!libThumbs) { let st = {}; try { st = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) {} libThumbs = Object.assign({}, st, libBuiltin()); } return libThumbs; };
 const FAVKEY = "atelier-flipbook-lib-favs";
 const libFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(FAVKEY) || "[]")); } catch (e) { return new Set(); } };
 const libFavToggle = k => { const f = libFavs(); f.has(k) ? f.delete(k) : f.add(k); try { localStorage.setItem(FAVKEY, JSON.stringify([...f])); } catch (e) {} };
-const libSave = () => { try { localStorage.setItem(LIBKEY, JSON.stringify(libThumbs || {})); } catch (e) { /* full: keep the ones we have */ } };
+const libSave = () => { const b = libBuiltin(), own = {}; Object.entries(libThumbs || {}).forEach(([k, v]) => { if (b[k] !== v) own[k] = v; });
+  try { localStorage.setItem(LIBKEY, JSON.stringify(own)); } catch (e) { /* full: keep the ones we have */ } };
 function libItems() {
   const k = tabKind(), texP = AF.texturePresets || {}, out = [];
   if (k === "mesh") Object.keys(AF.meshPresets).forEach(x => out.push({ key: "mesh:" + x, name: AF.meshPresets[x]().name }));
@@ -2693,7 +2851,7 @@ function libItems() {
 }
 let libPending = null;   // key of the example just loaded from the Library: its preview is captured once it has rendered
 function libCaptureSoon(key) {
-  if (P.kind === "mesh" || /^my:/.test(key)) return;
+  if (P.kind === "mesh" || /^my:/.test(key) || libBuiltin()[key]) return;
   libPending = key; const t0 = performance.now();
   const tick = () => { if (libPending !== key) return;
     const ready = !mainPending && cellVer.length && cellVer.every(v => v === version);
@@ -2752,7 +2910,7 @@ function openLibrary() {
   const m = document.createElement("div"); m.className = "modal"; let cat = "all", q = "";
   m.innerHTML = `<div class="box lib" role="dialog" aria-label="Library"><div class="lhead"><b>Library · ${tabKind() === "mesh" ? "Mesh" : tabKind() === "image" ? "Texture" : "Flipbook"}</b><input type="search" id="libQ" placeholder="Search: fire, smoke, ring, tileable…" aria-label="Search the examples" autocomplete="off"></div>
     <div class="chips"></div><div class="lgrid"></div>
-    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews appear once an example has been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
+    <div class="lfoot"><span class="hint">Click a card to load it (Ctrl+Z brings your graph back). Previews of new examples appear once they have been shown.</span>${tabKind() === "mesh" ? "" : `<button class="btn" data-gen data-tip="Shows every example once to capture its preview, then puts your graph back.">Make all previews</button>`}<button class="btn" data-x>Close</button></div></div>`;
   const grid = m.querySelector(".lgrid"), chips = m.querySelector(".chips"), qi = m.querySelector("#libQ");
   const draw = () => { const all = libItems(), th = libLoad();
     const used = new Set(all.map(i => i.cat));
@@ -2801,7 +2959,7 @@ function clampSheet() { while ((GC() * P.cell > MAXTEX || GR() * P.cell > MAXTEX
 $("preset").onchange = e => { const k = e.target.value; if (!k) return; if (!k.startsWith("my:")) libCaptureSoon(k);
   if (k.startsWith("my:")) { e.target.value = ""; const r = k.slice(3); if (r === "save") myPresetDialog(false); else if (r === "manage") myPresetDialog(true); else loadMyPreset(+r); return; }
   if (k.startsWith("tex:")) { const pr = AF.texturePresets[k.slice(4)](), d = Object.assign({ output: "image", cell: 1024 }, pr, { other: P.other }); e.target.value = ""; loadProject(d, "Preset loaded: " + d.name); return; }   // the Mesh graph is kept
-  if (k.startsWith("mesh:")) { beginEdit(); const g = normalizeGraph(remapIds(AF.meshPresets[k.slice(5)]()), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
+  if (k.startsWith("mesh:")) { beginEdit(); const pr0 = AF.meshPresets[k.slice(5)](); P.meshName = pr0.name; const g = normalizeGraph(remapIds(pr0), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; return; }
   beginEdit(); const pr = PRESETS[k](); P = normalize(Object.assign(pr, { other: P.other })); sel.clear(); previewId = null; clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); e.target.value = ""; toast("Preset loaded: " + P.name); };   // keeps the Mesh graph, leaves the node preview
 ["cols", "rows", "cell"].forEach(id => $(id).onchange = e => { beginEdit(); P[id] = +e.target.value; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px: the live preview sheet is capped at ${MAXTEX} px. Pick a bigger size in Export.`); syncTop(); frame = Math.min(frame, frameCount() - 1); paramChanged(); renderDrawer(); });
 $("mode").onchange = e => { beginEdit(); const v = e.target.value; P.vary = v === "vary"; if (!P.vary) P.mode = v; markDown(null); paramChanged(true); };
@@ -2862,7 +3020,7 @@ function showHelp() {
   <kbd>Esc</kbd><span>Close a dialog or menu, leave the node preview</span>
   <kbd>← →</kbd><span>On the tabs: switch between Flipbook, Texture and Mesh</span>
   ${keys ? `<div class="h">Hold a key + left-click on empty space</div>${keys}` : ""}
-  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are Atelier extras.</p>` : ""}<button class="btn">Close</button></div>`;
+  </div>${P.kind === "texture" ? `<p class="hint">1, A, M, D, L, O, P, U, T and E are the same as in Unreal. H, K, N, G, W, X, B and Y are VFX All-in-One extras.</p>` : ""}<button class="btn">Close</button></div>`;
   m.querySelector("button").onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
   document.body.appendChild(m); m.querySelector(".box > .btn").focus();
 }
@@ -3060,7 +3218,7 @@ async function offer(filename, blob) {
 $("exportPng").onclick = () => { if (P.kind === "mesh") { if (AF.meshView && AF.meshView.exportDialog) AF.meshView.exportDialog(); else toast("Mesh export is not available yet."); } else exportDialog(); };
 $("saveProj").onclick = () => offer(fileBase().replace(/^T_/, "") + ".json", new Blob([JSON.stringify(P)], { type: "application/json" }));
 $("openProj").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an Atelier Flipbook node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
+  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an VFX All-in-One node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
   rd.readAsText(f); e.target.value = ""; };
 let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
 
@@ -3102,7 +3260,7 @@ function showStart(fromUser) {
     else if (g === "mesh") { loadProject(Object.assign({ name: "Mesh", kind: "mesh" }, (AF.meshPresets.default || AF.meshPresets.basic)()), "New mesh"); close(); }
   });
   m.querySelector("#startOpen").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an Atelier Flipbook node project."); } };
+    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; loadProject(d, "Project opened: " + (d.name || "")); close(); } catch (err) { toast("This file is not an VFX All-in-One node project."); } };
     rd.readAsText(f); };
   setTimeout(() => { const first = m.querySelector(hadSaved && !fromUser ? "[data-go=continue]" : "[data-go=flip]"); if (first) first.focus(); }, 0);
 }
