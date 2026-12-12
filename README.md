@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 88** (10 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 92** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v92 : croissance, bulle qui voyage, mesh témoin, Skew (12 décembre 2026)
+
+Nouveau module `mesh-grow.js` (tests : `atelier-flipbook/tests/grow-check.js`).
+
+- **Skew UV** (graphe texture, catégorie Coordinates) : cisaille les UV. Skew X positif = le haut du motif penche vers la droite (+X), Skew Y positif = le côté droit monte. Entrée Strength pour moduler.
+- **UV Skew** (onglet Mesh, catégorie UV) : la même chose sur les UV du mesh (canal 0 ou 1).
+- **Travelling Bulge (scale wave)** : un gonflement (ou un pincement) qui parcourt le mesh, comme une boule d'eau dans un tuyau. Seule la section sous la bulle est mise à l'échelle autour de son centre. Profil dessiné dans un éditeur de courbe façon Unreal (bouton ⤢). Se déplace tout seul (Cycles, boucle propre) ou par la Position animée au chronomètre.
+- **Grow Along (vines / roots)** : fait pousser un mesh le long de sa longueur. Au-delà de la pointe, le mesh est écrasé dans la pointe, et la pointe est effilée par la courbe Tip shape. Modes : pousser, pousser puis rentrer, pousser puis lâcher (la base se retire), serpent qui voyage, manuel (Head / Tail). Option « Thicken behind » pour que la liane s'épaississe derrière la pointe.
+- Les deux nœuds gardent le même nombre de sommets à chaque image : **Export VAT** fonctionne directement. « Along » : la courbe branchée sur Path (exact sur un Sweep de cette courbe), l'U des UV, ou un axe Unreal.
+- **Vine Wrap (curve around)** : une racine qui rampe au sol puis monte en spirale organique autour d'un point (un personnage). **Curve Noise (organic)** : rend n'importe quelle courbe organique.
+- **Witness Mesh (reference)**, nouvelle catégorie Scene : mannequin 180 cm tourné vers +X, capsule de Character, cube 100 cm, sphère, mesh branché ou fichier OBJ / GLB importé. Affiché en fantôme dans la vue 3D, jamais exporté.
+- Exemples : « Pipe with water bulge (VAT) », « Vines growing around a character (VAT) », « Root crawling toward a target (VAT) ».
+- Vue 3D : un mesh qui part de rien (croissance) est cadré sur ce qu'il devient, et le mesh témoin entre dans le cadrage.
 
 ## Nouveautés v88 : VFX All-in-One et application Windows (10 décembre 2026)
 

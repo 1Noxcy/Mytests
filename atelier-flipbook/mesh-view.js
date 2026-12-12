@@ -74,9 +74,15 @@ uniform vec4 uSub;           // cols, rows, cell col, cell row (row 0 = top of t
 uniform vec3 uPan;           // offset u, v, on
 uniform int uBlend;          // 0 opaque, 1 translucent, 2 additive
 uniform vec3 uEye, uL;
+uniform vec4 uGhost;         // witness mesh: colour + opacity (a = 0: the normal mesh)
 out vec4 o;
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  if (uGhost.a > 0.0) {
+    float gd = max(dot(n, uL), 0.0), gh = 0.5 + 0.5 * n.y; vec3 gV = normalize(uEye - vW);
+    float rim = pow(1.0 - max(dot(n, gV), 0.0), 2.0) * 0.35;
+    o = vec4(uGhost.rgb * (0.30 + 0.18 * gh + 0.55 * gd) + rim, uGhost.a); return;
+  }
   int mat = (uHasUV == 0 && uMat != 2) ? 2 : uMat;
   if (mat == 3 && uFace == 0) {
     vec2 uv = vUV + uPan.xy, ddx = dFdx(uv), ddy = dFdy(uv);
@@ -209,6 +215,41 @@ void main(){
       for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { a[i * 6 + k] = p[i * 3 + k]; a[i * 6 + 3 + k] = p[i * 3 + k] + n[i * 3 + k] * len; } }
       gl.bindBuffer(gl.ARRAY_BUFFER, R.bNL); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); R.nNorm = nv * 2;
     };
+    /* witness meshes (mesh-grow.js): own buffers per mesh object, drawn grey and see-through, never exported */
+    const ghostBuf = new WeakMap();
+    const ghostOf = m => {
+      let g = ghostBuf.get(m); if (g) return g;
+      const nrm = m.normals && m.normals.length === m.positions.length ? m.normals : AF.mesh.computeNormals({ positions: m.positions, indices: m.indices }).normals;
+      g = { vao: gl.createVertexArray(), bP: buf(), bN: buf(), bI: buf(), bW: buf(), vaoW: gl.createVertexArray(), n: m.indices.length, nW: 0 };
+      gl.bindVertexArray(g.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.bP); gl.bufferData(gl.ARRAY_BUFFER, toF32(m.positions), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.bN); gl.bufferData(gl.ARRAY_BUFFER, toF32(nrm), gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.disableVertexAttribArray(3); gl.vertexAttrib4f(3, 1, 1, 1, 1);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices instanceof Uint32Array ? m.indices : Uint32Array.from(m.indices), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      g.wire = () => { if (g.nW) return; const idx = m.indices, seen = new Set(), out = [], nv = m.positions.length / 3;
+        for (let i = 0; i + 2 < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a; if (!seen.has(key)) { seen.add(key); out.push(a, b); } }
+        gl.bindVertexArray(g.vaoW); gl.bindBuffer(gl.ARRAY_BUFFER, g.bP); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(out), gl.STATIC_DRAW); gl.bindVertexArray(null); g.nW = out.length; };
+      ghostBuf.set(m, g); return g;
+    };
+    function drawGhosts(o, prepass) {
+      const pm = R.pm, u = pm.u; gl.useProgram(pm.p);
+      gl.uniformMatrix4fv(u.uVP, false, o.vp); gl.uniform1i(u.uMat, 2); gl.uniform1i(u.uFace, 0); gl.uniform1i(u.uHasUV, 0); gl.uniform1i(u.uVC, 0); gl.uniform1i(u.uBlend, 0);
+      gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light);
+      for (const it of o.ghosts) {
+        const g = ghostOf(it.mesh); gl.useProgram(pm.p); gl.uniform4f(u.uGhost, it.col[0], it.col[1], it.col[2], it.alpha); gl.bindVertexArray(g.vao);
+        if (it.alpha >= 0.99) gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+        else {
+          if (prepass) { gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); gl.colorMask(true, true, true, true); }   // nearest surface only: no muddy overlaps
+          gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+        }
+        if (it.wire) { g.wire(); const pl = R.pl; gl.useProgram(pl.p); gl.uniformMatrix4fv(pl.u.uVP, false, o.vp); gl.uniform4f(pl.u.uC, it.col[0], it.col[1], it.col[2], 0.55);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(g.vaoW); gl.drawElements(gl.LINES, g.nW, gl.UNSIGNED_INT, 0); gl.disable(gl.BLEND); }
+      }
+      gl.bindVertexArray(null);
+    }
     R.setCurve = c => {
       R.nCurve = 0; if (!c || !c.points || !c.points.length) return;
       const a = new Float32Array(c.points.length * 3); c.points.forEach((q, i) => { a[i * 3] = +q[0] || 0; a[i * 3 + 1] = +q[1] || 0; a[i * 3 + 2] = +q[2] || 0; });
@@ -225,7 +266,7 @@ void main(){
         const pm = R.pm, u = pm.u; gl.useProgram(pm.p);
         gl.uniformMatrix4fv(u.uVP, false, o.vp); gl.uniform1i(u.uMat, o.mat); gl.uniform1i(u.uFace, o.face ? 1 : 0); gl.uniform1i(u.uHasUV, R.hasUV);
         gl.uniform4fv(u.uSub, o.sub || [1, 1, 0, 0]); gl.uniform3fv(u.uPan, o.pan || [0, 0, 0]); gl.uniform1i(u.uBlend, o.blend || 0); gl.uniform1i(u.uVC, o.vcol && R.hasCol ? 1 : 0);
-        gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light);
+        gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light); gl.uniform4f(u.uGhost, 0, 0, 0, 0);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.tex || null); gl.uniform1i(u.uTex, 0);
         if (texMode && !o.twoSided) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
         if (o.wire) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); }
@@ -233,6 +274,7 @@ void main(){
         gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.CULL_FACE);
       };
       if (opaque) drawMesh();
+      if (o.ghosts && o.ghosts.length) drawGhosts(o, opaque);
       if (o.grid) {
         const pg = R.pg, u = pg.u; gl.useProgram(pg.p); gl.uniformMatrix4fv(u.uVP, false, o.vp);
         gl.uniform3fv(u.uC, o.gridC); gl.uniform1f(u.uR, o.gridR); gl.uniform1f(u.uS, o.gridS); gl.uniform3fv(u.uAxX, o.axX); gl.uniform3fv(u.uAxZ, o.axZ);
@@ -505,11 +547,20 @@ void main(){
     return null;
   }
   function frameAll(silent) {
-    const b = shown.value ? boundsOf(shown.value) : null;
+    let b = shown.value ? boundsOf(shown.value) : null;
+    // a mesh that grows from nothing (Grow Along) is a point on frame 0: frame what it becomes over the animation
+    if (b && animated && Math.hypot(b.size[0], b.size[1], b.size[2]) < 2 && shown.id != null) {
+      try { const n = app.P.nodes.find(k => k.id === shown.id);
+        for (const t of [0.25, 0.5, 0.75, 0.999]) { const res = AF.evalMeshGraph({ nodes: app.P.nodes, links: app.P.links }, app.DEFS, { t, loop: app.P.meshLoop !== false });
+          const v = n && firstOut(res.values, n), bb = v && (AF.mesh.isMesh(v) || AF.mesh.isCurve(v)) ? boundsOf0(v) : null; if (bb) b = unionB(b, bb); } } catch (e) { /* keep b */ }
+    }
+    // witness meshes count too, so the character and the effect are both in view
+    if (AF.witnessList && lastEval) AF.witnessList(app.P, lastEval.values).forEach(g => { const bb = boundsOf(g.mesh); b = b ? unionB(b, bb) : bb; });
     if (b) frameCam(cam, b); else { cam.target = [0, 0, 0]; cam.dist = 300; }
     if (!silent) { cam.yaw = 0.62; cam.pitch = 0.38; }
     dirty = true;
   }
+  const unionB = (a, c) => { const mn = a.min.map((v, k) => Math.min(v, c.min[k])), mx = a.max.map((v, k) => Math.max(v, c.max[k])); return { min: mn, max: mx, size: mx.map((v, k) => v - mn[k]), center: mx.map((v, k) => (v + mn[k]) / 2) }; };
   const fmtN = n => n.toLocaleString("en-US");
   const fmtL = v => { const a = Math.abs(v); return (a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1).replace(/\.0$/, "") : v.toFixed(2).replace(/\.?0+$/, "")) || "0"; };
   function updateInfo() {
@@ -593,7 +644,8 @@ void main(){
     if (!cv.width || !cv.height) return;
     const m = camMatrices(cam, cv.width / cv.height), mp = matParams(R, false), b = shown.value && shown.kind !== "none" ? boundsOf(shown.value) : null;
     const rad = b ? Math.max(1, 0.5 * Math.hypot(b.size[0], b.size[1], b.size[2])) : 50;
-    R.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: S.twoSided, vcol: S.vcol, face: S.normals, wire: S.wire, quads: false, normals: S.normals, normLen: rad * 0.07, bg: BG },
+    const ghosts = AF.witnessList && lastEval ? AF.witnessList(app.P, lastEval.values) : null;
+    R.draw(Object.assign({ ghosts, vp: m.vp, eye: m.eye, light: m.light, twoSided: S.twoSided, vcol: S.vcol, face: S.normals, wire: S.wire, quads: false, normals: S.normals, normLen: rad * 0.07, bg: BG },
       mp, gridParams(cam.target, cam.dist), gridAxisColors()));
     drawGizmo(m);
   }

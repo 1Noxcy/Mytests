@@ -1,5 +1,6 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>VFX All-in-One</title>
+<meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas, watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -427,6 +428,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="fx-fluid.js"></script>
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
+<script src="mesh-grow.js"></script>
 <script src="mesh-view.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
@@ -445,7 +447,7 @@ const CATS = {
   math: { name: "Math", color: "var(--c-math)" }, blend: { name: "Blend", color: "var(--c-blend)" },
   time: { name: "Time", color: "var(--c-time)" }, fx: { name: "Filters", color: "var(--c-fx)" }, out: { name: "Output", color: "var(--c-out)" },
   mprim: { name: "Mesh primitives", color: "var(--c-gen)" }, mcurve: { name: "Curves", color: "var(--pin-c)" }, mmod: { name: "Modifiers", color: "var(--c-math)" },
-  muv: { name: "UV", color: "var(--c-coord)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
+  muv: { name: "UV", color: "var(--c-coord)" }, mscene: { name: "Scene (reference)", color: "var(--c-time)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
 };
 const SHAPES = [["circle","Circle"],["ring","Ring"],["drop","Drop (flame)"],["box","Square"],["star","Star"],["line","Line"]];
 const NOISES = [["fbm","Perlin (fBm)"],["ridged","Ridged"],["cells","Cells (Voronoi)"],["edges","Cell edges"]];

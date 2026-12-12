@@ -490,6 +490,9 @@
     return wrap;
   }
 
+  /* shared with extension modules (mesh-grow.js) */
+  AF.meshGeo = { deform, withNormals, cloneMesh, recomputeNormalsKeepEdges, fbm, ensureMesh, ensureCurve, catmull2D, MB };
+
   /* ---------- Node definitions ---------- */
   AF.registerMeshNodes(H => {
     const { R, S, C } = H;
