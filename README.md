@@ -4,7 +4,11 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 94** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 95** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v95 : aperçus des nodes Mesh fluides (12 décembre 2026)
+
+- Les vignettes des nodes du graphe Mesh n'étaient redessinées que tous les 400 ms (environ 2,5 images par seconde) dès que le mesh était animé. Maintenant une vignette est redessinée dès que son mesh change, toutes les vignettes d'une image sont rendues ensemble dans un atlas et relues en une fois sans bloquer (comme les vignettes texture depuis la v94). Mesuré : 2,4 → 22 images par seconde par node (rendu logiciel, exemple « Pipe with water bulge »).
 
 ## Nouveautés v94 : aperçus des nodes en temps réel, Library prête dès l'ouverture (12 décembre 2026)
 

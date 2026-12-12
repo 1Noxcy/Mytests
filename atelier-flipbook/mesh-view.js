@@ -257,8 +257,9 @@ void main(){
     };
     /* o: { vp, eye, light, mat, tex, sub, pan, blend, twoSided, face, wire, normals, grid, gridC, gridR, gridS, axX, axZ, bg } */
     R.draw = o => {
-      const W = cv.width, H = cv.height; gl.viewport(0, 0, W, H);
-      gl.clearColor(o.bg[0], o.bg[1], o.bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const W = cv.width, H = cv.height, rc = o.rect;   // rect [x, y, w, h] (GL pixels): draw into one tile of the canvas (node thumbnail atlas)
+      if (rc) { gl.viewport(rc[0], rc[1], rc[2], rc[3]); gl.enable(gl.SCISSOR_TEST); gl.scissor(rc[0], rc[1], rc[2], rc[3]); } else gl.viewport(0, 0, W, H);
+      gl.clearColor(o.bg[0], o.bg[1], o.bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (rc) gl.disable(gl.SCISSOR_TEST);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       const texMode = o.mat === 3 && !o.face, opaque = !texMode || o.blend === 0;
       const drawMesh = () => {
@@ -707,46 +708,73 @@ void main(){
   }
 
   /* ======================= node thumbnails ======================= */
-  let thumbCv = null;
+  /* v95: a node is redrawn as soon as its mesh changes (before: a scan every 400 ms, so animated meshes moved at ~2.5 fps). All thumbnails of a
+     frame are drawn side by side in one atlas canvas, read back once without waiting for the GPU (pixel buffer + fence), then put into their nodes. */
+  const TT = 160, TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
+  let thumbCv = null, RTpbos = [];
+  const thumbReads = [];
   function graphRect() { const el = app.nodeEls.values().next().value, g = el && el.closest(".graph"); return g ? g.getBoundingClientRect() : null; }
+  function finishReads() {
+    if (!RT) return true; const gl = RT.gl;
+    while (thumbReads.length && gl.clientWaitSync(thumbReads[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      const Rd = thumbReads.shift(); gl.deleteSync(Rd.fence); RTpbos.push(Rd.pbo);
+      const Wc = thumbCv.width, Hr = Rd.rows * TT, px = new Uint8Array(Wc * Hr * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, Rd.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      for (const [ctx, tx, ty, W, H] of Rd.copies) {
+        if (!ctx.canvas.isConnected) continue;
+        const im = new ImageData(W, H), d = im.data, y0 = Hr - ty - H;
+        for (let r = 0; r < H; r++) { const o = ((y0 + H - 1 - r) * Wc + tx) * 4; d.set(px.subarray(o, o + W * 4), r * W * 4); }   // GL rows go up
+        ctx.putImageData(im, 0, 0);
+      }
+    }
+    return thumbReads.length < 2;
+  }
   function pumpThumbs(ts) {
-    if (thumbEvalVer !== evCount) { thumbEvalVer = evCount;   // redrawn at the next scan (<= 2.5 per second while animated)
+    if (thumbEvalVer !== evCount) { thumbEvalVer = evCount;   // a new evaluation: redraw the nodes whose result changed, now
       app.thumbCtx.forEach((ctx, id) => { const n = app.node(id), k = n && lastEval ? [firstOut(lastEval.values, n), lastEval.errors.get(id), isWait(id)] : null, o = thumbVal.get(id);
-        if (!k || !o || k[0] !== o[0] || k[1] !== o[1] || k[2] !== o[2]) { thumbDrawn.delete(id); thumbVal.set(id, k); } }); }   // same result object (memoized evaluation): keep the thumbnail
-    const scan = ts - lastThumbScan > 400; if (!scan && !thumbPending.size) return;
-    if (scan) {
+        if (!k || !o || k[0] !== o[0] || k[1] !== o[1] || k[2] !== o[2]) { thumbDrawn.delete(id); thumbVal.set(id, k); thumbPending.add(id); } }); }   // same result object (memoized evaluation): keep the thumbnail
+    if (ts - lastThumbScan > 400) {   // nodes added, scrolled into view, rebuilt
       lastThumbScan = ts;
       app.thumbCtx.forEach((ctx, id) => { const d = thumbDrawn.get(id); if (!d || d !== ctx) thumbPending.add(id); });
     }
-    if (!thumbPending.size) return;
-    const gr = graphRect(), t0 = performance.now();
+    if (!finishReads() || !thumbPending.size) return;
+    const gr = graphRect(), t0 = performance.now(), copies = [];
     for (const id of [...thumbPending]) {
+      if (copies.length >= TSLOTS) break;
       const ctx = app.thumbCtx.get(id), n = app.P.nodes.find(k => k.id === id), d = n && app.DEFS[n.type];
       if (!ctx || !d || d.domain !== "mesh") { thumbPending.delete(id); if (ctx) thumbDrawn.set(id, ctx); continue; }
       const el = app.nodeEls.get(id);
       if (gr && el) { const r = el.getBoundingClientRect(); if (r.right < gr.left || r.left > gr.right || r.bottom < gr.top || r.top > gr.bottom || !r.width) { thumbPending.delete(id); thumbDrawn.set(id, "hidden"); continue; } }
       if (ts - lastEditTs < 250) { const v = firstOut(lastEval && lastEval.values, n); if (v && v.positions && v.positions.length > 60000) continue; }   // big mesh while a value is being dragged: later
-      drawThumb(ctx, n); thumbPending.delete(id); thumbDrawn.set(id, ctx);
-      if (performance.now() - t0 > 8) break;   // time budget per frame
+      drawThumb(ctx, n, copies); thumbPending.delete(id); thumbDrawn.set(id, ctx);
+      if (performance.now() - t0 > 10) break;   // time budget per frame
+    }
+    if (copies.length && RT) {
+      const gl = RT.gl, rows = Math.ceil(copies.length / TCOLS), pbo = RTpbos.pop() || gl.createBuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, thumbCv.width * rows * TT * 4, gl.STREAM_READ);
+      gl.readPixels(0, thumbCv.height - rows * TT, thumbCv.width, rows * TT, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      thumbReads.push({ pbo, fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows }); gl.flush();
     }
   }
-  function drawThumb(ctx, n) {
-    const W = ctx.canvas.width, H = ctx.canvas.height, err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v);
-    if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = W; thumbCv.height = H; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
+  function drawThumb(ctx, n, copies) {
+    const W = Math.min(TT, ctx.canvas.width), H = Math.min(TT, ctx.canvas.height), err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v);
+    if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = TCOLS * TT; thumbCv.height = TROWS * TT; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (err || kind === "none" || !RT) {
-      ctx.fillStyle = "#0f1119"; ctx.fillRect(0, 0, W, H); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#0f1119"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const wait = !!err && isWait(n.id), plug = wait && /^Plug /.test(err);   // unplugged / waiting: neutral, not an error
       ctx.fillStyle = err && !wait ? "#ff6f8a" : "#666e85"; ctx.font = `800 ${Math.round(W * 0.2)}px Manrope, sans-serif`; ctx.fillText(plug ? "+" : wait ? "…" : err ? "!" : "–", W / 2, H / 2 - W * 0.06);
       ctx.font = `600 ${Math.round(W * 0.075)}px Manrope, sans-serif`; ctx.fillText(plug ? "needs an input" : wait ? "waiting" : err ? "error" : "no output", W / 2, H / 2 + W * 0.14); return;
     }
-    if (thumbCv.width !== W || thumbCv.height !== H) { thumbCv.width = W; thumbCv.height = H; }
+    const slot = copies.length, tx = (slot % TCOLS) * TT, ty = Math.floor(slot / TCOLS) * TT;
     if (kind === "mesh") { RT.setMesh(v); RT.setCurve(null); } else { RT.setMesh(null); RT.setCurve(v); }
     const b = boundsOf(v), tc = { yaw: 0.62, pitch: 0.42, dist: 300, target: [0, 0, 0] }; frameCam(tc, b); tc.dist *= 0.92;
     const m = camMatrices(tc, W / H);
-    RT.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: true, face: false, wire: false, normals: false, bg: BG },
+    RT.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: true, face: false, wire: false, normals: false, bg: BG, rect: [tx, thumbCv.height - ty - H, W, H] },
       matParams(RT, true), gridParams(tc.target, tc.dist), gridAxisColors()));
-    ctx.drawImage(thumbCv, 0, 0, W, H);
+    copies.push([ctx, tx, ty, W, H]);
     RT.setMesh(null); RT.setCurve(null);
   }
 
