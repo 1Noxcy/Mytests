@@ -40,6 +40,7 @@ const { chromium } = require('playwright');
     { const f = ev("mdebris", { style: "snow" }, {}, 0.3); ok(fin(f), "snow burst ok"); }
     { const pc = ev("msphere", { r: 10, seg: 8, rings: 4 }, {}), f = ev("mdebris", { count: 5 }, { piece: pc }, 0.3); ok(f.positions.length === pc.positions.length * 5 && fin(f), "custom chunk mesh thrown"); }
     { const f = ev("mdebris", {}, {}, 0.99); let up = 0, tot = 0; for (let i = 0; i < f.colors.length; i += 4) { tot++; if (f.colors[i + 2] > 0.5) up += f.normals[(i / 4) * 3 + 1] > 0.4 ? 1 : 0; } ok(up > 0, "vertex color B marks upward faces"); }
+    { const s1 = ev("msphere", { r: 10, seg: 8, rings: 4 }, {}), m = AF.mesh.merge([s1, ev("mdebris", { count: 3, layout: "row" }, {})]); ok(m.parts && m.parts.length === 4 && m.parts[3].v0 + m.parts[3].nv === m.positions.length / 3, "Merge keeps the pieces (sphere + 3 chunks = 4 parts)"); }
     out.push("presets: " + Object.keys(AF.meshPresets).filter(k => /debris|rubble|snow|rock|ice/i.test(k)).map(k => k + "=" + AF.meshPresets[k]().name).join(" | "));
     return out;
   });

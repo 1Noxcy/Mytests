@@ -133,8 +133,11 @@
     const out = { positions: new Float32Array(nv * 3), normals: new Float32Array(nv * 3), uvs: hasUV ? new Float32Array(nv * 2) : null, indices: new Uint32Array(ni) };
     if (hasUV2) out.uv2 = new Float32Array(nv * 2);
     if (hasCol) out.colors = new Float32Array(nv * 4).fill(1);   // meshes without colors stay white / opaque
-    let vo = 0, io = 0;
+    let vo = 0, io = 0; const parts = [];
     ms.forEach(m => {
+      // parts (v98): each input stays a separate piece that the export can write as its own file (nested parts are kept)
+      if (m.parts && m.parts.length) m.parts.forEach(q => parts.push({ name: q.name, v0: q.v0 + vo, nv: q.nv, i0: q.i0 + io, ni: q.ni }));
+      else parts.push({ name: "", v0: vo, nv: m.positions.length / 3, i0: io, ni: m.indices.length });
       const nrm = m.normals || M.computeNormals({ positions: m.positions, indices: m.indices }).normals;   // never mutate an input
       out.positions.set(m.positions, vo * 3); out.normals.set(nrm, vo * 3);
       if (hasUV) out.uvs.set(m.uvs, vo * 2);
@@ -143,6 +146,7 @@
       for (let i = 0; i < m.indices.length; i++) out.indices[io + i] = m.indices[i] + vo;
       vo += m.positions.length / 3; io += m.indices.length;
     });
+    if (parts.length > 1) out.parts = parts;
     return out;
   };
   /* mat: 4x4 column-major array (16 numbers) */

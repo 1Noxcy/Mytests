@@ -248,7 +248,7 @@
   /* ---------------- mesh export: machine-readable hints ---------------- */
   function meshFiles(a) {
     const o = a.o || {}, m = a.mesh || {}, tris = m.indices ? m.indices.length / 3 : 0, verts = m.positions ? m.positions.length / 3 : 0;
-    const j = { generator: "VFX All-in-One", sheetVersion: 1, asset: a.base, type: "Static Mesh", files: [a.wantGlb && a.base + ".glb", a.wantObj && a.base + ".obj"].filter(Boolean),
+    const j = { generator: "VFX All-in-One", sheetVersion: 1, asset: a.base, type: "Static Mesh", files: a.files || [a.wantGlb && a.base + ".glb", a.wantObj && a.base + ".obj"].filter(Boolean),
       triangles: tris, vertices: verts, units: "centimeters (glTF: meters, converted by Unreal)", scale: +o.scale || 1, front: o.front === "x" ? "+X" : "+Y",
       objUpAxis: a.wantObj ? (o.up === "z" ? "Z" : "Y") : null, normals: !!o.normals, uvs: !!o.uvs, uv2: !!(o.uv2 && m.uv2 && m.uv2.length), vertexColors: !!(o.colors && m.colors && m.colors.length),
       materialSlot: "M_" + String(a.base).replace(/^SM_/, ""),

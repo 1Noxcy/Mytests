@@ -4,7 +4,13 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 97** (14 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 98** (14 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v98 : export FBX, un fichier par morceau (14 décembre 2026)
+
+- Export Mesh : nouveau format **FBX (binaire 7.4)**, en cm, avec normales, UV, UV 2, couleurs de sommets et un slot de matériau (module `mesh-fbx.js`).
+- Quand le mesh est fait de plusieurs morceaux (les chunks de Debris Burst / Pile, ou les entrées d'un Merge), le dialogue propose **Pieces : One file per piece** : le .zip contient un fichier par morceau (SM_Nom_01, _02…), chacun avec son pivot (centre du morceau, bas du morceau ou position gardée). Pratique pour la liste Meshes d'un Mesh Renderer Niagara. Marche aussi en GLB et OBJ.
+- Vérifié par `tests/fbx-export.js` + `tests/fbx-check.py` : chaque .fbx est lu par ufbx et Blender 5.3 et atterrit exactement comme le .glb (même taille, place et orientation, mêmes UV, normales et couleurs). Les axes du .glb ont été vérifiés dans UE 5.8.
 
 ## Nouveautés v97 : débris de pierre, de neige et de glace dans l'onglet Mesh (14 décembre 2026)
 

@@ -258,7 +258,7 @@
 
       mdebris: { title: "Debris Burst / Pile", cat: "mdebris", animated: true,
         kw: "debris burst explosion impact rubble pile heap scatter rocks stones snow chunks ice shards throw fly gravity bounce fall spin vat crumble destruction break ground hit avalanche débris éclats explosion tas neige pierre",
-        desc: "Many chunks at once. Burst: thrown out of the impact point, falling with gravity, bouncing and spinning, then resting (or shrinking / sinking away): the vertices stay the same on every frame, so Export > Export VAT plays it in Unreal. Pile: chunks stacked on the ground. Row: all the variations side by side along Y, to pick one. Plug your own mesh into Chunk to throw that instead.",
+        desc: "Many chunks at once. Burst: thrown out of the impact point, falling with gravity, bouncing and spinning, then resting (or shrinking / sinking away): the vertices stay the same on every frame, so Export > Export VAT plays it in Unreal. Pile: chunks stacked on the ground. Row: all the variations side by side along Y. Export > FBX with "One file per piece" writes one mesh file per chunk (for the Meshes list of a Niagara Mesh Renderer). Plug your own mesh into Chunk to throw that instead.",
         inputs: [{ n: "piece", t: "m", label: "Chunk (optional)" }], outputs: MESH_OUT,
         params: [
           S("layout", "Layout", [["burst", "Burst (animated, VAT)"], ["pile", "Pile on the ground"], ["row", "Row of variations"]], "burst", "Burst animates the chunks flying out; Pile and Row are still meshes."),
@@ -307,7 +307,9 @@
             let nv = 0, ni = 0; list.forEach(o => { o.off = nv; nv += o.m.positions.length / 3; ni += o.m.indices.length; });
             const I = new Uint32Array(ni), U = new Float32Array(nv * 2); let io = 0;
             list.forEach(o => { U.set(o.m.uvs, o.off * 2); const J = o.m.indices; for (let j = 0; j < J.length; j++) I[io + j] = J[j] + o.off; io += J.length; });
-            return { list, nv, I, U };
+            const parts = list.map((o, i) => ({ name: "Chunk_" + String(i + 1).padStart(2, "0"), v0: o.off, nv: o.m.positions.length / 3, i0: 0, ni: o.m.indices.length }));
+            for (let i = 1; i < parts.length; i++) parts[i].i0 = parts[i - 1].i0 + parts[i - 1].ni;
+            return { list, nv, I, U, parts };
           });
           const NV = set.nv, Pout = new Float32Array(NV * 3), Nout = new Float32Array(NV * 3), r = rng(seed * 977 + 11);
           const col = new Float32Array(NV * 4), paint = (o, i) => { const nv = o.m.positions.length / 3;
@@ -378,7 +380,7 @@
               for (let j = 0; j < nv; j++) { const kk = (o.off + j) * 4; col[kk] = o.rv; col[kk + 1] = n > 1 ? i / (n - 1) : 0; col[kk + 2] = clamp(Rf[3] * N[j * 3] + Rf[4] * N[j * 3 + 1] + Rf[5] * N[j * 3 + 2], 0, 1); col[kk + 3] = 1; }
             });
           }
-          return { positions: Pout, normals: Nout, uvs: set.U, indices: set.I, colors: col };
+          return { positions: Pout, normals: Nout, uvs: set.U, indices: set.I, colors: col, parts: set.parts };
         } }
     };
     return defs;
@@ -414,7 +416,7 @@
       N(1, "mdebchunk", 0, 40, { style: "snow", size: 30, flat: 0.15, ndetail: 3 }),
       N(2, "meshout", 300, 40)],
     links: [L(1, 2)] });
-  MP.debrisRow = () => ({ name: "Debris variations (row, pick one)", nodes: [
+  MP.debrisRow = () => ({ name: "Debris variations (row, one FBX per chunk)", nodes: [
       N(1, "mdebris", 0, 40, { layout: "row", style: "stone", count: 6, size: 30, sdetail: 0, svar: 0.3 }),
       N(2, "meshout", 300, 40)],
     links: [L(1, 2)] });
