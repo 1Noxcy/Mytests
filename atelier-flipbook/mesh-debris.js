@@ -258,7 +258,7 @@
 
       mdebris: { title: "Debris Burst / Pile", cat: "mdebris", animated: true,
         kw: "debris burst explosion impact rubble pile heap scatter rocks stones snow chunks ice shards throw fly gravity bounce fall spin vat crumble destruction break ground hit avalanche débris éclats explosion tas neige pierre",
-        desc: "Many chunks at once. Burst: thrown out of the impact point, falling with gravity, bouncing and spinning, then resting (or shrinking / sinking away): the vertices stay the same on every frame, so Export > Export VAT plays it in Unreal. Pile: chunks stacked on the ground. Row: all the variations side by side along Y. Export > FBX with "One file per piece" writes one mesh file per chunk (for the Meshes list of a Niagara Mesh Renderer). Plug your own mesh into Chunk to throw that instead.",
+        desc: "Many chunks at once. Burst: thrown out of the impact point, falling with gravity, bouncing and spinning, then resting (or shrinking / sinking away): the vertices stay the same on every frame, so Export > Export VAT plays it in Unreal. Pile: chunks stacked on the ground. Row: all the variations side by side along Y. Export > FBX with One file per piece writes one mesh file per chunk (for the Meshes list of a Niagara Mesh Renderer). Plug your own mesh into Chunk to throw that instead.",
         inputs: [{ n: "piece", t: "m", label: "Chunk (optional)" }], outputs: MESH_OUT,
         params: [
           S("layout", "Layout", [["burst", "Burst (animated, VAT)"], ["pile", "Pile on the ground"], ["row", "Row of variations"]], "burst", "Burst animates the chunks flying out; Pile and Row are still meshes."),
