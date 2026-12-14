@@ -4,7 +4,15 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 96** (12 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 97** (14 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v97 : débris de pierre, de neige et de glace dans l'onglet Mesh (14 décembre 2026)
+
+- Nouvelle catégorie **Debris** (module `mesh-debris.js`), deux nodes :
+  - **Debris Chunk (stone / snow / ice)** : un seul morceau, pour les particules mesh de Niagara. Pierre : un bloc taillé par des plans au hasard, comme un morceau de roche fracturée (grandes faces plates, peu de triangles). Neige : une motte molle et bosselée, avec des côtés tassés aux bords arrondis. Glace : un éclat hexagonal allongé, pointu aux deux bouts. Proportions en axes Unreal (Length X, Width Y, Height Z), Seed pour une autre variante, pivot au centre (rotation propre) ou en bas (posé sur Z = 0).
+  - **Debris Burst / Pile** : beaucoup de morceaux d'un coup. Burst = gerbe animée : les morceaux partent du point d'impact dans un cône (Direction en axes Unreal, Spread), retombent avec la gravité (réglée par Height et Air time), rebondissent, tournent, puis restent au sol, rétrécissent (neige qui fond) ou s'enfoncent. Mêmes sommets à chaque image, donc Export > Export VAT. Pile = tas posé au sol (les morceaux s'empilent). Row = toutes les variantes côte à côte le long de Y pour en choisir une. On peut brancher son propre mesh dans Chunk.
+- Toutes les sorties ont des normales, des UV projetées en boîte (en cm, comme un World Aligned Texture : rien ne s'étire) et des couleurs de sommets : R = valeur au hasard par morceau, G = numéro du morceau (0 à 1), B = faces tournées vers le haut (pour mettre de la neige sur les pierres dans le matériau).
+- 7 exemples dans la Library : Rock debris burst (VAT), Snow impact debris (VAT), Ice shards burst (VAT), Rubble pile, Rock chunk, Snow clump, Debris variations (row). Test : `atelier-flipbook/tests/debris-check.js` (faces vers l'extérieur, taille, axes Unreal, jamais sous le sol, mêmes sommets à chaque image).
 
 ## Nouveautés v96 : courbes Profile et Tip shape réparées (12 décembre 2026)
 

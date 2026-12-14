@@ -441,6 +441,7 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 <script src="mesh-geo.js"></script>
 <script src="mesh-uv.js"></script>
 <script src="mesh-grow.js"></script>
+<script src="mesh-debris.js"></script>
 <script src="lib-thumbs.js"></script>
 <script src="mesh-view.js"></script>
 <script src="presets-texture.js"></script>
@@ -460,7 +461,7 @@ const CATS = {
   math: { name: "Math", color: "var(--c-math)" }, blend: { name: "Blend", color: "var(--c-blend)" },
   time: { name: "Time", color: "var(--c-time)" }, fx: { name: "Filters", color: "var(--c-fx)" }, out: { name: "Output", color: "var(--c-out)" },
   mprim: { name: "Mesh primitives", color: "var(--c-gen)" }, mcurve: { name: "Curves", color: "var(--pin-c)" }, mmod: { name: "Modifiers", color: "var(--c-math)" },
-  muv: { name: "UV", color: "var(--c-coord)" }, mscene: { name: "Scene (reference)", color: "var(--c-time)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
+  muv: { name: "UV", color: "var(--c-coord)" }, mdebris: { name: "Debris", color: "var(--c-fx)" }, mscene: { name: "Scene (reference)", color: "var(--c-time)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
 };
 const SHAPES = [["circle","Circle"],["ring","Ring"],["drop","Drop (flame)"],["box","Square"],["star","Star"],["line","Line"]];
 const NOISES = [["fbm","Perlin (fBm)"],["ridged","Ridged"],["cells","Cells (Voronoi)"],["edges","Cell edges"]];

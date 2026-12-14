@@ -1,5 +1,5 @@
 /* VFX All-in-One · renders the Library preview of every example (v94). Serve atelier-flipbook on :8765, then
- *   node tests/make-lib-thumbs.js flipbook,image,mesh   (KEYS=a,b to redo some, EXTRA=15000 for the fluid examples)
+ *   node tests/make-lib-thumbs.js flipbook,image,mesh   (KEYS=a,b to redo some, EXTRA=15000 for the fluid examples, MESHFRAME=0.3 to show an animated mesh mid-way)
  *   python3 tests/pack-lib-thumbs.py <out dir> lib-thumbs.js */
 const { chromium } = require('playwright');
 const OUT = process.env.OUT || require('os').tmpdir() + '/lib-thumbs'; require('fs').mkdirSync(OUT, { recursive: true });
@@ -28,6 +28,7 @@ const OUT = process.env.OUT || require('os').tmpdir() + '/lib-thumbs'; require('
         const du = await pg.evaluate(() => document.getElementById('pv').toDataURL('image/png')); require('fs').writeFileSync(`${OUT}/${k.replace(/[^a-z0-9_-]/gi,'_')}.png`, Buffer.from(du.split(',')[1], 'base64'));
       } else {
         await pg.waitForTimeout(2500);
+        if (process.env.MESHFRAME) { await pg.evaluate(fr => { const f = document.getElementById('frame'); f.value = Math.floor(+f.max * fr); f.dispatchEvent(new Event('input')); }, +process.env.MESHFRAME); await pg.waitForTimeout(1200); }   // animated meshes (v97: debris bursts mid-flight)
         await pg.evaluate(() => { const v = document.getElementById('meshViewport'); v.querySelectorAll('*').forEach(e => { if (e.tagName !== 'CANVAS' && !e.querySelector('canvas')) e.style.visibility = 'hidden'; }); });
         await (await pg.$('#meshViewport')).screenshot({ path: `${OUT}/${k.replace(/[^a-z0-9_-]/gi,'_')}.png` });
       }
