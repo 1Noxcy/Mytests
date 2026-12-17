@@ -49,18 +49,18 @@
     const s = document.createElement("style");
     s.textContent = `.agr-pf{display:grid;gap:6px}
 .agr-pf .agr-top{display:flex;align-items:center;gap:6px}
-.agr-pf .agr-top b{font-size:12px;font-weight:700;color:var(--muted,#959cb2)}
+.agr-pf .agr-top b{font-size:12px;font-weight:700;color:var(--muted,#9b9ba3)}
 .agr-pf .agr-top .btn{padding:3px 9px;font-size:12px}
-.agr-pf canvas,.agr-big canvas{width:100%;display:block;border-radius:var(--r-md,12px);background:var(--field,#10121a);border:1px solid var(--line,#242a39);touch-action:none;cursor:crosshair}
+.agr-pf canvas,.agr-big canvas{width:100%;display:block;border-radius:var(--r-md,12px);background:var(--field,#121214);border:1px solid var(--line,#27272c);touch-action:none;cursor:crosshair}
 .agr-pf canvas{height:130px}
 .agr-pf .agr-modes{display:flex;gap:4px;flex-wrap:wrap}.agr-pf .agr-modes .btn,.agr-big .agr-modes .btn{padding:2px 8px;font-size:11px}
-.agr-pf .agr-modes .btn.on,.agr-big .agr-modes .btn.on{background:var(--accent,#9a88ff);color:#0d0f16}
-.agr-ov{position:fixed;inset:0;z-index:9000;background:rgba(6,7,11,.62);display:grid;place-items:center}
-.agr-big{width:min(1100px,92vw);height:min(640px,82vh);background:var(--panel,#161922);border:1px solid var(--line-2,#313849);border-radius:16px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:12px}
+.agr-pf .agr-modes .btn.on,.agr-big .agr-modes .btn.on{background:var(--accent,#9a88ff);color:#0e0e10}
+.agr-ov{position:fixed;inset:0;z-index:9000;background:rgba(7,7,9,.62);display:grid;place-items:center}
+.agr-big{width:min(1100px,92vw);height:min(640px,82vh);background:var(--panel,#18181b);border:1px solid var(--line-2,#35353c);border-radius:16px;display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:12px}
 .agr-big .agr-h{display:flex;gap:8px;align-items:center}.agr-big .agr-h .sp{flex:1}
 .agr-big canvas{height:100%}
-.agr-big .agr-help{font-size:11.5px;color:var(--dim,#666e85)}
-.agr-file{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.agr-file .btn{padding:4px 11px;font-size:12px}.agr-file span{font-size:11.5px;color:var(--muted,#959cb2)}`;
+.agr-big .agr-help{font-size:11.5px;color:var(--dim,#6c6c75)}
+.agr-file{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.agr-file .btn{padding:4px 11px;font-size:12px}.agr-file span{font-size:11.5px;color:var(--muted,#9b9ba3)}`;
     document.head.appendChild(s);
   }
 
@@ -79,8 +79,8 @@
       dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-      g.fillStyle = "rgba(154,136,255,.05)"; g.fillRect(X(0), PADT, X(1) - X(0), H - PADT - PADB);
-      g.lineWidth = 1; g.font = "10px var(--mono, monospace)"; g.fillStyle = "#959cb2"; g.textBaseline = "middle";
+      g.fillStyle = window.AF.acc(.05); g.fillRect(X(0), PADT, X(1) - X(0), H - PADT - PADB);
+      g.lineWidth = 1; g.font = "10px var(--mono, monospace)"; g.fillStyle = "#9b9ba3"; g.textBaseline = "middle";
       const nice = sp => { const p = Math.pow(10, Math.floor(Math.log10(sp))), q = sp / p; return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10) * p; };
       const vs = nice((view.y1 - view.y0) / (big ? 6 : 3)); g.textAlign = "right";
       for (let v = Math.ceil(view.y0 / vs) * vs; v <= view.y1 + 1e-9; v += vs) { const y = Math.round(Y(v)) + 0.5; g.strokeStyle = Math.abs(v) < 1e-9 ? "rgba(255,255,255,.18)" : "rgba(255,255,255,.06)"; g.beginPath(); g.moveTo(PADL, y); g.lineTo(W - PADR, y); g.stroke(); g.fillText(+v.toFixed(3), PADL - 4, y); }
@@ -90,7 +90,7 @@
       const k = profKeys(keys(), opt.def);
       g.strokeStyle = "#5fe0c4"; g.lineWidth = 2.2; g.beginPath();
       for (let i = 0; i <= 200; i++) { const x = i / 200, y = AF.anim.keysAt(k, x, false, "smooth"); i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); } g.stroke();
-      keys().forEach((q, i) => { g.beginPath(); g.arc(X(q[0]), Y(q[1]), i === sel ? 5.5 : 4.2, 0, TAU); g.fillStyle = i === sel ? "#9a88ff" : "#e7e9f2"; g.fill(); g.lineWidth = 2; g.strokeStyle = "rgba(12,14,20,.9)"; g.stroke(); });
+      keys().forEach((q, i) => { g.beginPath(); g.arc(X(q[0]), Y(q[1]), i === sel ? 5.5 : 4.2, 0, TAU); g.fillStyle = i === sel ? window.AF.acc() : "#ececef"; g.fill(); g.lineWidth = 2; g.strokeStyle = "rgba(14,14,16,.9)"; g.stroke(); });
       if (st.onSel) st.onSel(sel);
     }
     const loc = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -159,7 +159,7 @@
   }
   function openBig(node, p, k, opt, beginEdit, changed) {
     const ov = document.createElement("div"); ov.className = "agr-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Curve editor");
-    ov.innerHTML = `<div class="agr-big"><div class="agr-h"><b>Curve Editor</b><span class="agr-t" style="color:var(--muted,#959cb2)"></span><span class="sp"></span><span class="agr-modes"></span>
+    ov.innerHTML = `<div class="agr-big"><div class="agr-h"><b>Curve Editor</b><span class="agr-t" style="color:var(--muted,#9b9ba3)"></span><span class="sp"></span><span class="agr-modes"></span>
       <button class="btn" data-a="fit" data-tip="Frame all (F)">Frame all</button><button class="btn icon" data-a="x" aria-label="Close (Esc)">×</button></div>
       <canvas></canvas><div class="agr-help">Middle-click or double-click: add a key · Click: select · Drag: move (Shift: snap) · Double-click / right-click a key or Delete: remove · Wheel: zoom (Ctrl: value, Shift: position) · Middle-drag: pan · F: frame all · Esc: close</div></div>`;
     document.body.appendChild(ov);

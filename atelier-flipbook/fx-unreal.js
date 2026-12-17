@@ -266,7 +266,7 @@
 .fxu-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 98px; min-height: 22px; }
 .fxu-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 11px; font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer;
   color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line); transition: background .15s, transform .15s; }
-.fxu-pill:hover { background: rgba(154,136,255,.26); }
+.fxu-pill:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 .fxu-pill:active { transform: translateY(1px); }
 .fxu-ok { font-size: 11.5px; font-weight: 700; color: var(--mint); }
 .fxu-x { display: flex; flex-wrap: wrap; gap: 8px 16px; padding-left: 98px; }

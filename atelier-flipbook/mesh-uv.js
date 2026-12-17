@@ -106,7 +106,7 @@
     const rect = () => remapRect(p);
     function draw() {
       const W = cv.width; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
-      g.fillStyle = "#0f1119"; g.fillRect(0, 0, W, W);
+      g.fillStyle = "#111113"; g.fillRect(0, 0, W, W);
       drawChecker(g, PAD, PAD, S, S, 8);
       try { const sh = AF.app && AF.app.getTextureSheet && AF.app.getTextureSheet(); if (sh && sh.canvas && sh.canvas.width) { g.globalAlpha = .85; g.drawImage(sh.canvas, PAD, PAD, S, S); g.globalAlpha = 1; } } catch (e) {}
       const mode = p.mode, cols = Math.max(1, p.cols | 0), rows = mode === "row" ? Math.max(1, p.trimRows | 0) : Math.max(1, p.rows | 0);
@@ -116,11 +116,11 @@
       if (mode === "rect") for (let i = 1; i < 4; i++) { const t = PAD + S * i / 4; g.moveTo(t, PAD); g.lineTo(t, PAD + S); g.moveTo(PAD, t); g.lineTo(PAD + S, t); }
       g.stroke();
       const r = rect(), x0 = PAD + r.u0 * S, x1 = PAD + r.u1 * S, y0 = PAD + (1 - r.v1) * S, y1 = PAD + (1 - r.v0) * S;
-      g.fillStyle = "rgba(12,14,20,.55)"; // dim what is not used
+      g.fillStyle = "rgba(14,14,16,.55)"; // dim what is not used
       g.beginPath(); g.rect(PAD, PAD, S, S); g.rect(x1, y0, x0 - x1, y1 - y0); g.fill("evenodd");
-      g.fillStyle = "rgba(154,136,255,.18)"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      g.strokeStyle = "#9a88ff"; g.lineWidth = 2 * dpr; roundRect(g, x0, y0, x1 - x0, y1 - y0, 3 * dpr); g.stroke();
-      g.strokeStyle = "rgba(154,136,255,.45)"; g.lineWidth = dpr; roundRect(g, PAD, PAD, S, S, 6 * dpr); g.stroke();
+      g.fillStyle = window.AF.acc(.18); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      g.strokeStyle = window.AF.acc(); g.lineWidth = 2 * dpr; roundRect(g, x0, y0, x1 - x0, y1 - y0, 3 * dpr); g.stroke();
+      g.strokeStyle = window.AF.acc(.45); g.lineWidth = dpr; roundRect(g, PAD, PAD, S, S, 6 * dpr); g.stroke();
       if (mode === "cell" && cols * rows <= 64) {
         g.font = `600 ${9 * dpr}px JetBrains Mono, monospace`; g.fillStyle = "rgba(231,233,242,.55)"; g.textBaseline = "top";
         for (let i = 0; i < cols * rows; i++) g.fillText(String(i), PAD + S * (i % cols) / cols + 3 * dpr, PAD + S * Math.floor(i / cols) / rows + 3 * dpr);
@@ -533,7 +533,7 @@
     const X = u => ox + u * scale, Y = v => oy - v * scale;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, Hh);
-    roundRect(g, 0, 0, W, Hh, 12 * dpr); g.fillStyle = "#0c0e14"; g.fill(); g.clip();
+    roundRect(g, 0, 0, W, Hh, 12 * dpr); g.fillStyle = "#0d0d0f"; g.fill(); g.clip();
     // outside: soft diagonal hatch
     g.strokeStyle = "rgba(255,255,255,.025)"; g.lineWidth = dpr; g.beginPath();
     for (let k = -Hh; k < W; k += 12 * dpr) { g.moveTo(k, Hh); g.lineTo(k + Hh, 0); }
@@ -553,9 +553,9 @@
     g.stroke();
     // the 0–1 square
     g.save(); roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.clip();
-    if (bg === "texture" && tex) { g.fillStyle = "#000"; g.fillRect(sx0, sy0, sz, sz); g.drawImage(tex, sx0, sy0, sz, sz); g.fillStyle = "rgba(12,14,20,.35)"; g.fillRect(sx0, sy0, sz, sz); }
+    if (bg === "texture" && tex) { g.fillStyle = "#000"; g.fillRect(sx0, sy0, sz, sz); g.drawImage(tex, sx0, sy0, sz, sz); g.fillStyle = "rgba(14,14,16,.35)"; g.fillRect(sx0, sy0, sz, sz); }
     else if (bg === "checker") drawChecker(g, sx0, sy0, sz, sz, 8);
-    else { g.fillStyle = "#161922"; g.fillRect(sx0, sy0, sz, sz); }
+    else { g.fillStyle = "#18181b"; g.fillRect(sx0, sy0, sz, sz); }
     g.strokeStyle = "rgba(255,255,255,.06)"; g.beginPath();
     for (let i = 1; i < 4; i++) { g.moveTo(X(i / 4), sy0); g.lineTo(X(i / 4), sy0 + sz); g.moveTo(sx0, Y(i / 4)); g.lineTo(sx0 + sz, Y(i / 4)); }
     g.stroke();
@@ -572,7 +572,7 @@
       }
     }
     g.restore();
-    roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.strokeStyle = "rgba(154,136,255,.55)"; g.lineWidth = 1.5 * dpr; g.stroke();
+    roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.strokeStyle = window.AF.acc(.55); g.lineWidth = 1.5 * dpr; g.stroke();
     // triangles
     const info = { triangles: 0, outside: 0, bounds: null, view, toScreen: (u, v) => [X(u) / dpr, Y(v) / dpr], toUV: (x, y) => [(x * dpr - ox) / scale, (oy - y * dpr) / scale] };
     const uv = mesh && (opts.channel === 1 ? mesh.uv2 : mesh.uvs), idx = mesh && mesh.indices;
@@ -620,19 +620,19 @@
     }
     // labels
     const fs = 10.5 * dpr; g.font = `700 ${fs}px ${FONT}`; g.textBaseline = "alphabetic";
-    g.fillStyle = "rgba(149,156,178,.9)";
+    g.fillStyle = "rgba(155,155,163,.9)";
     g.textAlign = "left"; g.fillText("0", sx0 + 3 * dpr, sy0 + sz + fs + 3 * dpr);
     g.textAlign = "right"; g.fillText("1", sx0 + sz - 2 * dpr, sy0 + sz + fs + 3 * dpr); g.fillText("1", sx0 - 4 * dpr, sy0 + fs);
     if (sz > 90 * dpr) {
-      g.textAlign = "center"; g.fillStyle = "#9a88ff"; g.fillText("U →", sx0 + sz / 2, Math.min(Hh - 4 * dpr, sy0 + sz + fs + 3 * dpr));
+      g.textAlign = "center"; g.fillStyle = window.AF.acc(); g.fillText("U →", sx0 + sz / 2, Math.min(Hh - 4 * dpr, sy0 + sz + fs + 3 * dpr));
       g.save(); g.translate(Math.max(fs, sx0 - 6 * dpr), sy0 + sz / 2); g.rotate(-Math.PI / 2); g.fillText("V →", 0, 0); g.restore();
     }
     if (opts.labels !== false) {
       let txt = msg;
       if (!txt) txt = (info.quads ? `${info.quads.toLocaleString("en-US")} quads · ${(info.triangles - 2 * info.quads).toLocaleString("en-US")} tris` : `${info.triangles.toLocaleString("en-US")} tris`) + (info.outside ? ` · ${Math.round(100 * info.outside / Math.max(1, info.triangles))}% outside 0–1` : "");
       g.font = `600 ${10.5 * dpr}px ${FONT}`; const tw = g.measureText(txt).width + 16 * dpr, th = 20 * dpr, px = W - tw - 8 * dpr, py = 8 * dpr;
-      roundRect(g, px, py, tw, th, th / 2); g.fillStyle = "rgba(29,33,48,.92)"; g.fill();
-      g.fillStyle = info.outside && !msg ? "#ff8f6b" : "#959cb2"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, px + 8 * dpr, py + th / 2 + .5);
+      roundRect(g, px, py, tw, th, th / 2); g.fillStyle = "rgba(32,32,36,.92)"; g.fill();
+      g.fillStyle = info.outside && !msg ? "#ff8f6b" : "#9b9ba3"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, px + 8 * dpr, py + th / 2 + .5);
     }
     g.restore();
     return info;

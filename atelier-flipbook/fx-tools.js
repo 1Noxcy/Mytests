@@ -229,13 +229,13 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
     const toX = x => PAD + x * W(), toY = y => PAD + (1 - y) * H();
     const pts = () => [[0, p.y0], [p.x1, p.y1], [p.x2, p.y2], [p.x3, p.y3], [1, p.y4]];
     function draw() {
-      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = "#0f1119"; g.fillRect(0, 0, cv.width, cv.height);
+      g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.fillStyle = "#111113"; g.fillRect(0, 0, cv.width, cv.height);
       g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = dpr; g.beginPath();
       for (let i = 0; i <= 4; i++) { g.moveTo(toX(i / 4), PAD); g.lineTo(toX(i / 4), PAD + H()); g.moveTo(PAD, toY(i / 4)); g.lineTo(PAD + W(), toY(i / 4)); } g.stroke();
       g.strokeStyle = "rgba(255,255,255,.18)"; g.setLineDash([4 * dpr, 4 * dpr]); g.beginPath(); g.moveTo(toX(0), toY(0)); g.lineTo(toX(1), toY(1)); g.stroke(); g.setLineDash([]);
       g.strokeStyle = "#5fe0c4"; g.lineWidth = 2.2 * dpr; g.beginPath();
       for (let i = 0; i <= 120; i++) { const x = i / 120, y = cvEval(x, p); i ? g.lineTo(toX(x), toY(y)) : g.moveTo(toX(x), toY(y)); } g.stroke();
-      pts().forEach(([x, y], i) => { g.beginPath(); g.arc(toX(x), toY(y), (i === hot ? 6 : 4.5) * dpr, 0, 6.283); g.fillStyle = i === hot ? "#9a88ff" : "#e7e9f2"; g.fill(); });
+      pts().forEach(([x, y], i) => { g.beginPath(); g.arc(toX(x), toY(y), (i === hot ? 6 : 4.5) * dpr, 0, 6.283); g.fillStyle = i === hot ? window.AF.acc() : "#ececef"; g.fill(); });
     }
     let hot = -1, dragI = -1;
     const pos = e => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) * cv.width / r.width - PAD) / W(), 1 - ((e.clientY - r.top) * cv.height / r.height - PAD) / H()]; };

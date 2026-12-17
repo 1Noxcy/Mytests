@@ -318,10 +318,10 @@ void main(){
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((i + j) % 2) { x.fillStyle = "#2c3249"; x.fillRect(i * s, j * s, s, s); }
     x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; x.beginPath();
     for (let k = 0; k <= 32; k++) { const p = k * 32 + .5; x.moveTo(p, 0); x.lineTo(p, 1024); x.moveTo(0, p); x.lineTo(1024, p); } x.stroke();
-    x.strokeStyle = "#9a88ff"; x.lineWidth = 3; x.beginPath();
+    x.strokeStyle = window.AF.acc(); x.lineWidth = 3; x.beginPath();
     for (let k = 0; k <= n; k++) { const p = Math.min(1022.5, Math.max(1.5, k * s)); x.moveTo(p, 0); x.lineTo(p, 1024); x.moveTo(0, p); x.lineTo(1024, p); } x.stroke();
     x.font = "800 34px Manrope, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const row = n - j; x.fillStyle = i === 0 && row === 1 ? "#5fe0c4" : "#e7e9f2"; x.fillText(String.fromCharCode(65 + i) + row, i * s + s / 2, j * s + s / 2); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const row = n - j; x.fillStyle = i === 0 && row === 1 ? "#5fe0c4" : "#ececef"; x.fillText(String.fromCharCode(65 + i) + row, i * s + s / 2, j * s + s / 2); }
     x.fillStyle = "#ff6f8a"; x.fillRect(0, 1018, 1024, 6); x.fillStyle = "#5fe0c4"; x.fillRect(0, 0, 6, 1024); // U axis red along the bottom, V axis mint on the left
     return gridCv = c;
   }
@@ -335,18 +335,18 @@ void main(){
 .mv-bar > * { pointer-events: auto; }
 .mv-bar.r2 { position: static; display: contents; }
 .mv-bar.r2[hidden] { display: none; }
-.mv-b { height: 26px; min-width: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(29,33,48,.88); backdrop-filter: blur(6px);
+.mv-b { height: 26px; min-width: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(32,32,36,.88); backdrop-filter: blur(6px);
   color: var(--muted); font-weight: 700; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: border-color .12s, color .12s, background .12s; }
 .mv-b:hover { color: var(--fg); border-color: var(--accent-line); }
 .mv-b[aria-pressed=true] { background: var(--accent-soft); color: var(--fg); border-color: var(--accent-line); }
 .mv-b.ic { padding: 0; width: 26px; }
-.mv-bar select.mv-sel { height: 26px; padding: 0 26px 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background-color: rgba(29,33,48,.88); border: 1px solid var(--line-2); color: var(--fg); }
-.mv-num { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(29,33,48,.88); color: var(--muted); font-size: 11px; font-weight: 700; }
+.mv-bar select.mv-sel { height: 26px; padding: 0 26px 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background-color: rgba(32,32,36,.88); border: 1px solid var(--line-2); color: var(--fg); }
+.mv-num { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(32,32,36,.88); color: var(--muted); font-size: 11px; font-weight: 700; }
 .mv-num input::-webkit-outer-spin-button, .mv-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .mv-num input { -moz-appearance: textfield; appearance: textfield; }
 .mv-num input { width: 48px; height: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11px; }
 .mv-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: calc(100% - 40px); text-align: center; padding: 9px 14px; border-radius: 12px;
-  background: rgba(22,25,34,.94); border: 1px solid var(--line-2); color: var(--muted); font-size: 12px; line-height: 1.45; pointer-events: none; z-index: 1; }
+  background: rgba(24,24,27,.94); border: 1px solid var(--line-2); color: var(--muted); font-size: 12px; line-height: 1.45; pointer-events: none; z-index: 1; }
 .mv-msg.err { border-color: rgba(255,111,138,.55); color: #ffc2cd; }
 .mv-msg b { color: var(--fg); }
 .mv-uv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; border-radius: inherit !important; box-shadow: none !important; }
@@ -617,7 +617,7 @@ void main(){
   }
 
   /* ======================= drawing ======================= */
-  const BG = [0.058, 0.066, 0.098];
+  const BG = [0.066, 0.066, 0.074];
   const AXC = { X: [1.0, 0.36, 0.36], Y: [0.49, 0.88, 0.37], Z: [0.36, 0.55, 1.0] };
   function gridAxisColors() { // grid line along internal X (z=0) and along internal Z (x=0), colored as the Unreal axis they become
     return S.exp.front === "x" ? { axX: AXC.Y, axZ: AXC.X } : { axX: AXC.X, axZ: AXC.Y };
@@ -656,15 +656,15 @@ void main(){
     const x = gzx; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, 104, 100);
     const A = ueAxesInternal(S.exp.front), cx = 42, cy = 46, L = 25;
     const items = ["X", "Y", "Z"].map(k => ({ k, d: A[k], sx: V3.dot(A[k], m.right), sy: V3.dot(A[k], m.up), z: V3.dot(A[k], m.back) })).sort((a, b) => a.z - b.z);
-    x.fillStyle = "rgba(22,25,34,.72)"; x.beginPath(); x.arc(cx, cy, L + 11, 0, 7); x.fill();
+    x.fillStyle = "rgba(24,24,27,.72)"; x.beginPath(); x.arc(cx, cy, L + 11, 0, 7); x.fill();
     x.lineCap = "round"; x.font = "800 10.5px Manrope, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
     for (const it of items) {
       const c = AXC[it.k], col = `rgb(${c.map(v => Math.round(v * 255)).join(",")})`, ex = cx + it.sx * L, ey = cy - it.sy * L, fade = it.z < -0.2 ? 0.55 : 1;
       x.globalAlpha = 0.35; x.fillStyle = col; x.beginPath(); x.arc(cx - it.sx * L * 0.8, cy + it.sy * L * 0.8, 2.2, 0, 7); x.fill(); // negative end
       x.globalAlpha = fade; x.strokeStyle = col; x.lineWidth = 2.4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(ex, ey); x.stroke();
-      x.beginPath(); x.arc(ex, ey, 7, 0, 7); x.fill(); x.fillStyle = "#0d0f16"; x.fillText(it.k, ex, ey + 0.5);
+      x.beginPath(); x.arc(ex, ey, 7, 0, 7); x.fill(); x.fillStyle = "#0e0e10"; x.fillText(it.k, ex, ey + 0.5);
     }
-    x.globalAlpha = 1; x.fillStyle = "rgba(149,156,178,.95)"; x.font = "700 9px Manrope, sans-serif"; x.textAlign = "left";
+    x.globalAlpha = 1; x.fillStyle = "rgba(155,155,163,.95)"; x.font = "700 9px Manrope, sans-serif"; x.textAlign = "left";
     x.fillText("Unreal axes", 8, 94);
   }
   function applySize() {
@@ -684,11 +684,11 @@ void main(){
     const k = mesh && [mesh.uvs, mesh.indices, tex, S.mat === "texture" ? sheet.key : "", fb && fb.cols + "x" + fb.rows, uvViewSt, W, H, window.devicePixelRatio];
     if (k && uvKey && k.every((v, i) => v === uvKey[i])) return;   // same picture as the one on screen
     uvKey = k;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.fillStyle = "#0f1119"; x.fillRect(0, 0, W, H);
-    if (!mesh) { uvKey = null; x.fillStyle = "#666e85"; x.font = `${Math.round(12 * W / Math.max(1, uvCv.clientWidth))}px Manrope, sans-serif`; x.textAlign = "center"; x.fillText(shown.kind === "curve" ? "A curve has no UVs yet" : "No mesh", W / 2, H / 2); return; }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.fillStyle = "#111113"; x.fillRect(0, 0, W, H);
+    if (!mesh) { uvKey = null; x.fillStyle = "#6c6c75"; x.font = `${Math.round(12 * W / Math.max(1, uvCv.clientWidth))}px Manrope, sans-serif`; x.textAlign = "center"; x.fillText(shown.kind === "curve" ? "A curve has no UVs yet" : "No mesh", W / 2, H / 2); return; }
     if (AF.uvView && AF.uvView.render) {
       try { x.save(); uvInfo = AF.uvView.render(x, mesh, { texture: tex, flipbook: fb, dpr: Math.min(2, window.devicePixelRatio || 1), quads: false, view: uvViewSt }); x.restore(); return; }
-      catch (e) { x.restore(); uvKey = null; console.warn("uvView.render failed, using the simple UV view", e); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#0f1119"; x.fillRect(0, 0, W, H); }
+      catch (e) { x.restore(); uvKey = null; console.warn("uvView.render failed, using the simple UV view", e); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#111113"; x.fillRect(0, 0, W, H); }
     }
     drawUVFallback(x, mesh, tex, fb, W, H);
   }
@@ -763,9 +763,9 @@ void main(){
     if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = TCOLS * TT; thumbCv.height = TROWS * TT; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (err || kind === "none" || !RT) {
-      ctx.fillStyle = "#0f1119"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#111113"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const wait = !!err && isWait(n.id), plug = wait && /^Plug /.test(err);   // unplugged / waiting: neutral, not an error
-      ctx.fillStyle = err && !wait ? "#ff6f8a" : "#666e85"; ctx.font = `800 ${Math.round(W * 0.2)}px Manrope, sans-serif`; ctx.fillText(plug ? "+" : wait ? "…" : err ? "!" : "–", W / 2, H / 2 - W * 0.06);
+      ctx.fillStyle = err && !wait ? "#ff6f8a" : "#6c6c75"; ctx.font = `800 ${Math.round(W * 0.2)}px Manrope, sans-serif`; ctx.fillText(plug ? "+" : wait ? "…" : err ? "!" : "–", W / 2, H / 2 - W * 0.06);
       ctx.font = `600 ${Math.round(W * 0.075)}px Manrope, sans-serif`; ctx.fillText(plug ? "needs an input" : wait ? "waiting" : err ? "error" : "no output", W / 2, H / 2 + W * 0.14); return;
     }
     const slot = copies.length, tx = (slot % TCOLS) * TT, ty = Math.floor(slot / TCOLS) * TT;

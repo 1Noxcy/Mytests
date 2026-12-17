@@ -38,7 +38,7 @@
 
   /* ---------- plots: the curve is drawn once (graph change / resize), only a small DOM dot moves with the frame ----------
      (redrawing 2D canvases every frame competes with the WebGL work on a software GPU: 25 s vs 15 s to fill 60 thumbnails) */
-  const COL = { line: "#9a88ff", fill: "rgba(154,136,255,.16)", grid: "rgba(255,255,255,.07)", bg: "rgba(17,19,27,.92)" };
+  const COL = { get line() { return window.AF.acc(); }, get fill() { return window.AF.acc(.16); }, grid: "rgba(255,255,255,.07)", bg: "rgba(19,19,22,.92)" };
   const fmt = v => !Number.isFinite(v) ? "–" : Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
   const tNow = () => { const a = app(); try { return a.frameT(a.frame); } catch (e) { return 0; } };
   /* a plot = host element (position: relative) holding a canvas, a vertical line, a dot and an optional label */
@@ -73,7 +73,7 @@
     x.lineWidth = 2; x.strokeStyle = COL.line; x.lineJoin = "round"; x.stroke();
     x.lineTo(X(1), ch - pb); x.lineTo(X(0), ch - pb); x.closePath(); x.fillStyle = COL.fill; x.fill();
     if (spec.keys) { const ks = spec.keys(); if (ks && ks.length) {   // keyframes: small diamonds on the curve
-      x.fillStyle = "#ffd479"; x.strokeStyle = "rgba(17,19,27,.9)"; x.lineWidth = 1;
+      x.fillStyle = "#ffd479"; x.strokeStyle = "rgba(19,19,22,.9)"; x.lineWidth = 1;
       ks.forEach(kv => { const px = X(kv[0]), py = Y(kv[1]); x.beginPath(); x.moveTo(px, py - 4.5); x.lineTo(px + 4.5, py); x.lineTo(px, py + 4.5); x.lineTo(px - 4.5, py); x.closePath(); x.fill(); x.stroke(); }); } }
     x.restore();
     Object.assign(pl.ln.style, { top: pt + "px", height: (ch - pt - pb) + "px" });
@@ -93,36 +93,36 @@
 .cv-host > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .cv-host > .cv-ln { position: absolute; left: 0; width: 1px; background: rgba(95,224,196,.35); pointer-events: none; will-change: transform; }
 .cv-host > .cv-dot { position: absolute; left: -3.5px; top: -3.5px; width: 7px; height: 7px; border-radius: 50%; background: #5fe0c4; box-shadow: 0 0 6px rgba(95,224,196,.7); pointer-events: none; will-change: transform; }
-.cv-host > .cv-lab { position: absolute; top: 2px; left: 6px; font: 600 10px/1.2 var(--ui, Manrope, sans-serif); color: var(--muted, #959cb2); pointer-events: none; }
+.cv-host > .cv-lab { position: absolute; top: 2px; left: 6px; font: 600 10px/1.2 var(--ui, Manrope, sans-serif); color: var(--muted, #9b9ba3); pointer-events: none; }
 .cv-host > .cv-lab.r { left: auto; right: 6px; }
 .ncurve { position: absolute; pointer-events: none; border-radius: 0 0 9px 9px; }
 .ncurve.full { border-radius: 9px; }
 .cv-card { margin: 2px 14px 10px; display: grid; gap: 4px; }
-.cv-card .cv-host { height: 82px; border-radius: var(--r-sm, 9px); border: 1px solid var(--line, #2a2f3f); }
-.cv-card .cv-cap { font-size: 11px; color: var(--muted, #959cb2); }
-.cv-host > .cv-big { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line, #2a2f3f); background: rgba(17,19,27,.85); color: var(--text, #e6e8f0); font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
-.cv-host > .cv-big:hover { border-color: #9a88ff; color: #fff; }
+.cv-card .cv-host { height: 82px; border-radius: var(--r-sm, 9px); border: 1px solid var(--line, #2d2d32); }
+.cv-card .cv-cap { font-size: 11px; color: var(--muted, #9b9ba3); }
+.cv-host > .cv-big { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; border-radius: 6px; border: 1px solid var(--line, #2d2d32); background: rgba(19,19,22,.85); color: var(--text, #e6e8f0); font-size: 13px; line-height: 1; cursor: pointer; padding: 0; }
+.cv-host > .cv-big:hover { border-color: var(--accent); color: #fff; }
 .cve-ov { position: fixed; inset: 0; z-index: 9000; background: rgba(6,7,12,.6); display: grid; place-items: center; }
-.cve { width: min(1100px, 94vw); height: min(640px, 86vh); display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel, #171a24); border: 1px solid var(--line, #2a2f3f); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.cve { width: min(1100px, 94vw); height: min(640px, 86vh); display: grid; grid-template-rows: auto 1fr auto; gap: 8px; padding: 12px; border-radius: 14px; background: var(--panel, #19191c); border: 1px solid var(--line, #2d2d32); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
 .cve-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.cve-h .cve-t { color: var(--muted, #959cb2); font-size: 12px; }
+.cve-h .cve-t { color: var(--muted, #9b9ba3); font-size: 12px; }
 .cve-h .cve-sp { flex: 1; }
 .cve-modes { display: flex; gap: 3px; }
 .cve-m { padding: 4px 8px; font-size: 11px; }
-.cve-m.on, .cve-m.on:disabled { background: #9a88ff; color: #0d0f16; font-weight: 700; opacity: 1; }
-.cve-f { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted, #959cb2); }
+.cve-m.on, .cve-m.on:disabled { background: var(--accent); color: #0e0e10; font-weight: 700; opacity: 1; }
+.cve-f { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted, #9b9ba3); }
 .cve-f input { width: 72px; }
-.cve-c { position: relative; min-height: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line, #2a2f3f); }
+.cve-c { position: relative; min-height: 0; border-radius: 10px; overflow: hidden; border: 1px solid var(--line, #2d2d32); }
 .cve-c canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; }
-.cve-help { font-size: 11px; color: var(--muted, #959cb2); }
+.cve-help { font-size: 11px; color: var(--muted, #9b9ba3); }
 .cve { grid-template-rows: auto auto 1fr auto; }
 .cve-p { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.cve-p .lbl { font-size: 11px; color: var(--muted, #959cb2); margin-right: 2px; }
+.cve-p .lbl { font-size: 11px; color: var(--muted, #9b9ba3); margin-right: 2px; }
 .cve-p .btn { padding: 3px 9px; font-size: 11.5px; }
 .cve-p .btn.anim::before { content: "◆ "; color: #ffd479; }
-.cve-p .btn.on { background: #9a88ff; color: #0d0f16; font-weight: 700; }
-.cve-tool.on { background: #5fe0c4; color: #0d0f16; font-weight: 700; }
-.anim-ed .cv-host.cv-anim { height: 84px; border-radius: 8px; border: 1px solid var(--line, #2a2f3f); cursor: crosshair; }`;
+.cve-p .btn.on { background: var(--accent); color: #0e0e10; font-weight: 700; }
+.cve-tool.on { background: #5fe0c4; color: #0e0e10; font-weight: 700; }
+.anim-ed .cv-host.cv-anim { height: 84px; border-radius: 8px; border: 1px solid var(--line, #2d2d32); cursor: crosshair; }`;
   document.head.appendChild(st);
 
   /* ---------- node overlays (re-synced only when the graph changes) ---------- */
@@ -218,21 +218,21 @@
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); ctx.fillStyle = "#11131b"; ctx.fillRect(0, 0, w, h);
       // animation range
-      ctx.fillStyle = "rgba(154,136,255,.05)"; ctx.fillRect(X(0), PADT, X(1) - X(0), h - PADT - PADB);
+      ctx.fillStyle = window.AF.acc(.05); ctx.fillRect(X(0), PADT, X(1) - X(0), h - PADT - PADB);
       ctx.font = "11px var(--mono, monospace)"; ctx.textBaseline = "middle";
       // value grid
-      const vs = nice((view.v1 - view.v0) / 6); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.fillStyle = "#959cb2"; ctx.lineWidth = 1; ctx.textAlign = "right";
+      const vs = nice((view.v1 - view.v0) / 6); ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.fillStyle = "#9b9ba3"; ctx.lineWidth = 1; ctx.textAlign = "right";
       for (let v = Math.ceil(view.v0 / vs) * vs; v <= view.v1; v += vs) { const y = Math.round(Y(v)) + 0.5; ctx.beginPath(); ctx.moveTo(PADL, y); ctx.lineTo(w - PADR, y); ctx.stroke(); ctx.fillText(fmt(+v.toFixed(6)), PADL - 6, y); }
       if (view.v0 < 0 && view.v1 > 0) { ctx.strokeStyle = "rgba(255,255,255,.16)"; const y = Math.round(Y(0)) + 0.5; ctx.beginPath(); ctx.moveTo(PADL, y); ctx.lineTo(w - PADR, y); ctx.stroke(); }
       // frame grid + ruler
       const nF = N(), fspan = fOfT(view.t1) - fOfT(view.t0), fs = Math.max(1, nice(fspan / 10)); ctx.textAlign = "center";
-      for (let fr = Math.max(0, Math.ceil(fOfT(view.t0) / fs) * fs); fr <= Math.min(fOfT(view.t1), loopOn() ? nF : nF - 1); fr += fs) { const x = Math.round(X(tOfF(fr))) + 0.5; ctx.strokeStyle = fr === 0 || fr === (loopOn() ? nF : nF - 1) ? "rgba(154,136,255,.35)" : "rgba(255,255,255,.05)";
-        ctx.beginPath(); ctx.moveTo(x, PADT); ctx.lineTo(x, h - PADB); ctx.stroke(); ctx.fillStyle = "#959cb2"; ctx.fillText(String(Math.round(fr) + 1), x, h - PADB / 2); }
+      for (let fr = Math.max(0, Math.ceil(fOfT(view.t0) / fs) * fs); fr <= Math.min(fOfT(view.t1), loopOn() ? nF : nF - 1); fr += fs) { const x = Math.round(X(tOfF(fr))) + 0.5; ctx.strokeStyle = fr === 0 || fr === (loopOn() ? nF : nF - 1) ? window.AF.acc(.35) : "rgba(255,255,255,.05)";
+        ctx.beginPath(); ctx.moveTo(x, PADT); ctx.lineTo(x, h - PADB); ctx.stroke(); ctx.fillStyle = "#9b9ba3"; ctx.fillText(String(Math.round(fr) + 1), x, h - PADB / 2); }
       ctx.fillStyle = "rgba(255,255,255,.03)"; ctx.fillRect(PADL, h - PADB, w - PADL - PADR, PADB);
       // curve
       ctx.save(); ctx.beginPath(); ctx.rect(PADL, PADT, w - PADL - PADR, h - PADT - PADB); ctx.clip();
       ctx.beginPath(); const steps = Math.max(100, Math.round(w)); for (let i = 0; i <= steps; i++) { const t = view.t0 + (view.t1 - view.t0) * i / steps, tt = Math.max(0, Math.min(1, t)), x = X(t), y = Y(val(tt)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-      ctx.strokeStyle = "#9a88ff"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = window.AF.acc(); ctx.lineWidth = 2; ctx.stroke();
       // current frame
       const ct = tNow(), cx = X(ct); ctx.strokeStyle = "rgba(95,224,196,.7)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, PADT); ctx.lineTo(cx, h - PADB); ctx.stroke();
       ctx.fillStyle = "#5fe0c4"; ctx.beginPath(); ctx.arc(cx, Y(val(ct)), 4, 0, 7); ctx.fill();
@@ -243,10 +243,10 @@
           ctx.strokeStyle = "rgba(255,212,121,.6)"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(hp[0], hp[1]); ctx.stroke(); ctx.fillStyle = "#ffd479"; ctx.beginPath(); ctx.arc(hp[0], hp[1], 3.5, 0, 7); ctx.fill(); }); }
         ctx.fillStyle = on ? "#ffffff" : hover === kv ? "#ffe6a8" : "#ffd479"; ctx.strokeStyle = "#11131b"; ctx.lineWidth = 1.5; const r = on ? 6 : 5;
         ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); ctx.stroke(); });
-      if (drag && drag.kind === "box") { ctx.fillStyle = "rgba(154,136,255,.12)"; ctx.strokeStyle = "rgba(154,136,255,.7)"; const x0 = Math.min(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1); ctx.fillRect(x0, y0, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); }
+      if (drag && drag.kind === "box") { ctx.fillStyle = window.AF.acc(.12); ctx.strokeStyle = window.AF.acc(.7); const x0 = Math.min(drag.x0, drag.x1), y0 = Math.min(drag.y0, drag.y1); ctx.fillRect(x0, y0, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); ctx.strokeRect(x0 + 0.5, y0 + 0.5, Math.abs(drag.x1 - drag.x0), Math.abs(drag.y1 - drag.y0)); }
       if (drag && drag.kind === "draw" && drag.pts.length > 1) { ctx.strokeStyle = "#5fe0c4"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]); ctx.beginPath(); drag.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.stroke(); ctx.setLineDash([]); }
       ctx.restore();
-      if (!ks) { ctx.fillStyle = "#959cb2"; ctx.textAlign = "left"; ctx.fillText(`${(spec() && spec().mode) || ""} curve: middle-click or double-click to start placing keys (the current shape is kept).`, PADL + 10, PADT + 14); }
+      if (!ks) { ctx.fillStyle = "#9b9ba3"; ctx.textAlign = "left"; ctx.fillText(`${(spec() && spec().mode) || ""} curve: middle-click or double-click to start placing keys (the current shape is kept).`, PADL + 10, PADT + 14); }
       syncFields();
     }
     const kmodeOf = kv => kv[2] || (spec() && spec().ease === "linear" ? "linear" : "flat");

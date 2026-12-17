@@ -378,11 +378,11 @@
     if (cssDone || typeof document === "undefined") return; cssDone = true;
     const s = document.createElement("style");
     s.textContent = `.afg-ce{display:grid;gap:8px}
-.afg-ce canvas{width:100%;height:190px;display:block;border-radius:var(--r-md,12px);background:var(--field,#10121a);border:1px solid var(--line,#242a39);touch-action:none;cursor:crosshair}
+.afg-ce canvas{width:100%;height:190px;display:block;border-radius:var(--r-md,12px);background:var(--field,#121214);border:1px solid var(--line,#27272c);touch-action:none;cursor:crosshair}
 .afg-ce canvas.drag{cursor:grabbing}.afg-ce canvas.hot{cursor:grab}
 .afg-ce .afg-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .afg-ce .afg-bar .btn{padding:4px 11px;font-size:12px}
-.afg-ce .afg-n{margin-left:auto;font-family:var(--mono,monospace);font-size:11px;color:var(--dim,#666e85);background:var(--panel,#161922);border-radius:999px;padding:2px 9px}`;
+.afg-ce .afg-n{margin-left:auto;font-family:var(--mono,monospace);font-size:11px;color:var(--dim,#6c6c75);background:var(--panel,#18181b);border-radius:999px;padding:2px 9px}`;
     document.head.appendChild(s);
   }
   function curveEditor({ node, p, onChange, beginEdit }) {
@@ -401,7 +401,7 @@
       if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); }
       const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
       if (!toks) { const css = getComputedStyle(wrap), tok = (k, d) => (css.getPropertyValue(k) || "").trim() || d;   // tokens never change: one style read per editor
-        toks = { acc: tok("--accent", "#9a88ff"), pin: tok("--pin-c", "#ff8f6b"), mint: tok("--mint", "#5fe0c4"), line: tok("--line-2", "#313849") }; }
+        toks = { acc: tok("--accent", window.AF.acc()), pin: tok("--pin-c", "#ff8f6b"), mint: tok("--mint", "#5fe0c4"), line: tok("--line-2", "#35353c") }; }
       const { acc, pin, mint, line } = toks;
       g.lineWidth = 1;
       for (let v = -2; v <= 2; v += 0.25) {
@@ -429,9 +429,9 @@
       p.pts.forEach((q, i) => {
         const [x, y] = toS(q), on = i === hot || i === drag;
         g.beginPath(); g.arc(x, y, 7 + 5 * Math.max(0, num(q[2], 1) - 1) + (on ? 1.5 : 0), 0, TAU);
-        g.fillStyle = on ? acc : (i === 0 ? mint : "#e7e9f2"); g.fill();
-        g.lineWidth = 3; g.strokeStyle = "rgba(12,14,20,0.85)"; g.stroke();
-        if (num(q[2], 1) !== 1) { g.beginPath(); g.arc(x, y, 11 + 9 * Math.max(0, num(q[2], 1)), 0, TAU); g.strokeStyle = "rgba(154,136,255,0.45)"; g.lineWidth = 1; g.stroke(); }
+        g.fillStyle = on ? acc : (i === 0 ? mint : "#ececef"); g.fill();
+        g.lineWidth = 3; g.strokeStyle = "rgba(14,14,16,0.85)"; g.stroke();
+        if (num(q[2], 1) !== 1) { g.beginPath(); g.arc(x, y, 11 + 9 * Math.max(0, num(q[2], 1)), 0, TAU); g.strokeStyle = window.AF.acc(0.45); g.lineWidth = 1; g.stroke(); }
       });
       cnt.textContent = p.pts.length + " pts" + (hot >= 0 ? " · w " + num(p.pts[hot][2], 1).toFixed(2) : "");
     }

@@ -4,7 +4,15 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 98** (14 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 99** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v99 : nouvelle DA « Forge » (17 décembre 2026)
+
+- Interface graphite neutre (façon DaVinci Resolve / Blender) à la place du lavande : panneaux plats, bordures fines, petits arrondis, grille du graphe en points.
+- Une couleur par espace de travail : **Flipbook orange**, **Texture bleu**, **Mesh vert**. La couleur d'accent (boutons, sélection, curseurs, courbes) glisse vers celle de l'onglet actif ; l'onglet actif a un indicateur qui coulisse.
+- Nouveau logo : un cube dont les trois faces sont les trois espaces (aussi l'icône de l'exe).
+- Nouvel écran d'accueil : seulement trois grandes cartes animées en direct (planche de flammes, bruit qui coule, ruban en fil de fer), touches 1 / 2 / 3, survol qui agrandit la carte. Les exemples restent dans la Library (Maj+L).
+- Petites animations partout : entrée des panneaux, menus qui apparaissent, reflet sur Export, nœud sélectionné qui brille. Désactivées si le système demande moins d'animations.
 
 ## Nouveautés v98 : export FBX, un fichier par morceau (14 décembre 2026)
 

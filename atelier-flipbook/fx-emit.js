@@ -7,7 +7,7 @@
   const sec = document.querySelector('section.view[aria-label="Combined result"]'); if (!sec) return;
   const vh = sec.querySelector(".vh"), stage = sec.querySelector(".stage"), pv = sec.querySelector("#pv"); if (!vh || !stage || !pv) return;
   const css = document.createElement("style");
-  css.textContent = `.emcv { position: absolute; border-radius: var(--r-md); background: #07080c; }
+  css.textContent = `.emcv { position: absolute; border-radius: var(--r-md); background: #08080a; }
 .embar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px 10px; background: rgba(20,23,33,.94); border: 1px solid var(--line-2); border-radius: 14px; padding: 7px 10px; z-index: 4; font-size: 11px; color: var(--muted); }
 .embar label { display: grid; gap: 2px; min-width: 0; } .embar label span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .embar input[type=range] { width: 100%; } .embar .emrow { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
@@ -51,7 +51,7 @@
       const a = (rnd() * 2 - 1) * S.spread * Math.PI / 180, sp = S.speed * (0.7 + 0.6 * rnd());
       parts.push({ x: 0.5 + (rnd() - 0.5) * 0.05, y: 0.72, vx: Math.sin(a) * sp, vy: -Math.cos(a) * sp, age: 0, rot: S.spin ? rnd() * Math.PI * 2 : 0, vr: S.spin ? (rnd() - 0.5) * 1.2 : 0, s: 1 + (rnd() * 2 - 1) * S.sizeVar, cell: Math.floor(rnd() * n) }); }
     const W = cv.width, H = cv.height, cw = src.width / cols, ch = src.height / rows;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#07080c"; g.fillRect(0, 0, W, H);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.fillStyle = "#08080a"; g.fillRect(0, 0, W, H);
     const out = app.outputNode && app.outputNode(), gray = out && out.p && (out.p.alphaMode === "gray" || out.p.alphaMode === "black");
     g.globalCompositeOperation = S.blend === "add" || (S.blend === "auto" && gray) ? "lighter" : "source-over";   // a grayscale mask has no alpha: additive, like an emissive mask in Unreal
     parts = parts.filter(p => (p.age += dt) < life);
@@ -96,7 +96,7 @@
     const cols = sh.cols || 1, rows = sh.rows || 1, n = Math.max(1, sh.frames || cols * rows), fps = Math.max(1, sh.fps || 30), loop = app.P.mode === "loop";
     clock += dt * fps * S.speed; let f = loop ? clock % n : Math.min(clock % (n + fps * 0.5), n - 1);   // one-shot: holds the last frame half a second, then restarts
     const i0 = Math.floor(f), i1 = loop ? (i0 + 1) % n : Math.min(i0 + 1, n - 1), k = f - i0, cw = src.width / cols, ch = src.height / rows, W = cv.width, H = cv.height;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#07080c"; g.fillRect(0, 0, W, H);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.fillStyle = "#08080a"; g.fillRect(0, 0, W, H);
     const draw = (blend, x, w) => { const s = Math.min(w, H), oy = (H - s) / 2, ox = x + (w - s) / 2;
       if (!blend) { cell(src, i0, cols, cw, ch, ox, oy, s, s, 1); return; }
       cell(src, i0, cols, cw, ch, ox, oy, s, s, 1); cell(src, i1, cols, cw, ch, ox, oy, s, s, k); };   // cross-fade like the Particle SubUV node with Blend ticked
