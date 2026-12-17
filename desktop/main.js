@@ -6,7 +6,7 @@ const settingsFile = () => path.join(app.getPath("userData"), "desktop-settings.
 const readSettings = () => { try { return JSON.parse(fs.readFileSync(settingsFile(), "utf8")); } catch (e) { return {}; } };
 const writeSettings = (s) => { try { fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); } catch (e) {} };
 
-let win = null, saving = Promise.resolve();
+let win = null, saving = Promise.resolve(), allowClose = false, closeAsked = false, pageHandlesClose = false;
 
 function createWindow() {
   const s = readSettings();
@@ -19,8 +19,24 @@ function createWindow() {
   });
   if (s.maximized) win.maximize();
   win.once("ready-to-show", () => win.show());
-  win.on("close", () => { const st = readSettings(); st.maximized = win.isMaximized(); if (!st.maximized) st.bounds = win.getBounds(); writeSettings(st); });
+  win.on("close", (e) => {
+    // v104: the page asks to save unsaved work first. It answers vfx:close-ok (close), vfx:close-cancel (stay).
+    // If the page never installed its handler or does not answer within 3 s, the window closes as before.
+    if (!allowClose && pageHandlesClose) {
+      e.preventDefault();
+      if (closeAsked) return;
+      closeAsked = true; let acked = false;
+      const onAck = () => { acked = true; };
+      ipcMain.once("vfx:close-ack", onAck);
+      win.webContents.send("vfx:close-request");
+      setTimeout(() => { ipcMain.removeListener("vfx:close-ack", onAck); if (!acked && win && !win.isDestroyed()) { allowClose = true; win.close(); } }, 3000);
+      return;
+    }
+    const st = readSettings(); st.maximized = win.isMaximized(); if (!st.maximized) st.bounds = win.getBounds(); writeSettings(st);
+  });
   win.on("page-title-updated", (e) => e.preventDefault());
+  win.webContents.on("did-start-loading", () => { pageHandlesClose = false; closeAsked = false; });
+  win.webContents.on("render-process-gone", () => { pageHandlesClose = false; closeAsked = false; });
   // Links to the web (tutorials, docs) open in the normal browser, never inside the app.
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:/i.test(url)) shell.openExternal(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!url.startsWith("file:")) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); } });
@@ -41,6 +57,27 @@ ipcMain.handle("vfx:save", (e, filename, bytes) => {
     fs.writeFileSync(r.filePath, Buffer.from(bytes));
     s.lastDir = path.dirname(r.filePath); writeSettings(s);
     return { ok: true, path: r.filePath };
+  });
+  saving = job.catch(() => {});
+  return job;
+});
+
+ipcMain.on("vfx:close-handler", () => { pageHandlesClose = true; });
+ipcMain.on("vfx:close-ok", () => { allowClose = true; closeAsked = false; if (win && !win.isDestroyed()) win.close(); });
+ipcMain.on("vfx:close-cancel", () => { closeAsked = false; });
+
+// Project files (.json): Save writes again to the same path without a dialog; Save as (path null) asks where.
+ipcMain.handle("vfx:saveProject", (e, filename, text, filePath) => {
+  const job = saving.then(async () => {
+    let target = filePath && path.isAbsolute(filePath) && /\.json$/i.test(filePath) && fs.existsSync(path.dirname(filePath)) ? filePath : null;
+    if (!target) {
+      const s = readSettings(), dir = s.lastDir && fs.existsSync(s.lastDir) ? s.lastDir : app.getPath("documents");
+      const r = await dialog.showSaveDialog(win, { title: "Enregistrer le projet", defaultPath: path.join(dir, filename), filters: [{ name: "Projet VFX All-in-One", extensions: ["json"] }] });
+      if (r.canceled || !r.filePath) return { path: null };
+      target = r.filePath; s.lastDir = path.dirname(target); writeSettings(s);
+    }
+    const tmp = target + ".tmp"; fs.writeFileSync(tmp, text, "utf8"); fs.renameSync(tmp, target);   // never a half-written project
+    return { path: target };
   });
   saving = job.catch(() => {});
   return job;

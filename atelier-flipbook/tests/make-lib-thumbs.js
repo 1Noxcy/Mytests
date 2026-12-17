@@ -6,6 +6,7 @@ const OUT = process.env.OUT || require('os').tmpdir() + '/lib-thumbs'; require('
 (async () => {
   const b = await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}); const pg = await b.newPage({ viewport: { width: 1600, height: 950 } });
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
+  await pg.addInitScript(() => { try { localStorage.setItem('atelier-flipbook-tabgraph', 'keep'); } catch (e) {} });   // v104: no Flipbook/Texture graph question
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(3000);
   await pg.evaluate(() => document.querySelectorAll('.start').forEach(s => s.remove()));
   const only = process.argv[2] ? process.argv[2].split(',') : ['flipbook','image','mesh'];

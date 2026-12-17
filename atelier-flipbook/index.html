@@ -5,7 +5,7 @@
   AF.ACC_RGB = [214, 179, 112];   // gold accent, same in every workspace
   AF.acc = a => { const c = AF.ACC_RGB; return a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 })();</script>
-<meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas, watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
+<meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas (including vector path strokes for glyphs and line art), watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -143,6 +143,7 @@ select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor
 .ghint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(32,32,36,.92); border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; color: var(--muted); font-size: 12px; z-index: 5; pointer-events: none; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
 
 /* Menu de recherche (clic droit) */
+#saveProj.dirty::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 7px; border-radius: 50%; background: var(--gold, #d6b370); vertical-align: middle; box-shadow: 0 0 6px var(--gold, #d6b370); }
 .search { position: absolute; z-index: 20; width: 280px; max-height: 380px; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: rgba(24,24,27,.98); }
 .search input { margin: 8px; border-radius: 999px; padding: 8px 12px; background: var(--field); border: 1px solid var(--accent-line); }
 .search .ctx { padding: 0 12px 4px; font-size: 11px; color: var(--dim); }
@@ -365,6 +366,8 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 
 /* left rail */
 .rail { grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 8px 6px; min-height: 0; }
+.rail .linkg { align-self: center; width: 30px; height: 22px; padding: 0; margin: 2px 0 0; border: 0; border-radius: 8px; background: none; color: var(--dim); cursor: pointer; display: grid; place-items: center; }
+.rail .linkg svg { width: 15px; height: 15px; } .rail .linkg .cut { display: none; } .rail .linkg.off .cut { display: inline; } .rail .linkg.off { color: var(--gold); } .rail .linkg:hover { color: var(--fg); background: rgba(255,255,255,.06); }
 .rail .tabs3 { position: relative; flex-direction: column; gap: 2px; padding: 0; border: 0; background: none; border-radius: 0; }
 .rail button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 11px 2px 9px; border: 0; border-radius: 12px; background: none; color: var(--dim); font: 500 10.5px var(--ui); letter-spacing: .01em; cursor: pointer; transition: color .25s; }
 .rail button svg { width: 21px; height: 21px; transition: transform .4s var(--ease); }
@@ -587,8 +590,8 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
 
   <nav class="rail card" aria-label="Workspaces and tools">
       <div class="tabs3" role="tablist" aria-label="Workspace">
-      <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.8"/></svg>Flipbook</button>
-      <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook, so you can switch back and forth."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16c3-3 5-3 8 0s5 3 10-1"/><circle cx="9" cy="9" r="2"/></svg>Texture</button>
+      <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture unless you separate them (chain button)."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.8"/></svg>Flipbook</button>
+      <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook unless you separate them (chain button)."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16c3-3 5-3 8 0s5 3 10-1"/><circle cx="9" cy="9" r="2"/></svg>Texture</button>
       <button role="tab" data-tab="mesh" data-tip="Mesh: build meshes from primitives and curves, set the UVs, export for Unreal. Has its own graph."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3 21 8v8l-9 5-9-5V8z"/><path d="M12 13v8M3 8l9 5 9-5"/></svg>Mesh</button>
       <span class="ink" aria-hidden="true"></span>
     </div>
@@ -661,6 +664,8 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
 <script src="fx-curves.js"></script>
 <script src="fx-splash.js"></script>
 <script src="fx-tools.js"></script>
+<script src="fx-path.js"></script>
+<script src="fx-more.js"></script>
 <script src="fx-ref.js"></script>
 <script src="fx-emit.js"></script>
 <script src="mesh-geo.js"></script>
@@ -999,9 +1004,10 @@ function normalize(d) {
   d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
   d.other = d.other && typeof d.other === "object" && !Array.isArray(d.other) ? d.other : {};
-  Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture") delete d.other[k]; });
+  Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture" && k !== "alt") delete d.other[k]; });
+  d.split = d.split === true; if (!d.split) delete d.other.alt;   // v104: Flipbook / Texture with their own graphs (other.alt = the graph of the other one)
   normalizeGraph(d, d.kind);
-  Object.keys(d.other).forEach(k => { if (d.other[k]) normalizeGraph(d.other[k], k); });
+  Object.keys(d.other).forEach(k => { if (d.other[k]) normalizeGraph(d.other[k], k === "alt" ? "texture" : k); });
   uid = Math.max(0, ...d.nodes.map(n => n.id), ...Object.values(d.other).flatMap(g => g ? g.nodes.map(n => n.id) : [])) + 1;
   ensureOutput(d, d.kind);
   d.activeOut = Number.isFinite(+d.activeOut) ? +d.activeOut : null;
@@ -1064,6 +1070,13 @@ function switchTab(tab) {
     if (g.view) Object.assign(view, g.view); else requestAnimationFrame(() => fitAll(false));
     applyView();
   }
+  if (kind === "texture" && kind === P.kind && P.split && (tab === "image") !== (P.output === "image")) {   // v104: Flipbook and Texture with their own graphs
+    const alt = P.other.alt || defaultGraph("texture");
+    P.other.alt = { nodes: P.nodes, links: P.links, frames: P.frames || [], view: { ...view } };
+    P.nodes = alt.nodes; P.links = alt.links; P.frames = cleanFrames(alt.frames); ensureOutput(P, "texture"); sel.clear(); previewId = null;
+    if (alt.view) Object.assign(view, alt.view); else requestAnimationFrame(() => fitAll(false));
+    applyView();
+  }
   if (kind === "texture") { P.output = tab === "image" ? "image" : "flipbook"; const b = P.cell; clampSheet(); if (P.cell !== b) toast(`Frame size lowered to ${P.cell} px for the live preview. Pick a bigger size in Export.`); }
   frame = 0; syncTop(); structChanged(); schedulePersist();
 }
@@ -1076,10 +1089,11 @@ const imgChars = () => [P, ...Object.values(P.other || {})].reduce((s, g) => s +
 function persist() { const lite = () => localStorage.setItem(KEY, JSON.stringify(P, (k, v) => k === "img" ? null : v));   // same "lite" save as before, without the deep copy
   try { if (imgChars() > 5.3e6) lite(); else localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { try { lite(); } catch (e2) {} } }   // above the ~5 MB storage limit the full save always fails: go straight to lite
 const hist = [], redo = []; let persistT;
-function beginEdit() { hist.push(snap()); if (hist.length > 80) hist.shift(); redo.length = 0; }
+function beginEdit() { hist.push(snap()); if (hist.length > 80) hist.shift(); redo.length = 0; markDirty(); }
+function markDirty() { try { setDirty(true); } catch (e) {} }   // safe before the Save code has run (start-up)
 function restore(json) { const kindBefore = P && P.kind; P = normalize(JSON.parse(json, imgIn)); frame = Math.min(frame, nFrames() - 1); animVer++; previewId = null; if (P.kind !== kindBefore) requestAnimationFrame(() => fitAll(false)); sel = new Set([...sel].filter(id => P.nodes.some(n => n.id === id))); structChanged(); syncTop(); }
-function undo() { if (!hist.length) return toast("Nothing to undo"); redo.push(snap()); restore(hist.pop()); }
-function redoFn() { if (!redo.length) return toast("Nothing to redo"); hist.push(snap()); restore(redo.pop()); }
+function undo() { if (!hist.length) return toast("Nothing to undo"); redo.push(snap()); restore(hist.pop()); markDirty(); }
+function redoFn() { if (!redo.length) return toast("Nothing to redo"); hist.push(snap()); restore(redo.pop()); markDirty(); }
 const node = id => P.nodes.find(n => n.id === id);
 
 /* ======================= Préréglages ======================= */
@@ -1282,7 +1296,18 @@ in vec2 vUv; out vec4 outC;
 uniform float uT; uniform float uLoop;
 mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
 ` + FX_GLSL_ALL;
-const PRELUDE = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n" + (AF.textureGlsl || []).join("\n");
+/* v104: one broken extension module (GLSL typo) must not break every node: test the whole prelude once, and only if it fails,
+   keep the modules that compile and drop the others (with a console error naming them). No cost when everything is fine. */
+const PRELUDE = (() => {
+  const mods = AF.textureGlsl || [], base = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n", join = l => base + l.join("\n");
+  let g = null; try { g = document.createElement("canvas").getContext("webgl2"); } catch (e) {}
+  if (!g) return join(mods);
+  const ok = src => { const sh = g.createShader(g.FRAGMENT_SHADER); g.shaderSource(sh, src + "\nvoid main(){ outC=vec4(0.); }"); g.compileShader(sh); const r = g.getShaderParameter(sh, g.COMPILE_STATUS), log = r ? "" : g.getShaderInfoLog(sh); g.deleteShader(sh); return [r, log]; };
+  const lose = () => { try { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) {} };
+  if (ok(join(mods))[0]) { lose(); return join(mods); }
+  const keep = []; mods.forEach(m => { const [r, log] = ok(join(keep.concat([m]))); if (r) keep.push(m); else console.error("VFX All-in-One: a node module's shader code does not compile and was left out:", String(m).trim().slice(0, 60), log); });
+  lose(); return join(keep);
+})();
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
 function allocSlots() {
@@ -2352,12 +2377,25 @@ function openSearch(cx, cy, wire) {
   $("searchIn").value = ""; filterSearch(); $("searchIn").focus(); setTimeout(() => { if (!box.hidden) $("searchIn").focus(); }, 0);   // focus now: fast typing right after the click is not lost
 }
 function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+/* Unreal habits in the node search (v104): "*" = Multiply, "/" = Divide, "-" = Subtract, "+" = Add, "^" = Power, "1-" = OneMinus,
+   a number = Constant with that value, and the short names Unreal artists type (tc, ts, lerp, sat, cp…). Listed first, in this order. */
+const SEARCH_ALIAS = { "*": ["mul"], "/": ["div"], "-": ["sub"], "+": ["add"], "^": ["power"], "pow": ["power"], "1-": ["oneminus"], "1-x": ["oneminus"], 
+  "%": ["um_fmod", "frac"], "fmod": ["um_fmod"], "<": ["min"], ">": ["max"], "lerp": ["lerp"], "mix": ["lerp"], "sat": ["saturate"], "tc": ["uv"], "texcoord": ["uv"], "uv": ["uv"],
+  "ts": ["image"], "tex": ["image"], "c": ["constant"], "1": ["constant"], "sin": ["um_sine"], "cos": ["um_sine"], "if": ["um_if", "smooth"], "?": ["um_if"],
+  "dist": ["um_dist"], "len": ["um_dist"], "length": ["um_dist"], "step": ["um_step"], "floor": ["um_round"], "ceil": ["um_round"], "round": ["um_round"], "sqrt": ["um_sqrt"], "neg": ["um_neg"], "negate": ["um_neg"],
+  "atan2": ["um_angle"], "angle": ["um_angle"], "cp": ["chanpack"], "rot": ["rotator"], "sm": ["smooth"], "smoothstep": ["smooth"] };
+function searchAlias(q) {
+  const raw = q.replace(/\s+/g, ""), num = /^-?(\d+\.?\d*|\.\d+)$/.test(raw) && raw !== "1" && raw !== "-" ? parseFloat(raw) : null;
+  const ts = (num !== null ? ["constant"] : (SEARCH_ALIAS[raw] || [])).filter(t => DEFS[t] && DEFS[t].domain === P.kind);
+  return { ts, num };
+}
 function filterSearch() {
-  const q = norm($("searchIn").value.trim()), wire = searchState.wire;
+  const q = norm($("searchIn").value.trim()), wire = searchState.wire, al = searchAlias(q); searchState.num = al.num;
   const items = Object.entries(DEFS).filter(([t, d]) => {
     if (d.isOutput || d.domain !== P.kind) return false;
     if (wire && wire.fromSide === "out" && !d.inputs.some(i => compat(i.t, wire.t))) return false;
     if (wire && wire.fromSide === "in" && !d.outputs.some(o => compat(o.t, wire.t))) return false;
+    if (al.ts.includes(t)) return true;
     const hay = norm(d.title + " " + d.kw + " " + CATS[d.cat].name); return !q || q.split(/\s+/).every(w => hay.includes(w));
   });
   if (!q) {   // catalog order = category order: nodes added by extension files (Splash, Voronoi…) join their own category instead of a second one at the bottom
@@ -2366,6 +2404,7 @@ function filterSearch() {
   if (q) {   // title matches first ("voronoi" → Voronoi Cells before Noise), keywords after; stable sort keeps the catalog order
     const w0 = q.split(/\s+/)[0], rank = d => { const t = norm(d.title); return t.startsWith(q) ? 0 : t.split(/[^a-z0-9]+/).some(w => w.startsWith(w0)) ? 1 : t.includes(q) ? 2 : 3; };
     items.sort((a, b) => rank(a[1]) - rank(b[1]));
+    if (al.ts.length) items.sort((a, b) => (al.ts.includes(a[0]) ? al.ts.indexOf(a[0]) : 99) - (al.ts.includes(b[0]) ? al.ts.indexOf(b[0]) : 99));
   }
   const rec = q ? [] : recentTypes().map(t => items.find(i => i[0] === t)).filter(Boolean).slice(0, 6);   // Recent: the last nodes placed from here, on top
   items.unshift(...rec);
@@ -2374,7 +2413,7 @@ function filterSearch() {
   items.forEach(([t, d], i) => {
     if (!q && i === 0 && rec.length) { html += `<li class="cat">Recent</li>`; lastCat = "\u0000"; }
     if (!q && i >= rec.length && d.cat !== lastCat) { html += `<li class="cat">${CATS[d.cat].name}</li>`; lastCat = d.cat; }
-    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${t === "output" ? outTitle() : d.title}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
+    html += `<li class="it${i === searchState.idx ? " on" : ""}" data-t="${t}" data-tip="${d.desc.replace(/"/g, "&quot;")}" style="--cat:${CATS[d.cat].color}"><span class="dot"></span>${t === "output" ? outTitle() : d.title}${t === "constant" && al.num !== null ? ` = ${al.num}` : ""}${d.key ? `<span class="k">${d.key}</span>` : ""}</li>`;
   });
   $("searchList").innerHTML = html || `<li class="cat">No node found</li>`;
   const on = $("searchList").querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
@@ -2394,6 +2433,7 @@ function noteRecent(t) { try { localStorage.setItem(RECKEY, JSON.stringify([t, .
 function spawnFromSearch(t) {
   const st = searchState; closeMenus(); beginEdit(); noteRecent(t);
   const n = addNode(t, st.at.x - 20, st.at.y - 14), d = DEFS[t];
+  if (t === "constant" && st.num !== null && st.num !== undefined && Number.isFinite(st.num)) n.p.value = st.num;   // typed "0.5" → Constant 0.5, like Unreal
   if (st.wire) {
     if (st.wire.fromSide === "out") { const inp = d.inputs.find(i => i.t === st.wire.t) || d.inputs.find(i => compat(i.t, st.wire.t)); if (inp) connect(st.wire.node, st.wire.pin, n.id, inp.n); }
     else { const o = d.outputs.find(o => o.t === st.wire.t) || d.outputs.find(o => compat(o.t, st.wire.t)); n.x -= NODE_W(n) + 20; if (o) connect(n.id, o.n, st.wire.node, st.wire.pin); }
@@ -2442,7 +2482,7 @@ window.addEventListener("keydown", e => {
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   const dlg = topDialog();
   if (dlg) { if (k === "escape") { e.preventDefault(); closeDialog(dlg); } return; }
-  if (ctrl && k === "s") { e.preventDefault(); $("saveProj").click(); return; }
+  if (ctrl && k === "s") { e.preventDefault(); saveProject(e.shiftKey); return; }
   if (ctrl && k === "f" && !typing) { e.preventDefault(); openFind(); return; }
   if (ctrl && k === "z" && !e.shiftKey) { if (typing && tag !== "select") return; e.preventDefault(); undo(); return; }
   if (ctrl && (k === "y" || (k === "z" && e.shiftKey))) { if (typing) return; e.preventDefault(); redoFn(); return; }
@@ -3177,7 +3217,7 @@ function placeTabInk() { const t = document.querySelector(".tabs3"), b = t && t.
   t.style.setProperty("--ty", b.offsetTop + "px"); t.style.setProperty("--th", b.offsetHeight + "px"); }
 document.querySelectorAll(".rail [data-rail]").forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.rail); if (t) t.click(); });
 addEventListener("resize", () => placeTabInk()); if (document.fonts) document.fonts.ready.then(placeTabInk);
-function syncTop() {
+function syncTop() { try { syncLinkBtn(); } catch (e) {}
   const tab = P.kind === "mesh" ? "mesh" : (isImg() ? "image" : "flipbook");
   document.documentElement.dataset.ws = tab;
   document.querySelectorAll(".tabs3 [data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab)); placeTabInk();
@@ -3202,7 +3242,56 @@ $("fps").onchange = e => { P.fps = Math.max(1, Math.min(120, +e.target.value || 
 $("frame").oninput = e => {
   if (isImg()) { P.stillT = +e.target.value / 200; version++; markDown(null); schedulePersist(); return; }
   frame = Math.max(0, Math.min(nFrames() - 1, +e.target.value)); playing = false; setPlayIcon(); };
-document.querySelectorAll(".tabs3 [data-tab]").forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+/* v104: Flipbook <-> Texture. Shared graph (handy: a texture becomes an atlas) or one graph per tab. The first time, ask
+   (Keep the same graph / Copy it / Empty graph), with "Remember my choice". The chain button under the tabs links / unlinks them. */
+const TABGRAPHKEY = "atelier-flipbook-tabgraph";
+const tabPref = () => { try { return localStorage.getItem(TABGRAPHKEY) || "ask"; } catch (e) { return "ask"; } };
+function separateGraphs(how) {   // how: "copy" (the other tab starts with a copy) or "empty"
+  P.split = true; P.other.alt = how === "copy" ? Object.assign(remapIds({ nodes: JSON.parse(JSON.stringify(P.nodes)), links: JSON.parse(JSON.stringify(P.links)) }), { frames: JSON.parse(JSON.stringify(P.frames || [])), view: { ...view } }) : null;
+  if (P.other.alt) P.other.alt.nodes.forEach(n => { const o = P.nodes.find(m => m.type === n.type && m.x === n.x && m.y === n.y); if (o && o.img) n.img = o.img; });
+  syncLinkBtn();
+}
+function askTabGraph(tab) {
+  return new Promise(res => {
+    const to = tab === "image" ? "Texture" : "Flipbook", from = tab === "image" ? "Flipbook" : "Texture";
+    const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 70;
+    m.innerHTML = `<div class="box" role="dialog" aria-label="Graph for ${to}" style="max-width:460px"><b>Which graph for ${to}?</b>
+      <p class="hint">Flipbook and Texture can share one graph (switch back and forth, e.g. turn a texture into an atlas) or each keep its own.</p>
+      <div style="display:flex;flex-direction:column;gap:7px;margin:10px 0">
+        <button class="btn primary" data-a="keep" style="text-align:left">Keep the same graph<br><span class="hint" style="font-weight:400">${to} shows the graph you are building now. Both tabs stay linked.</span></button>
+        <button class="btn" data-a="copy" style="text-align:left">Copy it, then edit separately<br><span class="hint" style="font-weight:400">${to} starts from a copy. Your ${from} graph stays as it is.</span></button>
+        <button class="btn" data-a="empty" style="text-align:left">Start an empty graph<br><span class="hint" style="font-weight:400">${to} gets a new graph. Your ${from} graph stays as it is.</span></button></div>
+      <label style="display:flex;gap:7px;align-items:center;font-size:12px"><input type="checkbox" data-r> Remember my choice (change it with the chain button under the tabs)</label>
+      <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn" data-a="cancel">Cancel</button></div></div>`;
+    const done = a => { const r = m.querySelector("[data-r]").checked; m.remove(); document.removeEventListener("keydown", key, true);
+      if (r && a !== "cancel") { try { localStorage.setItem(TABGRAPHKEY, a); } catch (e) {} } res(a); };
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done("cancel"); } };
+    m.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a); });
+    document.addEventListener("keydown", key, true); document.body.appendChild(m); m.querySelector('[data-a="keep"]').focus();
+  });
+}
+async function requestTab(tab) {
+  const toTex = tab === "flipbook" || tab === "image";
+  if (toTex && P.kind === "texture" && !P.split && (tab === "image") !== (P.output === "image") && P.nodes.some(n => n.type !== "output")) {
+    let a = tabPref(); if (a === "ask") a = await askTabGraph(tab);
+    if (a === "cancel") return;
+    if (a === "copy" || a === "empty") { beginEdit(); separateGraphs(a); }   // switchTab then swaps: the copy (or an empty graph) comes on screen, this graph stays with the tab we leave
+  }
+  switchTab(tab);
+}
+function syncLinkBtn() { const b = $("linkGraphs"); if (!b) return; const sep = !!(P && P.split); b.classList.toggle("off", sep); b.setAttribute("aria-pressed", String(!sep));
+  b.dataset.tip = sep ? "Flipbook and Texture each have their own graph. Click to link them again: both will use the graph of the tab you are on (the other one stays in Undo)." : "Flipbook and Texture share one graph. Click to separate them: the other tab gets a copy you can change on its own. " + (tabPref() === "ask" ? "" : "Your remembered choice when switching: " + ({ keep: "keep the same graph", copy: "copy it", empty: "empty graph" }[tabPref()] || "ask") + " (Shift+click: ask again)."); }
+document.querySelectorAll(".tabs3 [data-tab]").forEach(b => b.onclick = () => requestTab(b.dataset.tab));
+(() => { const tabs = document.querySelector(".rail .tabs3"); if (!tabs) return; const b = document.createElement("button"); b.type = "button"; b.id = "linkGraphs"; b.className = "linkg";
+  b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path class="cut" d="M4 4l16 16"/></svg>`;
+  b.setAttribute("aria-label", "Link or separate the Flipbook and Texture graphs");
+  b.onclick = e => { if (e.shiftKey) { try { localStorage.removeItem(TABGRAPHKEY); } catch (err) {} toast("Switching between Flipbook and Texture will ask again."); syncLinkBtn(); return; }
+    if (P.kind === "mesh") { toast("Open Flipbook or Texture to link or separate their graphs."); return; }
+    beginEdit();
+    if (P.split) { P.split = false; delete P.other.alt; toast("Linked: Flipbook and Texture now share this graph."); }
+    else { separateGraphs("copy"); toast(`Separated: ${P.output === "image" ? "Flipbook" : "Texture"} keeps a copy of this graph that you can change on its own.`); }
+    syncLinkBtn(); schedulePersist(); };
+  tabs.insertAdjacentElement("afterend", b); syncLinkBtn(); })();
 function setPlayIcon() { $("play").innerHTML = playing ? '<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="2.5" width="3" height="9" rx="1" fill="currentColor"/><rect x="8" y="2.5" width="3" height="9" rx="1" fill="currentColor"/></svg>' : '<svg width="14" height="14" viewBox="0 0 14 14"><path d="M4 2.5v9l7.5-4.5z" fill="currentColor"/></svg>'; }
 $("play").onclick = () => { playing = !playing; setPlayIcon(); };
 sh.addEventListener("click", e => { const r = sh.getBoundingClientRect(); const c = Math.floor((e.clientX - r.left) / r.width * GC()), w = Math.floor((e.clientY - r.top) / r.height * GR()); frame = Math.max(0, Math.min(frameCount() - 1, w * GC() + c)); playing = false; setPlayIcon(); });
@@ -3248,7 +3337,8 @@ function showHelp() {
   <kbd>Double-click a node</kbd><span>${P.kind === "mesh" ? "Preview this node in the 3D view" : "Preview this node in the result views"} (double-click again, or Esc, to go back)${P.kind === "texture" ? ". On an output: show that output (a graph can have several, like a mask and its normal map)" : ""}</span>
   <kbd>Space</kbd><span>Play / pause</span>
   <div class="h">App</div>
-  <kbd>Ctrl+S</kbd><span>Save the project (.json)</span>
+  <kbd>Ctrl+S</kbd><span>Save the project (.json). In the desktop app, saves again to the same file; Ctrl+Shift+S = Save as</span>
+  <kbd>* / - + ^</kbd><span>In the node search, like Unreal: Multiply, Divide, Subtract, Add, Power. Also 1- (OneMinus), % (Fmod), lerp, tc, ts, if, sin, or a number for a Constant with that value</span>
   <kbd>Esc</kbd><span>Close a dialog or menu, leave the node preview</span>
   <kbd>← →</kbd><span>On the tabs: switch between Flipbook, Texture and Mesh</span>
   ${keys ? `<div class="h">Hold a key + left-click on empty space</div>${keys}` : ""}
@@ -3438,8 +3528,8 @@ function fileBase() { return "T_" + ((P.name || "Flipbook").normalize("NFD").rep
 let dlApi = null; const dlReady = (window.claude && window.claude.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => dlApi = d).catch(() => dlApi = null);
 async function offer(filename, blob) {
   try { await Promise.race([dlReady, new Promise(r => setTimeout(r, 1500))]); } catch (e) {}
-  if (dlApi) { try { await dlApi.save({ filename, data: blob }); toast("Saved: " + filename); return; }
-    catch (e) { if (e && e.code === "declined") { toast("Save cancelled"); return; } if (e && e.code === "rate_limited") { toast("A save window is already open"); return; } } }
+  if (dlApi) { try { await dlApi.save({ filename, data: blob }); toast("Saved: " + filename); return true; }
+    catch (e) { if (e && e.code === "declined") { toast("Save cancelled"); return false; } if (e && e.code === "rate_limited") { toast("A save window is already open"); return false; } } }
   if (!/\.(png|json|gif)$/i.test(filename)) { toast("Saving files needs the download permission of this page. Open the page in claude.ai and allow downloads."); return; }
   const url = URL.createObjectURL(blob), m = document.createElement("div"), isImg = /^image\/(png|gif)$/.test(blob.type); m.className = "modal";
   m.innerHTML = `<div class="box"><b>${filename}</b><p class="hint">Direct saving is not available in this view. ${isImg ? "Right-click the image, then <b>Save image as…</b>" : "Copy the text below into a .json file."}</p>${isImg ? `<img alt="Exported flipbook" src="${url}">` : `<textarea style="width:100%;height:220px;background:var(--field);color:var(--fg);border:1px solid var(--line);border-radius:8px;font-family:var(--mono);font-size:11px" readonly></textarea>`}<button class="btn">Close</button></div>`;
@@ -3448,15 +3538,55 @@ async function offer(filename, blob) {
   document.body.appendChild(m);
 }
 $("exportPng").onclick = () => { if (P.kind === "mesh") { if (AF.meshView && AF.meshView.exportDialog) AF.meshView.exportDialog(); else toast("Mesh export is not available yet."); } else exportDialog(); };
-$("saveProj").onclick = () => offer(fileBase().replace(/^T_/, "") + ".json", new Blob([JSON.stringify(P)], { type: "application/json" }));
+/* v104: unsaved work. "Dirty" = changed since the last Save / Open / example. The Save button shows a dot, closing the app asks
+   to save (desktop: native close is held until the page answers; browser: the usual "leave the page?" warning).
+   Desktop: Ctrl+S writes again to the same file without a dialog, Ctrl+Shift+S = Save as. */
+const DIRTYKEY = "atelier-flipbook-dirty", PATHKEY = "atelier-flipbook-projpath";
+let dirty = false, projPath = null;
+try { dirty = localStorage.getItem(DIRTYKEY) === "1"; projPath = localStorage.getItem(PATHKEY) || null; } catch (e) {}
+function setDirty(v) { v = !!v; if (v === dirty && $("saveProj").classList.contains("dirty") === v) return; dirty = v; $("saveProj").classList.toggle("dirty", v);
+  $("saveProj").dataset.tip = (v ? "Unsaved changes. " : "") + "Save the whole project (all three tabs) as a .json file (Ctrl+S" + (window.vfxDesktop ? ", Ctrl+Shift+S: Save as" : "") + ")." + (projPath ? " Current file: " + projPath : "");
+  try { localStorage.setItem(DIRTYKEY, v ? "1" : "0"); } catch (e) {} }
+async function saveProject(asNew) {
+  const name = fileBase().replace(/^T_/, "") + ".json", text = JSON.stringify(P), D = window.vfxDesktop;
+  if (D && D.saveProject) {
+    try { const r = await D.saveProject({ filename: name, text, path: asNew ? null : projPath });
+      if (r && r.path) { projPath = r.path; try { localStorage.setItem(PATHKEY, projPath); } catch (e) {} setDirty(false); toast("Saved: " + r.path.split(/[\\/]/).pop()); return true; }
+      toast("Save cancelled"); return false; } catch (e) { toast("Could not save: " + (e && e.message || e)); return false; }
+  }
+  const ok = await offer(name, new Blob([text], { type: "application/json" })); if (ok) setDirty(false); return !!ok;
+}
+$("saveProj").onclick = e => saveProject(e && e.shiftKey);
+setDirty(dirty);
+function askSaveBeforeClose() {
+  return new Promise(res => {
+    const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 80;
+    m.innerHTML = `<div class="box" role="alertdialog" aria-label="Unsaved changes" style="max-width:420px"><b>Save your changes?</b><p class="hint">Your project has changes that are not saved to a file${projPath ? ` (${projPath.split(/[\\/]/).pop().replace(/[<>&"]/g, "")})` : ""}. They stay in the app's memory for next time, but a .json file is the safe copy.</p>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn" data-a="cancel">Cancel</button><button class="btn" data-a="no">Don't save</button><button class="btn primary" data-a="save">Save</button></div></div>`;
+    const done = a => { m.remove(); document.removeEventListener("keydown", key, true); res(a); };
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done("cancel"); } };
+    m.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (b) done(b.dataset.a); });
+    document.addEventListener("keydown", key, true); document.body.appendChild(m); m.querySelector('[data-a="save"]').focus();
+  });
+}
+if (window.vfxDesktop && window.vfxDesktop.onCloseRequest) {
+  window.vfxDesktop.onCloseRequest(async () => {
+    if (!dirty) return window.vfxDesktop.closeOk();
+    const a = await askSaveBeforeClose();
+    if (a === "no") return window.vfxDesktop.closeOk();
+    if (a === "save" && await saveProject(false)) return window.vfxDesktop.closeOk();
+    window.vfxDesktop.closeCancel();
+  });
+} else window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 $("openProj").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not an VFX All-in-One node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60)); };
+  rd.onload = () => { let d; try { d = JSON.parse(rd.result); if (!d || !Array.isArray(d.nodes)) throw 0; } catch (err) { toast("This file is not a VFX All-in-One node project."); return; } loadProject(d, "Project opened: " + String(d.name || "").slice(0, 60));
+    projPath = window.vfxDesktop && window.vfxDesktop.pathOf ? (window.vfxDesktop.pathOf(f) || null) : null; try { if (projPath) localStorage.setItem(PATHKEY, projPath); else localStorage.removeItem(PATHKEY); } catch (e) {} setDirty(false); };
   rd.readAsText(f); e.target.value = ""; };
 let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
 
 /* ======================= Écran d'accueil ======================= */
 let hadSaved = false;
-function loadProject(d, msg) { beginEdit(); P = normalize(d); sel.clear(); previewId = null; if (AF.meshView && AF.meshView.setPreview) try { AF.meshView.setPreview(null); } catch (e) {} if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); if (msg) toast(msg); }
+function loadProject(d, msg) { beginEdit(); P = normalize(d); sel.clear(); previewId = null; if (AF.meshView && AF.meshView.setPreview) try { AF.meshView.setPreview(null); } catch (e) {} if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); if (msg) toast(msg); projPath = null; try { localStorage.removeItem(PATHKEY); } catch (e) {} setDirty(false); }
 function showStart(fromUser) {
   if (document.querySelector(".start")) return;
   const MARK = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path class="f-top" d="M16 3.5 27 9.8 16 16.1 5 9.8z"/><path class="f-left" d="M5 11.6 15.1 17.4v11.6L5 23.2z"/><path class="f-right" d="M27 11.6 16.9 17.4v11.6L27 23.2z"/></svg>';
@@ -3577,7 +3707,7 @@ void main(){
   document.addEventListener("keydown", keys, true);
   m.querySelector("label.st-link").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); m.querySelector("#startOpen").click(); } });
   m.querySelector("#startOpen").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
-    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; close(() => loadProject(d, "Project opened: " + (d.name || ""))); } catch (err) { toast("This file is not an VFX All-in-One node project."); } };
+    rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; close(() => { loadProject(d, "Project opened: " + (d.name || "")); projPath = window.vfxDesktop && window.vfxDesktop.pathOf ? (window.vfxDesktop.pathOf(f) || null) : null; try { if (projPath) localStorage.setItem(PATHKEY, projPath); } catch (e) {} setDirty(false); }); } catch (err) { toast("This file is not a VFX All-in-One node project."); } };
     rd.readAsText(f); };
   setTimeout(() => { const first = m.querySelector(hadSaved && !fromUser ? "[data-go=continue]" : "[data-go=flip]"); if (first) first.focus({ preventScroll: true }); }, 0);
 }
