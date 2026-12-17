@@ -4,7 +4,14 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 100** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 101** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v101 : DA « Noir » (17 décembre 2026)
+
+- Noir profond, texte blanc, accent or champagne, police Inter (incluse dans l'exe), boutons en pilule, menus et panneau de réglages en verre fumé.
+- Réorganisation : les réglages de la planche (Grid, Frame, Type, Smoothing) passent au-dessus de l'aperçu ; + Node / Frame all / Map / Shortcuts deviennent une barre flottante centrée en haut du graphe ; la barre de titre ne garde que le logo, les exemples et les actions.
+- Accueil : grand titre, cartes noires au liseré or ; l'animation Texture est un shader WebGL2 en pleine résolution (plus de pixels).
+- Le nœud Fluid Sim (simulation de fumée / feu, `fx-fluid.js`) et ses 6 exemples sont retirés, à la demande de Julien. Un ancien projet qui en contient s'ouvre quand même : le nœud est simplement ignoré.
 
 ## Nouveautés v100 : DA « Frost » (17 décembre 2026)
 
