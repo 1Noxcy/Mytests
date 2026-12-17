@@ -335,17 +335,17 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 .vmax:hover { color: var(--fg); border-color: var(--accent); }
 .vmax svg { width: 14px; height: 14px; }
 .vmax .i-min { display: none; } .view.maxed .vmax .i-min { display: block; } .view.maxed .vmax .i-max { display: none; }
-.view.maxed { position: fixed; inset: 72px 24px 24px 24px; z-index: 70; box-shadow: 0 30px 90px -20px rgba(0,0,0,.85), 0 0 0 1px var(--line-2); animation: vmaxIn .16s ease-out; }
+.view.maxed { position: fixed; inset: 12px; z-index: 80; border-radius: 18px; background: #0a0a0b; box-shadow: 0 30px 90px -20px rgba(0,0,0,.85), 0 0 0 1px var(--line-2); animation: vmaxIn .16s ease-out; }
 @keyframes vmaxIn { from { opacity: .4; transform: scale(.985); } to { opacity: 1; transform: none; } }
-#vmaxBack { position: fixed; inset: 0; z-index: 69; background: rgba(7,7,9,.62); backdrop-filter: blur(2px); }
+#vmaxBack { position: fixed; inset: 0; z-index: 79; background: rgba(0,0,0,.72); backdrop-filter: blur(8px); }
 @media (max-width: 760px) { .view.maxed { inset: 8px; } }
 
 /* ===================== DA « Noir » (v101) ===================== */
 /* Deep black, white type, champagne gold. Hairlines instead of boxes, pills for actions, glass for floating things. */
-.app { grid-template-columns: 68px minmax(0,1fr) 400px; grid-template-rows: auto minmax(0,1fr); gap: 8px; padding: 6px max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px)); }
-@media (max-width: 1250px) { .app { grid-template-columns: 68px minmax(0,1fr) 330px; } }
+.app { grid-template-columns: 68px minmax(0,1fr) var(--viewW, 400px); grid-template-rows: auto minmax(0,1fr); gap: 8px; padding: 6px max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px)); }
+@media (max-width: 1250px) { .app { grid-template-columns: 68px minmax(0,1fr) var(--viewW, 330px); } }
 .card { border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 0 rgba(255,255,255,.035) inset; }
-.app > * { animation: daRise .7s var(--ease) both; }
+.app > * { animation: daRise .7s var(--ease) backwards; }
 .app > .rail { animation-delay: .05s; } .app > .graphwrap { animation-delay: .1s; } .app > .viewcol { animation-delay: .16s; }
 @keyframes daRise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes daFade { from { opacity: 0; } }
@@ -545,6 +545,14 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: #
   .start { overflow: auto; } .st-cards { flex-direction: column; flex: none; padding: 0 14px 14px; } .st-card { min-height: 200px; flex: none; }
   .st-cards:hover .st-card, .st-cards .st-card:hover { flex-grow: 0; } .st-top { padding: 14px; } .st-foot { display: none; }
 }
+
+/* drag the edge between the graph and the result column */
+.viewcol { position: relative; }
+.vsplit { position: absolute; left: -8px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 6; touch-action: none; }
+.vsplit::after { content: ""; position: absolute; left: 3px; top: 50%; width: 2px; height: 44px; margin-top: -22px; border-radius: 2px; background: rgba(255,255,255,.14); transition: background-color .2s, height .3s var(--ease), margin-top .3s var(--ease); }
+.vsplit:hover::after, .vsplit.on::after { background: var(--gold); height: 88px; margin-top: -44px; box-shadow: 0 0 12px rgba(214,179,112,.7); }
+body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
+@media (max-width: 900px) { .vsplit { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -606,6 +614,7 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: #
   </section>
 
   <aside class="viewcol" id="viewcol">
+    <div class="vsplit" id="vsplit" role="separator" aria-orientation="vertical" aria-label="Resize the graph and the result column" data-tip="Drag to make the graph bigger or smaller. Double-click: back to the default size."></div>
     <div class="docbar card" id="docbar" aria-label="Output settings">
       <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
       <div class="tb-group" id="cellGroup" data-tip="Size of one frame while you work. Bigger looks sharper but renders slower. The final export size is chosen separately in Export."><span class="tb-label">Frame</span>
@@ -3617,6 +3626,25 @@ try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch 
 showStart();
 window.__atelier = { get P() { return P; }, sheetPNG, exportAt, flushSheet, genSource, fitAll, get version() { return version; }, cellStatus: () => cellVer.filter(v => v === version).length, progCount: () => M.cache.size, thumbProgCount: () => T ? T.cache.size : 0 };
 requestAnimationFrame(tick);
+
+/* ---------- resizable graph / result column ---------- */
+(() => {
+  const app = document.querySelector(".app"), sp = document.getElementById("vsplit"), SKEY = "atelier-flipbook-viewW";
+  if (!app || !sp) return;
+  const clamp = w => Math.round(Math.max(280, Math.min(w, window.innerWidth - 68 - 380)));
+  const set = w => { if (w == null) app.style.removeProperty("--viewW"); else app.style.setProperty("--viewW", clamp(w) + "px"); window.dispatchEvent(new Event("resize")); };
+  try { const v = +localStorage.getItem(SKEY); if (v > 0) set(v); } catch (e) {}
+  sp.addEventListener("pointerdown", e => {
+    e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add("on"); document.body.classList.add("resizing");
+    const right = app.getBoundingClientRect().right - parseFloat(getComputedStyle(app).paddingRight);
+    const move = ev => set(right - ev.clientX - 4);
+    const up = () => { sp.removeEventListener("pointermove", move); sp.removeEventListener("pointerup", up); sp.removeEventListener("pointercancel", up); sp.classList.remove("on"); document.body.classList.remove("resizing");
+      try { localStorage.setItem(SKEY, String(parseFloat(app.style.getPropertyValue("--viewW")) || "")); } catch (e) {} };
+    sp.addEventListener("pointermove", move); sp.addEventListener("pointerup", up); sp.addEventListener("pointercancel", up);
+  });
+  sp.addEventListener("dblclick", () => { set(null); try { localStorage.removeItem(SKEY); } catch (e) {} });
+  window.addEventListener("resize", () => { const v = parseFloat(app.style.getPropertyValue("--viewW")); if (v && clamp(v) !== v) app.style.setProperty("--viewW", clamp(v) + "px"); });
+})();
 /* ---------- enlarge a view (3D view, UV layout, result, sheet) ---------- */
 (() => {
   const ICON = '<svg class="i-max" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9"/></svg><svg class="i-min" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 6.5h-4v-4M2.5 9.5h4v4M9.5 6.5 14 2M6.5 9.5 2 14"/></svg>';

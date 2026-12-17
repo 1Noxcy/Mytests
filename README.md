@@ -4,7 +4,12 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 101** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 102** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v102 : vrai plein écran et graphe redimensionnable (17 décembre 2026)
+
+- Le bouton ⤢ d'une vue (3D, UV, résultat, planche) l'ouvre sur tout l'écran (avant, elle restait bloquée dans sa colonne). Échap ou clic autour pour revenir.
+- Le bord entre le graphe et la colonne de droite se tire à la souris : graphe plus grand ou plus petit (la largeur est gardée). Double-clic : taille par défaut.
 
 ## Nouveautés v101 : DA « Noir » (17 décembre 2026)
 
