@@ -553,6 +553,13 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: #
 .vsplit:hover::after, .vsplit.on::after { background: var(--gold); height: 88px; margin-top: -44px; box-shadow: 0 0 12px rgba(214,179,112,.7); }
 body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
 @media (max-width: 900px) { .vsplit { display: none; } }
+
+/* drop-down lists: Windows draws the open list with the select's own colours, so they must be opaque and dark */
+select { background-color: #161618; color-scheme: dark; }
+.tb-group select, select:hover { background-color: #1c1c1f; }
+select option { background-color: #161618; color: #f5f5f7; }
+select optgroup { background-color: #161618; color: #98989f; font-style: normal; }
+select option:checked { background-color: #3a311f; color: #f3dfae; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
