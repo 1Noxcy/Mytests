@@ -1,35 +1,31 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>VFX All-in-One</title>
-<script>/* workspace colour for canvas drawings (CSS uses var(--accent)) */
+<script>/* accent colour for canvas drawings (CSS uses var(--accent)) */
 (function () { const AF = window.AF = window.AF || {};
-  AF.WS_COL = { flipbook: [255, 122, 48], image: [63, 176, 255], mesh: [159, 224, 58] };
-  AF.acc = a => { const c = AF.WS_COL[document.documentElement.dataset.ws] || AF.WS_COL.flipbook; return a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
+  AF.ACC_RGB = [169, 207, 255];   // icy accent, same in every workspace
+  AF.acc = a => { const c = AF.ACC_RGB; return a == null ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a})`; };
 })();</script>
 <meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas, watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-/* DA « Forge » (v99): neutral graphite like DaVinci Resolve / Blender, one colour per workspace like FL Studio's channels.
-   Flipbook = ember orange, Texture = sky blue, Mesh = lime. --accent follows the workspace (html[data-ws]) and glides when it changes. */
-@property --accent { syntax: "<color>"; inherits: true; initial-value: #ff7a30; }
+/* DA « Frost » (v100): silver graphite and frosted-glass nodes, icy accent (Julien's reference).
+   Each workspace keeps its colour (Flipbook amber, Texture ice blue, Mesh sage) on the rail and the start screen. */
 :root {
-  --bg: #0d0d0f; --glow: #16161a; --panel: #18181b; --panel-2: #202024; --field: #111113; --line: #27272c; --line-2: #35353c;
-  --fg: #ececef; --muted: #9b9ba3; --dim: #6c6c75;
-  --ws-flip: #ff7a30; --ws-tex: #3fb0ff; --ws-mesh: #9fe03a;
-  --accent: var(--ws-flip); --accent-ink: #120c07;
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent); --accent-line: color-mix(in srgb, var(--accent) 50%, transparent);
-  --mint: #5fe0c4; --danger: #ff5f6d; --pin-f: #5fe0c4; --pin-v: #f2b35a; --pin-m: #ff9fd0; --pin-c: #ff8f6b;
-  --c-coord: #f2b35a; --c-gen: #c3c7d1; --c-math: #5fe0c4; --c-blend: #ff7fb0; --c-time: #6fb6ff; --c-out: #ff9a5c; --c-fx: #ffd36b;
-  --r-lg: 10px; --r-md: 8px; --r-sm: 6px;
+  --bg: #0b0c0e; --glow: #141518; --panel: #16171a; --panel-2: #1f2024; --field: #0f1013; --line: #26282d; --line-2: #35373d;
+  --fg: #eef0f4; --muted: #a4a8b1; --dim: #6e727b;
+  --ws-flip: #ffa46b; --ws-tex: #7cc4ff; --ws-mesh: #a8e07a;
+  --accent: #a9cfff; --accent-ink: #0b1220;
+  --accent-soft: rgba(169,207,255,.12); --accent-line: rgba(169,207,255,.45);
+  --mint: #7fe3cf; --danger: #ff6b78; --pin-f: #8fe6d4; --pin-v: #f3c27a; --pin-m: #f5a9d3; --pin-c: #ffa585;
+  --c-coord: #f3c27a; --c-gen: #e8ebf0; --c-math: #8fe6d4; --c-blend: #f5a9d3; --c-time: #8cc4ff; --c-out: #ffb27a; --c-fx: #ffe08a;
+  --r-lg: 12px; --r-md: 9px; --r-sm: 6px;
   --ui: "Manrope", "Segoe UI", system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --ease: cubic-bezier(.2,.8,.2,1);
   color-scheme: dark;
-  transition: --accent .45s var(--ease);
 }
-:root[data-ws=image] { --accent: var(--ws-tex); --accent-ink: #04121c; }
-:root[data-ws=mesh] { --accent: var(--ws-mesh); --accent-ink: #0b1403; }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; color: var(--fg); font-family: var(--ui); font-size: 13px; line-height: 1.4;
@@ -55,7 +51,7 @@ select, input[type=text], input[type=number] { background: var(--field); border:
 #preset { max-width: 165px; }
 .tb-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 @media (max-width: 1720px) { .tb-label.opt { display: none; } }
-@media (max-width: 1600px) and (min-width: 901px) { .brand-name { display: none; } }
+@media (max-width: 1280px) and (min-width: 901px) { .brand-name { display: none; } }
 @media (max-width: 1440px) and (min-width: 901px) { .tb-label { display: none; } .tabs3 button { padding: 6px 11px; } .tb-group { padding-left: 4px; } }
 input[type=number] { font-family: var(--mono); font-size: 12px; width: 62px; text-align: right; }
 select { appearance: none; -webkit-appearance: none; padding-right: 26px; cursor: pointer;
@@ -345,101 +341,117 @@ kbd.kb { font-family: var(--mono); font-size: 10.5px; color: var(--muted); backg
 #vmaxBack { position: fixed; inset: 0; z-index: 69; background: rgba(7,7,9,.62); backdrop-filter: blur(2px); }
 @media (max-width: 760px) { .view.maxed { inset: 8px; } }
 
-/* ===================== DA « Forge » ===================== */
-/* panels: flat graphite slabs, thin borders, small radii (Resolve / Blender) */
-.app { gap: 6px; padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px max(6px, env(safe-area-inset-left, 0px)); }
-.card { border-radius: var(--r-lg); box-shadow: none; border-color: var(--line); }
+/* ===================== DA « Frost » (v100) ===================== */
+/* Silver graphite, frosted-glass nodes, icy accent. Workspace colours only mark the rail and the start screen. */
+.app { grid-template-columns: 74px minmax(0,1fr) 380px; gap: 6px; padding: 6px max(6px, env(safe-area-inset-right, 0px)) 6px max(6px, env(safe-area-inset-left, 0px)); }
+@media (max-width: 1150px) { .app { grid-template-columns: 74px minmax(0,1fr) 320px; } }
+.card { border-radius: var(--r-lg); box-shadow: 0 1px 0 rgba(255,255,255,.03) inset; border-color: var(--line); background: linear-gradient(180deg, #18191c, #141518); }
 .app > * { animation: daRise .55s var(--ease) both; }
-.app > .graphwrap { animation-delay: .06s; } .app > .viewcol { animation-delay: .12s; }
+.app > .rail { animation-delay: .04s; } .app > .graphwrap { animation-delay: .08s; } .app > .viewcol { animation-delay: .14s; }
 @keyframes daRise { from { opacity: 0; transform: translateY(8px); } }
 ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; } ::-webkit-scrollbar-track { background: transparent; }
 
-/* top bar: an app header with a live accent line */
-.topbar { position: relative; padding: 6px 8px; gap: 6px; border-radius: var(--r-lg); background: linear-gradient(180deg, #1b1b1f, var(--panel)); overflow: visible; }
-.topbar::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: -1px; height: 1px; pointer-events: none;
-  background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent); opacity: .55; }
-.brand { gap: 9px; font-size: 14px; letter-spacing: -.01em; padding-right: 4px; }
-.brand-name b { color: var(--accent); font-weight: 800; }
+/* top bar */
+.topbar { position: relative; padding: 6px 8px; gap: 6px; }
+.brand { gap: 10px; font-size: 14px; letter-spacing: .02em; padding: 0 6px 0 2px; font-weight: 800; text-transform: uppercase; }
+.brand-name i { font-style: normal; color: var(--dim); font-weight: 500; margin: 0 2px; }
 .mark { display: block; overflow: visible; }
-.mark path { stroke: #0d0d0f; stroke-width: .6; transition: transform .5s var(--ease), opacity .3s; transform-origin: 16px 16px; }
-.mark .f-top { fill: var(--ws-mesh); } .mark .f-left { fill: var(--ws-flip); } .mark .f-right { fill: var(--ws-tex); }
+.mark path { stroke: rgba(10,11,13,.9); stroke-width: .6; transition: transform .5s var(--ease), opacity .3s; transform-origin: 16px 16px; }
+.mark .f-top { fill: #f2f4f8; } .mark .f-left { fill: #9ea4ae; } .mark .f-right { fill: #c9ced6; }
 .brand:hover .mark .f-top { transform: translateY(-1.6px); } .brand:hover .mark .f-left { transform: translate(-1.4px, .9px); } .brand:hover .mark .f-right { transform: translate(1.4px, .9px); }
-:root[data-ws=flipbook] .topbar .mark path:not(.f-left), :root[data-ws=image] .topbar .mark path:not(.f-right), :root[data-ws=mesh] .topbar .mark path:not(.f-top) { opacity: .5; }
 
-/* workspace switch: each tab wears its own colour, an ink bar slides under the active one */
-.tabs3 { position: relative; gap: 0; padding: 3px; border-radius: 8px; background: var(--field); }
-.tabs3 button { position: relative; z-index: 1; border-radius: 6px; padding: 6px 13px 6px 11px; display: inline-flex; align-items: center; gap: 7px; transition: color .2s; }
-.tabs3 button::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--wc); opacity: .55; transition: opacity .2s, transform .3s var(--ease), box-shadow .3s; }
-.tabs3 [data-tab=flipbook] { --wc: var(--ws-flip); } .tabs3 [data-tab=image] { --wc: var(--ws-tex); } .tabs3 [data-tab=mesh] { --wc: var(--ws-mesh); }
-.tabs3 button:hover::before { opacity: 1; }
-.tabs3 button[aria-selected=true] { background: none; color: var(--fg); }
-.tabs3 button[aria-selected=true]::before { opacity: 1; transform: rotate(45deg); box-shadow: 0 0 10px var(--wc); }
-.tabs3 .ink { position: absolute; z-index: 0; top: 3px; bottom: 3px; left: 0; width: 0; border-radius: 6px; pointer-events: none;
-  background: color-mix(in srgb, var(--accent) 16%, var(--panel-2)); box-shadow: inset 0 -2px 0 var(--accent), 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
-  transform: translateX(var(--tx, 0px)); width: var(--tw, 0px); transition: transform .38s var(--ease), width .38s var(--ease); }
+/* left rail: workspaces + tools, icon over label */
+.rail { grid-row: 2; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; min-height: 0; }
+.rail .tabs3 { position: relative; flex-direction: column; gap: 4px; padding: 0; border: 0; background: none; border-radius: 0; }
+.rail button { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 2px 8px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--muted); font: 700 11px var(--ui); cursor: pointer; transition: color .2s, background-color .2s, border-color .2s; }
+.rail button svg { width: 22px; height: 22px; transition: transform .35s var(--ease), filter .3s; }
+.rail button:hover { color: var(--fg); background: rgba(255,255,255,.04); }
+.rail button:hover svg { transform: translateY(-1px); }
+.rail .tabs3 [data-tab=flipbook] { --wc: var(--ws-flip); } .rail .tabs3 [data-tab=image] { --wc: var(--ws-tex); } .rail .tabs3 [data-tab=mesh] { --wc: var(--ws-mesh); }
+.rail .tabs3 button[aria-selected=true] { color: #fff; background: none; }
+.rail .tabs3 button[aria-selected=true] svg { color: var(--wc); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--wc) 70%, transparent)); }
+.rail .tabs3 .ink { position: absolute; z-index: 0; left: 0; right: 0; top: 0; height: var(--th, 0px); border-radius: 9px; pointer-events: none;
+  background: linear-gradient(180deg, #34363c, #26282d); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 1px 0 rgba(255,255,255,.08) inset, 0 6px 16px -8px rgba(0,0,0,.9);
+  transform: translateY(var(--ty, 0px)); transition: transform .38s var(--ease), height .38s var(--ease); }
+.rail .tabs3 .ink::before { content: ""; position: absolute; left: -7px; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: var(--wc-on, #fff); box-shadow: 0 0 10px var(--wc-on, #fff); transition: background-color .3s; }
+:root[data-ws=flipbook] .rail .ink { --wc-on: var(--ws-flip); } :root[data-ws=image] .rail .ink { --wc-on: var(--ws-tex); } :root[data-ws=mesh] .rail .ink { --wc-on: var(--ws-mesh); }
+.rail .sep { height: 1px; background: var(--line); margin: 6px 6px; }
+.rail .grow { flex: 1; }
 
 /* controls */
-.tb-group { border-radius: 8px; padding: 3px 3px 3px 9px; gap: 5px; }
+.tb-group { border-radius: 8px; padding: 3px 3px 3px 9px; gap: 5px; background: #111215; }
 .tb-group select, .tb-group .btn { border-radius: 6px; }
-select, input[type=text], input[type=number] { border-radius: var(--r-sm); transition: border-color .15s, background-color .15s; }
+select, input[type=text], input[type=number] { border-radius: var(--r-sm); background-color: #0f1013; transition: border-color .15s, background-color .15s; }
 select:hover, input[type=text]:hover, input[type=number]:hover { border-color: var(--line-2); }
 input[type=text]:focus, input[type=number]:focus, select:focus { outline: none; border-color: var(--accent-line); }
-.btn { border-radius: 7px; padding: 6px 12px; background: var(--panel-2); border-color: var(--line-2); transition: border-color .15s, background-color .15s, transform .12s, box-shadow .2s, color .15s; }
-.btn:hover { background: #29292e; border-color: #45454d; }
-.btn.primary { position: relative; overflow: hidden; }
-.btn.primary:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); box-shadow: 0 8px 24px -8px var(--accent); }
-.btn.primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); transform: translateX(-120%); }
+.btn { border-radius: 8px; padding: 6px 12px; background: linear-gradient(180deg, #26272c, #1e1f23); border-color: #34363c; box-shadow: 0 1px 0 rgba(255,255,255,.05) inset; transition: border-color .15s, background-color .15s, transform .12s, box-shadow .2s, color .15s; }
+.btn:hover { background: linear-gradient(180deg, #2e3035, #25262b); border-color: #4a4d55; }
+.btn.primary { position: relative; overflow: hidden; background: linear-gradient(180deg, #f1f3f6, #c9cdd4); color: #111318; border-color: transparent; box-shadow: 0 1px 0 #fff inset, 0 6px 18px -10px rgba(220,230,255,.6); }
+.btn.primary:hover { background: linear-gradient(180deg, #fff, #d8dce2); box-shadow: 0 1px 0 #fff inset, 0 8px 26px -8px rgba(190,215,255,.55); }
+.btn.primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,.7) 50%, transparent 65%); transform: translateX(-120%); }
 .btn.primary:hover::after { transform: translateX(120%); transition: transform .7s var(--ease); }
 .btn.icon { width: 30px; height: 30px; }
-.gtools .btn { background: rgba(32,32,36,.88); }
+.gtools .btn { background: rgba(32,33,37,.9); }
 .tb-label { font-size: 10px; letter-spacing: .12em; }
 
-/* node graph: dotted paper, flat nodes with a coloured header stripe */
-.graph { background-color: #111113; }
-.graphwrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 120px rgba(0,0,0,.45); }
-.node { border-radius: 9px; background: rgba(28,28,32,.97); border-color: #38383f; box-shadow: 0 10px 26px -14px rgba(0,0,0,.95); transition: border-color .15s, box-shadow .2s; }
-.node:hover { border-color: #4a4a53; }
-.node.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 24px -6px var(--accent-line), 0 14px 30px -14px rgba(0,0,0,.9); }
-.nhead { border-radius: 8px 8px 0 0; height: 27px; background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 26%, #1c1c20), color-mix(in srgb, var(--cat) 12%, #1c1c20)); box-shadow: inset 0 2px 0 var(--cat); border-bottom-color: #2c2c32; }
-.nhead .dot { border-radius: 2px; }
-.nprev { border-radius: 6px; }
-.gframe { border-radius: 10px; } .gframe .fh { border-radius: 8px 8px 0 0; }
-.ghint { border-radius: 8px; background: rgba(24,24,27,.9); }
+/* node graph: faint square grid, frosted-glass nodes, silver wires */
+.graph { background-color: #121316;
+  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px),
+    linear-gradient(rgba(255,255,255,.014) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.014) 1px, transparent 1px); }
+.graphwrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; box-shadow: inset 0 0 140px rgba(0,0,0,.5); }
+.wires .vis { stroke: #c8ced8; stroke-opacity: .55; stroke-width: 2; }
+.wires .lk.hot .vis { stroke: #e9f2ff; stroke-opacity: .95; filter: drop-shadow(0 0 3px rgba(170,205,255,.6)); }
+.wires .lk:hover .vis { stroke: #fff; stroke-opacity: 1; }
+.node { border-radius: 10px; background: linear-gradient(180deg, rgba(92,96,105,.96), rgba(62,65,72,.96) 60%, rgba(54,57,63,.97)); border: 1px solid rgba(255,255,255,.16);
+  box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 16px 30px -14px rgba(0,0,0,.95); transition: border-color .15s, box-shadow .2s; }
+.node:hover { border-color: rgba(255,255,255,.28); }
+.node.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 26px -4px rgba(169,207,255,.55), 0 1px 0 rgba(255,255,255,.2) inset, 0 16px 30px -14px rgba(0,0,0,.95); }
+.nhead { border-radius: 9px 9px 0 0; height: 27px; background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,0)); box-shadow: none; border-bottom: 1px solid rgba(0,0,0,.22); color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.35); }
+.nhead .dot { border-radius: 3px; width: 8px; height: 8px; box-shadow: 0 0 6px var(--cat); }
+.nhead .pvt { color: rgba(255,255,255,.6); }
+.nrow .pl, .nrow .pr { color: rgba(240,243,248,.82); }
+.nrow .pl em { color: rgba(240,243,248,.55); }
+.pin { background: #2a2c31; }
+.nprev { border-radius: 7px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.12); }
+.node.rr { background: linear-gradient(180deg, #5c6069, #3e4148); }
+.gframe { border-radius: 12px; } .gframe .fh { border-radius: 10px 10px 0 0; }
+.ghint { border-radius: 8px; background: rgba(22,23,26,.9); }
 .gzoom { letter-spacing: .04em; }
 .mmap { border-radius: 8px; }
-.search, .cmenu { border-radius: 10px; box-shadow: 0 24px 60px -20px rgba(0,0,0,.95); animation: daPop .16s var(--ease); }
+.search, .cmenu { border-radius: 10px; background: rgba(24,25,28,.97); box-shadow: 0 24px 60px -20px rgba(0,0,0,.95); animation: daPop .16s var(--ease); }
 .search input { border-radius: 7px; }
 .search li.it, .cmenu button { border-radius: 6px; }
 @keyframes daPop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-.quick { border-radius: 10px; }
-.gfind { border-radius: 10px; }
+.quick, .gfind { border-radius: 10px; }
 
 /* details panel */
 .drawer { border-radius: var(--r-lg); box-shadow: -20px 0 50px -30px rgba(0,0,0,.9); transition: transform .32s var(--ease), opacity .25s; }
-.sec { border-radius: var(--r-md); background: #1d1d21; }
-.sec > summary { font-size: 10.5px; letter-spacing: .12em; }
-.sec[open] > summary { color: var(--fg); }
+.dh b { font-size: 15px; }
+.sec { border-radius: var(--r-md); background: rgba(255,255,255,.025); border-color: var(--line); }
+.sec > summary { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--fg); font-weight: 700; }
 .ue { border-radius: var(--r-md); }
-input[type=range]::-webkit-slider-runnable-track { height: 4px; }
-input[type=range]::-webkit-slider-thumb { width: 13px; height: 13px; margin-top: -4.5px; box-shadow: 0 0 0 3px var(--accent-soft), 0 2px 5px rgba(0,0,0,.5); transition: transform .12s; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; background: linear-gradient(90deg, #dfe6f0 var(--p), #34363c var(--p)); }
+input[type=range]::-webkit-slider-thumb { width: 13px; height: 13px; margin-top: -5px; background: #f4f6f9; box-shadow: 0 0 0 3px rgba(169,207,255,.18), 0 2px 5px rgba(0,0,0,.6); transition: transform .12s; }
 input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15); }
-input[type=range]::-moz-range-track { height: 4px; } input[type=range]::-moz-range-progress { height: 4px; }
-input[type=checkbox] { border-radius: 6px; width: 28px; height: 16px; }
-input[type=checkbox]::after { width: 12px; height: 12px; border-radius: 4px; }
-input[type=checkbox]:checked::after { transform: translateX(12px); background: var(--accent-ink); }
+input[type=range]::-moz-range-track { height: 3px; } input[type=range]::-moz-range-progress { height: 3px; background: #dfe6f0; }
+input[type=checkbox] { border-radius: 999px; width: 28px; height: 16px; }
+input[type=checkbox]::after { width: 12px; height: 12px; }
+input[type=checkbox]:checked { background: var(--accent); }
+input[type=checkbox]:checked::after { transform: translateX(12px); background: #0b1220; }
 .ramp-bar { border-radius: 6px; }
 
 /* result column */
-.vh { padding: 9px 10px 6px 12px; }
-.vh b { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); font-weight: 800; }
-.vh .pill { border-radius: 5px; }
-.stage canvas { border-radius: 6px; }
-.mesh-stage { border-radius: 6px; margin: 0 6px 6px; }
-.vmax { border-radius: 6px; }
+.vh { padding: 10px 10px 6px 14px; }
+.vh b { font-size: 13.5px; font-weight: 700; color: var(--fg); }
+.vh .pill { border-radius: 5px; background: rgba(255,255,255,.05); }
+.stage canvas { border-radius: 7px; }
+.mesh-stage { border-radius: 7px; margin: 0 6px 6px; }
+.vmax { border-radius: 7px; background: transparent; border-color: transparent; }
+.vmax:hover { border-color: var(--line-2); }
 .timeline { border-radius: var(--r-lg); padding: 6px 10px 6px 6px; }
-.timeline .play { width: 34px; height: 34px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); transition: background-color .2s, box-shadow .2s, transform .12s; }
-.timeline .play:hover { box-shadow: 0 0 20px -4px var(--accent); }
-.tip { background: #222226; border-radius: 8px; }
+.timeline .play { width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(180deg, #f1f3f6, #c9cdd4); color: #111318; box-shadow: 0 1px 0 #fff inset; transition: box-shadow .2s, transform .12s; }
+.timeline .play:hover { box-shadow: 0 1px 0 #fff inset, 0 0 22px -4px rgba(190,215,255,.7); }
+.tip { background: #222327; border-radius: 8px; }
 .toast { border-radius: 9px; border-left: 3px solid var(--accent); animation: daToast .3s var(--ease); }
 @keyframes daToast { from { opacity: 0; transform: translate(-50%, 10px); } }
 .modal { animation: daFade .18s ease; } .modal .box { border-radius: 12px; animation: daPop .22s var(--ease); }
@@ -450,11 +462,16 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: v
 .lib .lhead input:focus, .gfind input:focus { border-color: var(--accent-line); }
 .lib .lth { border-radius: 6px; }
 .prevpill { border-radius: 5px; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: minmax(0,1fr); }
+  .rail { grid-row: auto; flex-direction: row; } .rail .tabs3 { flex-direction: row; flex: 1; } .rail .tabs3 button { flex: 1; } .rail .tabs3 .ink, .rail .sep, .rail .grow { display: none; }
+  .rail .tabs3 button[aria-selected=true] { background: #2a2c31; }
+}
 
 /* ===================== Start screen ===================== */
 .start { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: #0a0a0c; overflow: hidden; color: var(--fg); animation: daFade .35s ease; }
 .start::before { content: ""; position: absolute; inset: -20%; pointer-events: none; opacity: .9;
-  background: radial-gradient(40% 35% at 18% 70%, rgba(255,122,48,.10), transparent 70%), radial-gradient(40% 35% at 50% 20%, rgba(63,176,255,.08), transparent 70%), radial-gradient(40% 35% at 84% 72%, rgba(159,224,58,.08), transparent 70%);
+  background: radial-gradient(40% 35% at 18% 70%, rgba(255,164,107,.07), transparent 70%), radial-gradient(50% 40% at 50% 15%, rgba(169,207,255,.09), transparent 70%), radial-gradient(40% 35% at 84% 72%, rgba(168,224,122,.06), transparent 70%);
   animation: stDrift 18s ease-in-out infinite alternate; }
 @keyframes stDrift { to { transform: translate(3%, -2%) rotate(3deg); } }
 .start::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
@@ -477,7 +494,7 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: v
 .st-head h1 span { background: linear-gradient(90deg, var(--ws-flip), var(--ws-tex) 50%, var(--ws-mesh)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .st-head p { margin: 12px 0 0; color: var(--muted); font-size: 14px; animation: daRise .7s .18s var(--ease) both; }
 .st-cards { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 30px 18px; }
-.st-card { --c: #fff; position: relative; flex: 1 1 0; min-width: 0; border: 1px solid #26262b; border-radius: 14px; background: #121214; color: var(--fg); cursor: pointer; overflow: hidden; text-align: left; padding: 0; font: inherit;
+.st-card { --c: #fff; position: relative; flex: 1 1 0; min-width: 0; border: 1px solid rgba(255,255,255,.1); border-radius: 16px; background: linear-gradient(180deg, #1b1c20, #111215); box-shadow: 0 1px 0 rgba(255,255,255,.08) inset; color: var(--fg); cursor: pointer; overflow: hidden; text-align: left; padding: 0; font: inherit;
   display: flex; flex-direction: column; justify-content: flex-end; transition: flex-grow .6s var(--ease), border-color .3s, box-shadow .4s, transform .4s var(--ease);
   animation: stCard .8s var(--ease) both; }
 .st-card:nth-child(1) { --c: var(--ws-flip); animation-delay: .22s; } .st-card:nth-child(2) { --c: var(--ws-tex); animation-delay: .32s; } .st-card:nth-child(3) { --c: var(--ws-mesh); animation-delay: .42s; }
@@ -511,13 +528,7 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: v
   <header class="topbar card">
     <div class="brand" title="VFX All-in-One">
       <span class="logo" aria-hidden="true"><svg class="mark" width="28" height="28" viewBox="0 0 32 32"><path class="f-top" d="M16 3.5 27 9.8 16 16.1 5 9.8z"/><path class="f-left" d="M5 11.6 15.1 17.4v11.6L5 23.2z"/><path class="f-right" d="M27 11.6 16.9 17.4v11.6L27 23.2z"/></svg></span>
-      <span class="brand-name">VFX <b>All-in-One</b></span>
-    </div>
-    <div class="tabs3" role="tablist" aria-label="Workspace">
-      <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture.">Flipbook</button>
-      <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook, so you can switch back and forth.">Texture</button>
-      <button role="tab" data-tab="mesh" data-tip="Mesh: build meshes from primitives and curves, set the UVs, export for Unreal. Has its own graph.">Mesh</button>
-      <span class="ink" aria-hidden="true"></span>
+      <span class="brand-name">VFX <i>/</i> All-in-One</span>
     </div>
     <div class="tb-group" data-tip="Load a ready-made example graph for this tab. Your current graph is replaced (Ctrl+Z brings it back)."><span class="tb-label opt">Preset</span><select id="preset" aria-label="Preset"></select><button class="btn icon" id="libBtn" aria-label="Library" data-tip="Library: every example of this tab as a card with a preview, with search and categories (Shift+L).">▦</button></div>
     <div class="tb-group" id="gridGroup" data-tip="Columns × rows of the flipbook. 8 × 8 = 64 frames. In Unreal, type the same numbers in Sub Image Size."><span class="tb-label">Grid</span><select id="cols" aria-label="Columns"></select><span>×</span><select id="rows" aria-label="Rows"></select></div>
@@ -536,6 +547,18 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: v
     </div>
   </header>
 
+  <nav class="rail card" aria-label="Workspaces and tools">
+      <div class="tabs3" role="tablist" aria-label="Workspace">
+      <button role="tab" data-tab="flipbook" data-tip="Flipbook: an animated sheet of frames for Niagara or the Flipbook node. Shares its graph with Texture."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.8"/></svg>Flipbook</button>
+      <button role="tab" data-tab="image" data-tip="Texture: one still image (mask, noise, gradient). Shares its graph with Flipbook, so you can switch back and forth."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16c3-3 5-3 8 0s5 3 10-1"/><circle cx="9" cy="9" r="2"/></svg>Texture</button>
+      <button role="tab" data-tab="mesh" data-tip="Mesh: build meshes from primitives and curves, set the UVs, export for Unreal. Has its own graph."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3 21 8v8l-9 5-9-5V8z"/><path d="M12 13v8M3 8l9 5 9-5"/></svg>Mesh</button>
+      <span class="ink" aria-hidden="true"></span>
+    </div>
+      <div class="sep"></div>
+      <button type="button" data-rail="libBtn" data-tip="Library: every example of this workspace (Shift+L)."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.8 1-3.4 12.9-3.8-1"/></svg>Library</button>
+      <span class="grow"></span>
+      <button type="button" data-rail="helpBtn" data-tip="Every mouse and keyboard shortcut."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg>Keys</button>
+  </nav>
   <section class="graphwrap card" aria-label="Node editor">
     <div class="graph" id="graph">
       <div class="world" id="world"><div id="frames"></div><svg class="wires" id="wires"></svg><div id="nodes"></div></div>
@@ -1958,8 +1981,8 @@ function updateHot() {
 function applyView() {
   world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
   const g1 = 20 * view.z, g2 = 100 * view.z;
-  graph.style.backgroundSize = `${g2}px ${g2}px, ${g1}px ${g1}px`;
-  graph.style.backgroundPosition = `${view.x - g2 / 2}px ${view.y - g2 / 2}px, ${view.x - g1 / 2}px ${view.y - g1 / 2}px`;
+  graph.style.backgroundSize = `${g2}px ${g2}px, ${g2}px ${g2}px, ${g1}px ${g1}px, ${g1}px ${g1}px`;
+  graph.style.backgroundPosition = `${view.x}px ${view.y}px`;
   $("gzoom").textContent = `zoom ${Math.round(view.z * 100)} %`;
 }
 const toWorld = (cx, cy) => { const r = graph.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.z, y: (cy - r.top - view.y) / view.z }; };
@@ -2406,9 +2429,9 @@ window.addEventListener("keydown", e => {
 });
 /* Tabs: arrow keys move between workspaces (ARIA tablist) */
 document.querySelector(".tabs3").addEventListener("keydown", e => {
-  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return;
   const bs = [...document.querySelectorAll(".tabs3 [data-tab]")], i = bs.indexOf(document.activeElement); if (i < 0) return;
-  e.preventDefault(); e.stopPropagation(); const nb = bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; nb.focus(); switchTab(nb.dataset.tab);
+  e.preventDefault(); e.stopPropagation(); const nb = bs[(i + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length]; nb.focus(); switchTab(nb.dataset.tab);
 });
 /* Touch: pinch to zoom (two fingers), around the pinch center */
 const touches = new Map();
@@ -3106,7 +3129,8 @@ fillSelect($("preset"), [["", "Load an example…"], ...Object.keys(PRESETS).map
 const GRID = [1,2,3,4,5,6,7,8,10,12,16].map(n => [String(n), String(n)]);
 fillSelect($("cols"), GRID); fillSelect($("rows"), GRID);
 function placeTabInk() { const t = document.querySelector(".tabs3"), b = t && t.querySelector("[aria-selected=true]"); if (!b) return;
-  t.style.setProperty("--tx", b.offsetLeft + "px"); t.style.setProperty("--tw", b.offsetWidth + "px"); }
+  t.style.setProperty("--ty", b.offsetTop + "px"); t.style.setProperty("--th", b.offsetHeight + "px"); }
+document.querySelectorAll(".rail [data-rail]").forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.rail); if (t) t.click(); });
 addEventListener("resize", () => placeTabInk()); if (document.fonts) document.fonts.ready.then(placeTabInk);
 function syncTop() {
   const tab = P.kind === "mesh" ? "mesh" : (isImg() ? "image" : "flipbook");
@@ -3401,7 +3425,7 @@ function showStart(fromUser) {
   m.innerHTML = `<div class="st-top"><div class="st-brand">${MARK}<div>VFX All-in-One<small>Flipbooks · Textures · Meshes for Unreal</small></div></div><span class="sp"></span>
     ${fromUser ? `<button class="st-link main" data-go="continue" title="Esc">← Back to my project</button>` : hadSaved ? `<button class="st-link main" data-go="continue">Continue last project</button>` : ""}
     <label class="st-link" for="startOpen" tabindex="0">Open a project file…</label><input type="file" id="startOpen" accept=".json,application/json" hidden></div>
-  <div class="st-head"><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the top bar.</p></div>
+  <div class="st-head"><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the bar on the left.</p></div>
   <div class="st-cards">${CARDS.map((c, i) => `<button class="st-card" data-go="${c.go}" ${c.go === "mesh" && !AF.meshView ? "disabled" : ""}><canvas aria-hidden="true"></canvas>
     <span class="st-k"><i></i>${c.k}</span><kbd class="st-key">${i + 1}</kbd>
     <span class="st-txt"><b>${c.name}</b><span class="st-d">${c.d}</span><span class="st-go">Start a ${c.name.toLowerCase()} ${ARROW}</span></span></button>`).join("")}</div>
@@ -3418,11 +3442,11 @@ function showStart(fromUser) {
   const nb = document.createElement("canvas"), nctx = nb.getContext("2d"); let nimg = null;
   const speed = [1, 1, 1];
   function drawFlip(g, W, H, t, h) {   // 4×4 flipbook of a flame, the playhead walks the cells
-    g.fillStyle = "#101012"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#121316"; g.fillRect(0, 0, W, H);
     const n = 4, S = Math.min(W * 0.86, H * 0.78) / n, ox = (W - S * n) / 2, oy = H * 0.1, cur = Math.floor(t * 8) % 16;
     for (let k = 0; k < 16; k++) {
       const cx = ox + (k % n) * S, cy = oy + Math.floor(k / n) * S, life = k / 15;
-      g.strokeStyle = k === cur ? "rgba(255,122,48,.9)" : "rgba(255,255,255,.06)"; g.lineWidth = k === cur ? 2 : 1; g.strokeRect(cx + .5, cy + .5, S - 1, S - 1);
+      g.strokeStyle = k === cur ? "rgba(255,190,150,.9)" : "rgba(255,255,255,.06)"; g.lineWidth = k === cur ? 2 : 1; g.strokeRect(cx + .5, cy + .5, S - 1, S - 1);
       g.save(); g.beginPath(); g.rect(cx, cy, S, S); g.clip(); g.globalCompositeOperation = "lighter";
       const grow = Math.min(1, life * 3), fade = 1 - Math.max(0, (life - .45) / .55);
       for (let j = 0; j < 7; j++) {
@@ -3431,7 +3455,7 @@ function showStart(fromUser) {
         gr.addColorStop(0, `rgba(255,${200 - ph * 120 | 0},${120 - ph * 100 | 0},${a})`); gr.addColorStop(1, "rgba(255,60,10,0)"); g.fillStyle = gr; g.fillRect(cx, cy, S, S);
       }
       g.restore();
-      if (k === cur) { g.fillStyle = "rgba(255,122,48,.12)"; g.fillRect(cx, cy, S, S); }
+      if (k === cur) { g.fillStyle = "rgba(255,190,150,.08)"; g.fillRect(cx, cy, S, S); }
     }
   }
   function drawTex(g, W, H, t, h) {   // flowing fBm with contour bands, like a height map being tweaked
@@ -3441,23 +3465,23 @@ function showStart(fromUser) {
       const u = x / w * 2.6, v = y / w * 2.6, qx = vnoise(u + tt, v - tt * .7), qy = vnoise(u - tt * .5 + 5.2, v + 1.3);
       let f = 0, a = .5, fr = 1; for (let o = 0; o < 3; o++) { f += a * vnoise(u * fr + qx * 1.6 + tt, v * fr + qy * 1.6); a *= .5; fr *= 2.03; }
       const band = Math.pow(Math.abs(Math.sin(f * 18)), 40) * (.4 + .6 * f), base = f * f * f;
-      const i = (y * w + x) * 4; d[i] = 12 + base * 40 + band * 90; d[i + 1] = 14 + base * 120 + band * 170; d[i + 2] = 18 + base * 200 + band * 235; d[i + 3] = 255;
+      const i = (y * w + x) * 4; d[i] = 16 + base * 90 + band * 150; d[i + 1] = 18 + base * 140 + band * 190; d[i + 2] = 24 + base * 200 + band * 235; d[i + 3] = 255;
     }
     nctx.putImageData(nimg, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(nb, 0, 0, W, H);
   }
   function drawMesh(g, W, H, t, h) {   // a wireframe slash ribbon turning over a ground grid (Unreal axes: Z up)
-    g.fillStyle = "#0f100e"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#121316"; g.fillRect(0, 0, W, H);
     const yaw = t * (.35 + .4 * h), cy = Math.cos(yaw), sy = Math.sin(yaw), F = Math.min(W * 1.3, H * .95), cxs = W / 2, cys = H * .44;
     const P = (x, y, z) => { const rx = x * cy - y * sy, ry = x * sy + y * cy, d = 4.2 + ry, pz = z * .94 - ry * .34; return [cxs + rx * F / d, cys - (pz) * F / d, d]; };
     g.lineWidth = 1;
     for (let i = -5; i <= 5; i++) { for (const [a, b] of [[[i * .4, -2, 0], [i * .4, 2, 0]], [[-2, i * .4, 0], [2, i * .4, 0]]]) {
-      const p = P(a[0], a[1], -.9), q = P(b[0], b[1], -.9); g.strokeStyle = i === 0 ? "rgba(159,224,58,.22)" : "rgba(255,255,255,.05)"; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); } }
+      const p = P(a[0], a[1], -.9), q = P(b[0], b[1], -.9); g.strokeStyle = i === 0 ? "rgba(168,224,122,.22)" : "rgba(255,255,255,.05)"; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); } }
     const N = 44, M = 7, pts = [];
     for (let i = 0; i <= N; i++) { const s = i / N, ang = -2.2 + s * 4.4, r = 1.25, wdt = Math.sin(Math.PI * s) * .55, tw = Math.sin(t * 1.3 + s * 3) * .25;
       const row = []; for (let j = 0; j <= M; j++) { const k = j / M - .5, rr = r + k * wdt * Math.cos(tw); row.push(P(Math.cos(ang) * rr, Math.sin(ang) * rr, k * wdt * Math.sin(tw) * 1.4 + Math.sin(s * 6 + t) * .08)); } pts.push(row); }
     for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const p = pts[i][j];
       const al = Math.max(.12, Math.min(1, 1.6 - (p[2] - 3) * .45)), hl = .35 + .65 * Math.sin(Math.PI * i / N);
-      g.strokeStyle = `rgba(159,224,58,${(al * hl * .75).toFixed(3)})`;
+      g.strokeStyle = `rgba(168,224,122,${(al * hl * .75).toFixed(3)})`;
       if (i < N) { const q = pts[i + 1][j]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }
       if (j < M && i % 2 === 0) { const q = pts[i][j + 1]; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); } }
     const hd = (t * .25) % 1, i0 = Math.floor(hd * N); for (let j = 0; j <= M; j++) { const p = pts[i0][j]; g.fillStyle = "rgba(220,255,170,.9)"; g.beginPath(); g.arc(p[0], p[1], 1.8, 0, 7); g.fill(); }

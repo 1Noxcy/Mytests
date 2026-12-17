@@ -4,7 +4,13 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 99** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 100** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v100 : DA « Frost » (17 décembre 2026)
+
+- D'après la référence de Julien : gris argent graphite, nœuds en verre dépoli (dégradé gris clair, reflet en haut), fils argentés, grille fine, accent bleu glacé, bouton Export clair.
+- Barre verticale à gauche, icône au-dessus du nom : Flipbook, Texture, Mesh (chaque espace garde sa couleur, orange, bleu ou vert, sur son icône et sur l'accueil), puis Library et Keys.
+- Titre « VFX / All-in-One » et logo cube argent (aussi l'icône de l'exe).
 
 ## Nouveautés v99 : nouvelle DA « Forge » (17 décembre 2026)
 
