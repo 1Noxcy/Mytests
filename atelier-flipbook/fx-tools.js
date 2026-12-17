@@ -1449,19 +1449,6 @@ vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
       { id: 5, type: "output", x: 840, y: 120, preview: true, p: RAMP([[0, "#0b0605"], [0.25, "#4a0d04"], [0.55, "#e0400c"], [0.8, "#ffb028"], [1, "#fff4c0"]]) }
     ],
     links: [{ from: 1, fo: "out", to: 3, ti: "src" }, { from: 2, fo: "out", to: 3, ti: "map" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-  TP.causticsTex = () => ({ name: "Caustics (tileable texture)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "vg_caustics", x: 0, y: 0, preview: true, p: { scale: 5, speed: 1, width: 0.22, sharp: 1.6, warp: 0.45, layers: 2, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: RAMP([[0, "#000000"], [1, "#ffffff"]]) }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.magicCircleTex = () => ({ name: "Magic circle decal (glow)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "vg_magic", x: 0, y: 0, preview: true, p: { rings: 2, glyphs: 24, spin: 0, w: 0.008, star: 7, inner: 0.22, gs: 0.05, seed: 8 } },
-      { id: 2, type: "st_glow", x: 280, y: 0, preview: true, p: { thr: 0.2, radius: 8, amt: 1.2, core: 1 } },
-      { id: 3, type: "output", x: 560, y: 0, preview: true, p: RAMP([[0, "#000000"], [0.4, "#6a2cff"], [0.8, "#c9b6ff"], [1, "#ffffff"]]) }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
 })();
 
 /* ---- block 21 (v70): Speed Lines, Dust Ring (landing), Impact Star (anime hit) ---- */
@@ -1618,10 +1605,11 @@ float vg_ripple(vec2 uv, vec4 A, vec4 B){
     nodes: [{ id: 1, type: "vg_frost", x: 0, y: 0, preview: true, p: { rad: 0.55, rough: 1.2, scale: 9, sharp: 4, glow: 0.6, edge: 0, seed: 4 } },
       { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#0b2440"], [0.5, "#4fb3e8"], [1, "#f2fbff"]] } }],
     links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "mask", to: 2, ti: "alpha" }] });
-  FP.rainRipples = () => ({ name: "Rain ripples 4×4 (height, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
+  FP.rainRipples = () => ({ name: "Rain ripples 4×4: height + normal map (puddles, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
     nodes: [{ id: 1, type: "vg_ripple", x: 0, y: 0, preview: true, p: { n: 6, rad: 0.3, w: 0.05, waves: 2, str: 1, seed: 5 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [1, "#ffffff"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
+      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [1, "#ffffff"]], oname: "H" } },
+      { id: 3, type: "output", x: 300, y: 330, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 10, ngreen: "dx", ntile: true, ramp: [[0, "#000000"], [1, "#ffffff"]], oname: "N" } }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 3, ti: "value" }] });
 })();
 
 /* ---- block 23 (v73): Substance-style Height Blend, Bricks / Tiles, Scratches ---- */
@@ -1690,22 +1678,25 @@ float st_scratch(vec2 uv, vec4 A, vec4 B){
   const TP = AF.texturePresets = AF.texturePresets || {};
   const GRAY = [[0, "#000000"], [1, "#ffffff"]];
   const OUT = (mode, ramp) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: mode, ramp: ramp || GRAY, nstr: 6, ngreen: "dx", ntile: true });
-  TP.pavers = () => ({ name: "Stone pavers (height + scratches, tileable)", cell: 1024, output: "image", seam: "wrap",
+  TP.pavers = () => ({ name: "Stone pavers: height + normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
     nodes: [
       { id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
       { id: 2, type: "st_scratch", x: 0, y: 260, preview: true, p: { n: 40, len: 0.35, w: 0.002, ang: 20, spread: 40, ivar: 0.6, soft: 0.4, seed: 6 } },
       { id: 3, type: "sub", x: 280, y: 100, preview: true, p: {} },
-      { id: 4, type: "output", x: 540, y: 100, preview: true, p: OUT("gray") }],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
-  TP.scratchedIce = () => ({ name: "Scratched ice (skate marks, tileable)", cell: 1024, output: "image", seam: "wrap",
+      { id: 4, type: "output", x: 540, y: 100, preview: true, p: Object.assign(OUT("gray"), { oname: "H" }) },
+      { id: 5, type: "output", x: 540, y: 430, preview: true, p: Object.assign(OUT("normal"), { nstr: 8, oname: "N" }) }],
+    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }, { from: 3, fo: "out", to: 5, ti: "value" }] });
+  TP.scratchedIce = () => ({ name: "Scratched ice: color + normal map (skate marks, tileable)", cell: 1024, output: "image", seam: "wrap",
     nodes: [
       { id: 1, type: "st_scratch", x: 0, y: 0, preview: true, p: { n: 80, len: 0.6, w: 0.0015, ang: 10, spread: 25, ivar: 0.7, soft: 0.5, seed: 9 } },
       { id: 3, type: "noise", x: 0, y: 260, preview: true, p: { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 4 } },
       { id: 6, type: "constant", x: 0, y: 480, preview: false, p: { value: 0.6 } },
       { id: 4, type: "mul", x: 280, y: 260, preview: true, p: {} },
       { id: 5, type: "max", x: 540, y: 100, preview: true, p: {} },
-      { id: 2, type: "output", x: 800, y: 100, preview: true, p: OUT("black", [[0, "#0d2a44"], [0.4, "#5aa9d6"], [1, "#f4fbff"]]) }],
-    links: [{ from: 3, fo: "out", to: 4, ti: "a" }, { from: 6, fo: "out", to: 4, ti: "b" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" }, { from: 5, fo: "out", to: 2, ti: "value" }] });
+      { id: 2, type: "output", x: 800, y: 100, preview: true, p: Object.assign(OUT("black", [[0, "#0d2a44"], [0.4, "#5aa9d6"], [1, "#f4fbff"]]), { oname: "Color" }) },
+      { id: 7, type: "oneminus", x: 540, y: 430, preview: true, p: {} },
+      { id: 8, type: "output", x: 800, y: 430, preview: true, p: Object.assign(OUT("normal"), { nstr: 3, oname: "N" }) }],
+    links: [{ from: 3, fo: "out", to: 4, ti: "a" }, { from: 6, fo: "out", to: 4, ti: "b" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" }, { from: 5, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 7, ti: "x" }, { from: 7, fo: "out", to: 8, ti: "value" }] });
 })();
 
 /* ---- block 24 (v74): ready-to-use normal map presets from the new generators ---- */
@@ -1714,16 +1705,6 @@ float st_scratch(vec2 uv, vec4 A, vec4 B){
   const AF = window.AF = window.AF || {};
   const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
   const NRM = s => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: s, ngreen: "dx", ntile: true, ramp: [[0, "#000000"], [1, "#ffffff"]] });
-  FP.rainRipplesNormal = () => ({ name: "Rain ripples normal map 4×4 (puddles, loop, tileable)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_ripple", x: 0, y: 0, preview: true, p: { n: 8, rad: 0.3, w: 0.05, waves: 2, str: 1, seed: 5 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: NRM(10) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.paversNormal = () => ({ name: "Stone pavers normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [{ id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: NRM(8) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.iceScratchNormal = () => ({ name: "Ice scratches normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [{ id: 1, type: "st_scratch", x: 0, y: 0, preview: true, p: { n: 80, len: 0.6, w: 0.0015, ang: 10, spread: 25, ivar: 0.7, soft: 0.5, seed: 9 } },
-      { id: 3, type: "oneminus", x: 280, y: 0, preview: true, p: {} },
-      { id: 2, type: "output", x: 540, y: 0, preview: true, p: NRM(3) }], links: [{ from: 1, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 25 (v76): Ice Shards burst, Plasma Orb, Rising Symbols (heal / buff) ---- */

@@ -163,3 +163,81 @@ vec4 uw_tile(vec2 uv, vec4 A, vec4 B){ vec2 n=max(floor(A.xy+0.5),1.), p=uv*n, c
     links: [{ from: 1, fo: "uv", to: 2, ti: "uv" }, { from: 2, fo: "x", to: 3, ti: "a" }, { from: 2, fo: "y", to: 4, ti: "x" }, { from: 3, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
       { from: 5, fo: "out", to: 6, ti: "a" }, { from: 1, fo: "mask", to: 6, ti: "b" }, { from: 6, fo: "out", to: 7, ti: "value" }] });
 })();
+
+/* ---- v105: practical examples for the v104 nodes (asked by Julien: every new node gets an example that shows what it is for) ---- */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {};
+  const TP = AF.texturePresets = AF.texturePresets || {}, FP = AF.flipbookPresets = AF.flipbookPresets || {}, MP = AF.meshPresets = AF.meshPresets || {};
+  const N = (id, type, x, y, p) => ({ id, type, x, y, preview: true, p: p || {} });
+  const L = (from, fo, to, ti) => ({ from, fo, to, ti });
+  const OUT = (ramp, mode, extra) => Object.assign({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: mode || "black", ramp: ramp || [[0, "#000000"], [1, "#ffffff"]] }, extra || {});
+
+  /* Fmod + Step + Ceil: a UI energy bar cut into segments, each segment one step brighter */
+  TP.segBar = () => ({ name: "Segmented energy bar (Fmod + Step + Ceil)", output: "image", cell: 512, nodes: [
+      N(1, "uv", 0, 120), N(2, "split", 200, 120),
+      N(3, "mul", 400, 40, { in_b: 8 }),
+      N(4, "um_fmod", 600, -40, { in_b: 1 }), N(5, "um_step", 800, -40, { in_y: 0.1 }),
+      N(6, "um_round", 600, 160, { m: "1" }), N(7, "div", 800, 160, { in_b: 8 }),
+      N(8, "mul", 1000, 60),
+      N(9, "output", 1220, 60, OUT([[0, "#000000"], [0.01, "#ff2d3c"], [0.5, "#ffd23a"], [1, "#5cff7a"]], "black"))],
+    links: [L(1, "out", 2, "uv"), L(2, "x", 3, "a"), L(3, "out", 4, "a"), L(4, "out", 5, "x"), L(3, "out", 6, "x"), L(6, "out", 7, "a"), L(5, "out", 8, "a"), L(7, "out", 8, "b"), L(8, "out", 9, "value")] });
+
+  /* Distance + Sine (+ Square Root): rings that run outward, looping */
+  FP.pulseRings = () => ({ name: "Pulsing rings 4×4 (Distance + Sine, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2, nodes: [
+      N(1, "um_dist", 0, 0, { px: 0.5, py: 0.5 }), N(2, "time", 0, 240),
+      N(3, "sub", 220, 60), N(4, "um_sine", 440, 60, { fn: "0", period: 0.125, unit: true }), N(5, "power", 660, 60, { in_b: 4 }),
+      N(6, "mul", 220, 300, { in_b: 2.1 }), N(7, "oneminus", 440, 300), N(8, "saturate", 660, 300), N(9, "um_sqrt", 860, 300),
+      N(10, "mul", 1060, 140),
+      N(11, "output", 1280, 140, OUT([[0, "#000000"], [0.45, "#1d6bff"], [1, "#e8f6ff"]], "black"))],
+    links: [L(1, "out", 3, "a"), L(2, "out", 3, "b"), L(3, "out", 4, "x"), L(4, "out", 5, "a"), L(1, "out", 6, "a"), L(6, "out", 7, "x"), L(7, "out", 8, "x"), L(8, "out", 9, "x"), L(5, "out", 10, "a"), L(9, "out", 10, "b"), L(10, "out", 11, "value")] });
+
+  /* If: cel-shaded (toon) cloud, two flat tones instead of a gradient */
+  TP.toonCloud = () => ({ name: "Toon cloud in two tones (If)", output: "image", cell: 512, nodes: [
+      N(1, "noise", 0, 0, { kind: "fbm", freq: 3, oct: 4, evolve: 0, seed: 7 }),
+      N(2, "shape", 0, 260, { shape: "circle", size: 0.34, soft: 0.25 }),
+      N(3, "mul", 220, 120), N(4, "um_if", 440, 120, { in_b: 0.22, in_gt: 1, in_eq: 1, in_lt: 0 }),
+      N(5, "um_if", 440, 360, { in_b: 0.08, in_gt: 0.55, in_eq: 0.55, in_lt: 0 }), N(6, "max", 660, 200),
+      N(7, "output", 880, 200, OUT([[0, "#000000"], [0.5, "#7d8fc4"], [1, "#ffffff"]], "gray"))],
+    links: [L(1, "out", 3, "a"), L(2, "out", 3, "b"), L(3, "out", 4, "a"), L(3, "out", 5, "a"), L(4, "out", 6, "a"), L(5, "out", 6, "b"), L(6, "out", 7, "value")] });
+
+  /* UV Wrap Mode = Mirror: one motif becomes a symmetric ornament */
+  TP.mirrorOrnament = () => ({ name: "Mirrored ornament from one motif (UV Wrap Mode)", output: "image", cell: 1024, nodes: [
+      N(1, "uv", 0, 0), N(2, "transform", 200, 0, { scale: 0.5 }), N(3, "uv_wrap", 420, 0, { mu: "1", mv: "1" }),
+      N(4, "ms_shape", 640, 0, { kind: "spiral", size: 0.36, thick: 0.05, turns: 2, offX: 0.12, offY: 0.1 }),
+      N(5, "st_glow", 860, 0, { thr: 0.3, radius: 10, amt: 1.2 }),
+      N(6, "output", 1080, 0, OUT([[0, "#000000"], [0.5, "#d6b370"], [1, "#fff6dc"]], "black"))],
+    links: [L(1, "out", 2, "uv"), L(2, "out", 3, "uv"), L(3, "uv", 4, "uv"), L(4, "out", 5, "x"), L(5, "out", 6, "value")] });
+
+  /* Bump Offset: cracks deep under the ice surface move against the surface cracks (fake depth, like a parallax material) */
+  TP.iceDepth = () => ({ name: "Ice with deep cracks (Bump Offset)", output: "image", cell: 1024, seam: "wrap", nodes: [
+      N(1, "uv", 0, 160), N(2, "noise", 220, 320, { kind: "fbm", freq: 3, oct: 3, evolve: 0, seed: 5 }),
+      N(3, "uv_bump", 440, 200, { ratio: -0.12, ref: 0.5, ang: 90, tilt: 55 }),
+      N(4, "ax_cells", 660, 200, { kind: "crack", freq: 3, thick: 0.03, soft: 0.04, seed: 8 }), N(5, "mul", 880, 200, { in_b: 0.45 }),
+      N(6, "ax_cells", 660, -40, { kind: "crack", freq: 5, thick: 0.01, soft: 0.004, seed: 3 }),
+      N(7, "max", 1100, 80),
+      N(8, "output", 1320, 80, OUT([[0, "#06213a"], [0.45, "#3d8fc9"], [1, "#f2fbff"]], "black"))],
+    links: [L(1, "out", 2, "uv"), L(1, "out", 3, "uv"), L(2, "out", 3, "h"), L(3, "out", 4, "uv"), L(4, "out", 5, "a"), L(1, "out", 6, "uv"), L(6, "out", 7, "a"), L(5, "out", 7, "b"), L(7, "out", 8, "value")] });
+
+  /* Random Tile: a leaf pattern where every tile turns, flips and shifts, so the repetition is gone */
+  TP.randomLeaves = () => ({ name: "Leaf pattern without repetition (Random Tile)", output: "image", cell: 1024, seam: "wrap", nodes: [
+      N(1, "uv", 0, 0), N(2, "uv_tilerand", 220, 0, { nx: 5, ny: 5, rot: "2", flip: true, off: 0.25, sc: 0.3, seed: 4 }),
+      N(3, "shape", 460, -40, { shape: "drop", size: 0.3, soft: 0.01, tip: 2.4 }),
+      N(4, "lerp", 460, 220, { in_a: 0.35, in_b: 1 }), N(5, "mul", 680, 60),
+      N(6, "output", 900, 60, OUT([[0, "#0b1a08"], [0.5, "#3f8a2c"], [1, "#d8f27a"]], "color"))],
+    links: [L(1, "out", 2, "uv"), L(2, "uv", 3, "uv"), L(2, "id", 4, "alpha"), L(3, "out", 5, "a"), L(4, "out", 5, "b"), L(5, "out", 6, "value")] });
+
+  /* Splash, with its groups of settings: wobbly jets, long orbs, streaky droplets (ink) */
+  TP.inkSplat = () => ({ name: "Ink splat: wobbly jets and long orbs (Splash)", output: "image", cell: 1024, nodes: [
+      N(1, "sp_splash", 0, 0, { size: 0.13, wobble: 0.45, wdet: 1.6, spread: 1.1, soft: 0.05, seed: 12, spikes: 20, slen: 1.1, swid: 0.6, stip: 0.2, svar: 1, swob: 0.55,
+        tips: 0.9, tw: 0.8, tl: 1.8, tgap: 1, twob: 0.35, drops: 44, dsize: 0.9, dvar: 1, dlen: 2, dwob: 0.5 }),
+      N(2, "output", 300, 0, OUT([[0, "#000000"], [1, "#ffffff"]], "gray"))],
+    links: [L(1, "out", 2, "value")] });
+
+  /* UV Atlas per Piece: each debris chunk shows another cell of a 2×2 texture atlas (moss, cracks, snow…) */
+  MP.debrisAtlas = () => ({ name: "Debris, a random atlas cell per chunk (UV Atlas per Piece)", nodes: [
+      { id: 1, type: "mdebris", x: 0, y: 40, p: { layout: "pile", style: "stone", count: 10, size: 24, seed: 3 } },
+      { id: 2, type: "muvpiece", x: 300, y: 40, p: { ch: "0", cols: 2, rows: 2, order: "rand", fit: true, inset: 0.01, seed: 2 } },
+      { id: 3, type: "meshout", x: 580, y: 40, p: {} }],
+    links: [{ from: 1, fo: "out", to: 2, ti: "mesh" }, { from: 2, fo: "out", to: 3, ti: "mesh" }] });
+})();

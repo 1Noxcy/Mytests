@@ -257,6 +257,24 @@ input[type=range]::-moz-range-thumb { width: 15px; height: 15px; border: 0; bord
 .lib .lname { font-size: 12px; line-height: 1.25; } .lib .ltag { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: .08em; }
 .modal .box.lib.vars { max-width: 900px; } .vars .lhead label { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); } .vars .lhead input[type=range] { flex: 0 0 140px; padding: 0; } .vars .lcard.cur { border-color: var(--accent, #a78bfa); } .vars .lgrid { grid-template-columns: repeat(4, 1fr); }
 .lib .lfoot { display: flex; gap: 8px; align-items: center; } .lib .lfoot .hint { margin-right: auto; }
+.modal .box.lib.guide { max-width: 1180px; grid-template-rows: auto auto 1fr auto; }
+.guide .gwrap { display: grid; grid-template-columns: 270px 1fr; gap: 14px; min-height: 0; }
+.guide .glist { overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
+.guide .glist .gcat { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); padding: 10px 8px 4px; }
+.guide .glist button { text-align: left; background: transparent; border: 0; border-radius: 8px; padding: 6px 9px; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.guide .glist button i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.guide .glist button:hover { background: rgba(255,255,255,.05); color: var(--text, #fff); } .guide .glist button.on { background: rgba(214,179,112,.12); color: #fff; }
+.guide .gdet { overflow: auto; padding: 4px 10px 10px 4px; line-height: 1.5; font-size: 13px; }
+.guide .gdet h3 { margin: 2px 0 2px; font-size: 20px; font-weight: 600; } .guide .gdet .ltag { display: block; margin-bottom: 10px; }
+.guide .gdet h4 { margin: 16px 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--dim); font-weight: 600; }
+.guide .gcase { border: 1px solid rgba(214,179,112,.35); background: rgba(214,179,112,.06); border-radius: 12px; padding: 10px 12px; margin-top: 10px; }
+.guide .gcase b { color: var(--gold, #d6b370); font-weight: 600; }
+.guide .gpins { display: flex; flex-wrap: wrap; gap: 6px; } .guide .gpins span { border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 9px; font-size: 11.5px; color: var(--muted); }
+.guide .gset { display: grid; grid-template-columns: minmax(120px, 190px) 1fr; gap: 4px 14px; font-size: 12.5px; } .guide .gset b { font-weight: 500; color: #fff; } .guide .gset span { color: var(--muted); }
+.guide .gset .gsub { grid-column: 1 / -1; margin-top: 8px; font-size: 11px; color: var(--gold, #d6b370); text-transform: uppercase; letter-spacing: .08em; }
+.guide .gex { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.guide .gex .lcard { padding: 6px; } .guide .gex .lname { font-size: 11.5px; }
+.guide .gact { display: flex; gap: 8px; margin-top: 14px; }
 .modal img { width: 100%; height: auto; border-radius: var(--r-md); background: repeating-conic-gradient(#29292e 0 25%, #19191c 0 50%) 0 0 / 16px 16px; }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12.5px; }
 .keys kbd { font-family: var(--mono); font-size: 11px; background: var(--panel-2); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
@@ -597,6 +615,7 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
     </div>
       <div class="sep"></div>
       <button type="button" data-rail="libBtn" data-tip="Library: every example of this workspace (Shift+L)."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 5h4v14H4zM10 5h4v14h-4zM16.5 5.5l3.8 1-3.4 12.9-3.8-1"/></svg>Library</button>
+      <button type="button" id="railGuide" data-tip="Nodes guide: what every node does, a practical case, its settings and the examples that use it (Shift+G)."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9.5"/><circle cx="11" cy="8.5" r="1.6"/></svg>Nodes</button>
       <span class="grow"></span>
       <button type="button" data-rail="helpBtn" data-tip="Every mouse and keyboard shortcut."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M8 14h8"/></svg>Keys</button>
   </nav>
@@ -617,7 +636,7 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
     <div class="search card" id="search" hidden><input type="text" id="searchIn" placeholder="Search a node…" aria-label="Search a node" autocomplete="off"><div class="ctx" id="searchCtx"></div><ul id="searchList"></ul><div class="foot"><span><kbd class="kb">↑</kbd> <kbd class="kb">↓</kbd> pick</span><span><kbd class="kb">Enter</kbd> add</span><span><kbd class="kb">Esc</kbd> close</span><span>Hover a node for its description</span></div></div>
     <div class="cmenu card" id="cmenu" hidden></div>
     <aside class="drawer card" id="drawer" hidden aria-label="Node details">
-      <div class="dh"><span class="dot" id="dDot"></span><b id="dTitle"></b><button class="btn icon" id="dClose" aria-label="Close panel" data-tip="Close the panel (deselects the node).">×</button></div>
+      <div class="dh"><span class="dot" id="dDot"></span><b id="dTitle"></b><button class="btn icon" id="dHelp" aria-label="About this node" data-tip="What this node is for, a practical case and the examples that use it (Nodes guide).">?</button><button class="btn icon" id="dClose" aria-label="Close panel" data-tip="Close the panel (deselects the node).">×</button></div>
       <div class="ddesc" id="dDesc"></div>
       <div class="scroll" id="props"></div>
     </aside>
@@ -666,6 +685,7 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
 <script src="fx-tools.js"></script>
 <script src="fx-path.js"></script>
 <script src="fx-more.js"></script>
+<script src="node-guide.js"></script>
 <script src="fx-ref.js"></script>
 <script src="fx-emit.js"></script>
 <script src="mesh-geo.js"></script>
@@ -966,7 +986,8 @@ const DEFS = {
     code: () => "0." }
 };
 const AF = window.AF || (window.AF = {});
-const HELPERS = { R, S, C, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP, FXIN, FX_Q, FX_TILE };
+const GRP = (label, extra) => Object.assign({ t: "group", label }, extra || {});   // v105: a titled, foldable group of settings in the panel
+const HELPERS = { R, S, C, G: GRP, XFORM, UVIN, EASES, BLENDS, SHAPES, NOISES, GRADS, v4, LOOP_TIP, FXIN, FX_Q, FX_TILE };
 DEFS.reroute = { title: "Reroute", cat: "math", kw: "reroute dot knot relay wire redirect point de relais",
   desc: "A dot that only bends a wire, to keep a big graph tidy (Unreal's reroute node). Double-click a wire to add one. It passes any type straight through.",
   inputs: [{ n: "x", t: "f", label: "" }], outputs: [{ n: "out", t: "f", label: "" }], params: [], code: c => c.in("x") };
@@ -1777,43 +1798,50 @@ function flushSheet() {
   for (let f = 0; f < frameCount(); f++) if (cellVer[f] !== version) renderCell(f, c);
 }
 
-/* Aperçus des nodes : seulement ceux qui ont changé, ceux qui sont animés (15 i/s max) et ceux qui sont visibles */
-const TH = 160;
-/* All node previews of one batch are drawn side by side in this atlas (TCOLS × TROWS tiles), read back once, without waiting for the GPU
-   (pixel buffer + fence), then put into their nodes. Before v94 each node copied the WebGL canvas into its own small canvas, a GPU stall
-   per node and per frame: the previews jumped (about 3 fps on a big graph). */
-const TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
-const tc = document.createElement("canvas"); tc.width = TCOLS * TH; tc.height = TROWS * TH;
+/* Aperçus des nodes : seulement ceux qui ont changé, ceux qui sont animés et ceux qui sont visibles.
+   v105: a preview is as sharp as the screen shows it, up to the frame size (Frame 1024 px → up to 1024 px in the node). Its tile size
+   follows the node's size on screen (zoom × device pixels), rounded to a tier so that the nodes of a batch share one tile size;
+   filters inside the node (blur, slope blur…) run at the frame size, like the main preview, so a node looks like the export. */
+const TH = 160;   // mesh previews and the canvas made with the node
+const TIERS = [128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048];
+const tc = document.createElement("canvas"); tc.width = 2048; tc.height = 1024;
 const T = makeGL(tc);
-const thumbReads = [];   // { pbo, fence, copies, rows }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
+const thumbReads = [];   // { pbo, fence, copies, rows, ts }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
 const thumbPbos = [];
 const thumbScratch = document.createElement("canvas"); thumbScratch.width = thumbScratch.height = TH;
+function thumbTier(n) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 3), want = (NODE_W(n) - 16) * view.z * dpr, cap = Math.max(128, Math.min(P.cell || 512, 2048));
+  for (const t of TIERS) if (t >= want || t >= cap) return Math.min(t, cap);
+  return cap;
+}
 function finishThumbRead() {
   const gl = T.gl;
   while (thumbReads.length && gl.clientWaitSync(thumbReads[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) putThumbRead(thumbReads.shift());
   return thumbReads.length < 2;
 }
 function putThumbRead(R) {
-  const gl = T.gl; gl.deleteSync(R.fence); thumbPbos.push(R.pbo);
-  const W = tc.width, Hr = R.rows * TH, px = new Uint8Array(W * Hr * 4);
+  const gl = T.gl, TS = R.ts; gl.deleteSync(R.fence); thumbPbos.push(R.pbo);
+  const W = tc.width, Hr = R.rows * TS, px = new Uint8Array(W * Hr * 4);
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  if (thumbScratch.width !== TS) thumbScratch.width = thumbScratch.height = TS;
   const sctx = thumbScratch.getContext("2d");
   for (const [ctx, tx, ty, isOut] of R.copies) {
-    const im = new ImageData(TH, TH), d = im.data, y0 = Hr - ty - TH;
-    for (let r = 0; r < TH; r++) { const o = ((y0 + TH - 1 - r) * W + tx) * 4; d.set(px.subarray(o, o + TH * 4), r * TH * 4); }   // GL rows go up, image rows go down
-    if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TH, TH, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
+    const im = new ImageData(TS, TS), d = im.data, y0 = Hr - ty - TS;
+    for (let r = 0; r < TS; r++) { const o = ((y0 + TS - 1 - r) * W + tx) * 4; d.set(px.subarray(o, o + TS * 4), r * TS * 4); }   // GL rows go up, image rows go down
+    if (ctx.canvas.width !== TS) ctx.canvas.width = ctx.canvas.height = TS;
+    if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TS, TS, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
   }
 }
 const thumbCtx = new Map(); // id -> 2d ctx
 const dirtyThumbs = new Set(), thumbSrc = new Map();
-let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = TSLOTS;
+let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = 32;
 const ANIM_TYPES = new Set(["panner", "rotator", "transform", "warp", "noise", "particles", "curve", "pulse", "time"]);
 function markDown(id) {
   if (id == null) { P.nodes.forEach(n => dirtyThumbs.add(n.id)); return; }
   const seen = new Set(), st = [id];
   while (st.length) { const x = st.pop(); if (seen.has(x)) continue; seen.add(x); dirtyThumbs.add(x); P.links.forEach(l => { if (l.from === x) st.push(l.to); }); }
 }
-let animVer = 0;   // bumped when a setting starts / stops being animated
+let animVer = 0, lastTierZ = 0, tierCheck = 0;   // bumped when a setting starts / stops being animated
 function computeAnim() {
   const sv = structVer + ":" + animVer;
   if (animSv === sv) return; animSv = sv; animSet = new Set();
@@ -1833,48 +1861,55 @@ function pumpThumbs(ts) {
   computeAnim();
   if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
   if (!finishThumbRead()) return;   // the previous previews are still on the GPU
+  const tz = view.z + ":" + P.cell + ":" + window.devicePixelRatio;
+  if (P.kind === "texture" && tz !== lastTierZ) { lastTierZ = tz; tierCheck = performance.now() + 180; }   // zoom: sharpen once it settles
+  if (tierCheck && performance.now() > tierCheck) { tierCheck = 0; for (const [id, ctx] of thumbCtx) { const n = node(id); if (n && DEFS[n.type].domain === "texture" && ctx.canvas.width !== thumbTier(n)) dirtyThumbs.add(id); } }
   if (!dirtyThumbs.size) return;
   if (gpuBusy(T)) return;
   const tg = T.gl, out = outputNode(), r = graph.getBoundingClientRect();
   if (out) syncRamp(T, out);
   const t = frameT(frame), data = uniformsAt(t);
   tg.bindVertexArray(T.vao); tg.disable(tg.BLEND);
-  let budget = thumbBudget = gpuBudget(T, thumbBudget, TSLOTS), newProgs = 0, drawn = 0;
+  let TS = 0, cols = 0, slots = 0, budget = 0, newProgs = 0, drawn = 0;
   const copies = [];   // [ctx, tile x, tile y, is output]
   const ready = src => { const e = T.cache.get(src); return !!e && (e.ready || !!e.err); };
   for (const id of [...dirtyThumbs]) {
     if (P.kind !== "texture") break;
-    if (budget <= 0 || copies.length >= TSLOTS) break;
     const n = node(id), ctx = thumbCtx.get(id), el = nodeEls.get(id);
     if (!n || !ctx || !el || DEFS[n.type].domain !== "texture") { dirtyThumbs.delete(id); continue; }
     const sx = r.left + view.x + n.x * view.z, sy = r.top + view.y + n.y * view.z;
     if (sx > r.right || sx + NODE_W(n) * view.z < r.left || sy > r.bottom || sy + 320 * view.z < r.top) continue;
+    const tier = thumbTier(n);
+    if (!TS) { TS = tier; cols = Math.floor(tc.width / TS); slots = cols * Math.floor(tc.height / TS);
+      budget = thumbBudget = gpuBudget(T, thumbBudget, 32); }   // budget in 160 px tiles: a big tile costs like several small ones
+    if (tier !== TS) continue;   // another size: next batch
+    if (budget <= 0 || copies.length >= slots) break;
     let built, prog, progs;
     try { built = thumbSource(n);
       if (!ready(built.src) || !built.plan.passes.every(ps => ready(ps.src))) { if (mainPending || (!sheetDone && !outErr) || newProgs >= 2) continue; newProgs++; }   // new thumbnail shaders: 2 at a time, once the sheet is shown
       prog = getProg(T, built.src, false); progs = planProgs(T, built, false); }
-    catch (e) { el.classList.add("err"); ctx.fillStyle = "#2a0d14"; ctx.fillRect(0, 0, TH, TH); dirtyThumbs.delete(id); continue; }
+    catch (e) { el.classList.add("err"); ctx.fillStyle = "#2a0d14"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); dirtyThumbs.delete(id); continue; }
     if (!prog || !progs) continue;
-    const phys = runPlan(T, built, progs, t, data, TH);
-    const slot = copies.length, tx = (slot % TCOLS) * TH, ty = Math.floor(slot / TCOLS) * TH;
-    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(tx, tc.height - ty - TH, TH, TH);
+    const phys = runPlan(T, built, progs, t, data, Math.max(TS, P.cell || TS));   // filters at the frame size, like the main preview
+    const slot = copies.length, tx = (slot % cols) * TS, ty = Math.floor(slot / cols) * TS;
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.viewport(tx, tc.height - ty - TS, TS, TS);
     if (n.type === "output") syncRamp(T, n);   // several outputs: each one has its own ramp
-    tg.enable(tg.SCISSOR_TEST); tg.scissor(tx, tc.height - ty - TH, TH, TH); tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT); tg.disable(tg.SCISSOR_TEST);
+    tg.enable(tg.SCISSOR_TEST); tg.scissor(tx, tc.height - ty - TS, TS, TS); tg.clearColor(0, 0, 0, 0); tg.clear(tg.COLOR_BUFFER_BIT); tg.disable(tg.SCISSOR_TEST);
     bindCommon(T, prog, t, data, built.samplers);
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
     tg.drawArrays(tg.TRIANGLES, 0, 3);
     fxDone(T, built, phys);
-    if (phys) budget -= built.plan.passes.length >> 2;   // les filtres coûtent plus cher
+    if (phys) budget -= (built.plan.passes.length >> 2) * Math.max(1, ((P.cell || 160) / 512) ** 2);   // les filtres coûtent plus cher
     copies.push([ctx, tx, ty, n.type === "output"]);
-    el.classList.remove("err"); dirtyThumbs.delete(id); budget--; drawn++;
+    el.classList.remove("err"); dirtyThumbs.delete(id); budget -= Math.max(1, (TS / 160) ** 2); drawn++;
   }
   if (copies.length) {
-    const rows = Math.ceil(copies.length / TCOLS);
+    const rows = Math.ceil(copies.length / cols);
     const pbo = thumbPbos.pop() || tg.createBuffer();
-    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TH * 4, tg.STREAM_READ);
-    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TH, tc.width, rows * TH, tg.RGBA, tg.UNSIGNED_BYTE, 0);
+    tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TS * 4, tg.STREAM_READ);
+    tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TS, tc.width, rows * TS, tg.RGBA, tg.UNSIGNED_BYTE, 0);
     tg.bindBuffer(tg.PIXEL_PACK_BUFFER, null);
-    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows });
+    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows, ts: TS });
   }
   if (drawn) gpuMark(T, newProgs > 0);
 }
@@ -2502,6 +2537,7 @@ window.addEventListener("keydown", e => {
   else if (k === "q" && !ctrl) { straighten(); }
   else if (k === "m" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); toggleMinimap(); }
   else if (k === "l" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openLibrary(); }
+  else if (k === "g" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openGuide(sel.size === 1 && node([...sel][0]) ? node([...sel][0]).type : null); }
   else if (k === "v" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); openVariations(); }
   else if (k === "r" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); reseedSel(); }
   else if (k === "c" && !ctrl && !e.altKey) { e.preventDefault(); frameSel(); }
@@ -2888,6 +2924,7 @@ function rampEditor(n) {
   act.appendChild(add); act.appendChild(rev); act.appendChild(dl); act.appendChild(pr); wrap.appendChild(act);
   return wrap;
 }
+const secOpen = new Map();   // folded groups of settings, per node type, for this session
 function section(title, open, rows) {
   const d = document.createElement("details"); d.className = "sec"; d.open = open;
   d.innerHTML = `<summary>${title}</summary>`; const body = document.createElement("div"); body.className = "sec-body";
@@ -2904,7 +2941,8 @@ function renderDrawerBody() {
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
   if (n.bypass) { const bn = document.createElement("div"); bn.className = "bypbar"; bn.innerHTML = `<span>Bypassed: the first input goes straight through.</span><button class="btn">Turn back on</button>`; bn.querySelector("button").onclick = () => bypassSel(); box.appendChild(bn); }
   const onChange = (f, rebuild) => { paramChanged(rebuild, n.id); if (rebuild) return; refreshPinLabels(n); };
-  const rows = d.params.filter(f => f.t !== "ramp" && f.k !== "oname" && (!f.when || f.when(n.p))).map(f => fieldRow(f, n.p, n, onChange));
+  const shown = d.params.filter(f => f.t !== "ramp" && f.k !== "oname" && (!f.when || f.when(n.p)));
+  const rows = shown.filter(f => f.t !== "group").map(f => fieldRow(f, n.p, n, onChange));
   if (n.type === "output") {
     const outs = texOutputs(), nameF = d.params.find(f => f.k === "oname");
     const orow = [fieldRow(nameF, n.p, n, () => { paramChanged(false, n.id); renderNodes(); })], oin = orow[0].querySelector("input");
@@ -2937,7 +2975,11 @@ function renderDrawerBody() {
     if (AF.pack) AF.pack.decorateUe(ue);   // packed mask: sRGB off, Masks, R = … G = …
     box.appendChild(ue);
   } else {
-    if (rows.length) box.appendChild(section("Settings", true, rows));
+    if (shown.some(f => f.t === "group")) {   // v105: settings in groups (Splash: General form, Spikes, Tip orbs, Droplets…)
+      let title = "Settings", list = [], i = 0;
+      const flush = () => { if (!list.length) return; const key = n.type + "/" + title, sec = section(title, secOpen.has(key) ? secOpen.get(key) : true, list); sec.addEventListener("toggle", () => secOpen.set(key, sec.open)); box.appendChild(sec); list = []; };
+      shown.forEach(f => { if (f.t === "group") { flush(); title = f.label; } else list.push(rows[i++]); }); flush();
+    } else if (rows.length) box.appendChild(section("Settings", true, rows));
     if (AF.curves) try { AF.curves.drawer(box, n, d); } catch (e) {}   // "Over time" curve (fx-curves.js)
     const freeInputs = d.inputs.filter(i => i.def !== undefined && !linkTo(n.id, i.n));
     if (freeInputs.length) box.appendChild(section("Unplugged inputs", true, freeInputs.map(i => fieldRow(R("in_" + i.n, i.label, -2, 2, 0.01, i.def, `Value used for ${i.label} while nothing is plugged into this pin.`), n.p, n, onChange))));
@@ -3206,6 +3248,70 @@ function openLibrary() {
   m.onclick = e => { if (e.target === m) m.remove(); };
   draw(); document.body.appendChild(m); requestAnimationFrame(() => qi.focus());
 }
+/* Nodes guide (v105, Shift+G, rail "Nodes", ? in the node panel): what every node does, a practical case (node-guide.js),
+   its pins and settings, and the examples of the Library that use it (found by reading every example once). */
+let guideIdx = null;
+function guideExamples() {
+  if (guideIdx) return guideIdx; guideIdx = {};
+  const put = (key, name, nodes) => (nodes || []).forEach(n => { const a = guideIdx[n.type] = guideIdx[n.type] || []; if (!a.some(e => e.key === key)) a.push({ key, name, size: nodes.length }); });
+  const safe = f => { try { return f(); } catch (e) { return null; } };
+  Object.keys(PRESETS).forEach(k => { const p = safe(PRESETS[k]); if (p) put(k, p.name, p.nodes); });
+  Object.keys(AF.texturePresets || {}).forEach(k => { const p = safe(AF.texturePresets[k]); if (p) put("tex:" + k, p.name, p.nodes); });
+  Object.keys(AF.meshPresets || {}).forEach(k => { const p = safe(AF.meshPresets[k]); if (p) put("mesh:" + k, p.name, p.nodes); });
+  Object.values(guideIdx).forEach(a => a.sort((x, y) => x.size - y.size));   // the smallest graphs first: they show the node most clearly
+  return guideIdx;
+}
+function openGuide(type) {
+  if (document.querySelector(".modal .lib")) return;
+  const G = AF.nodeGuide || {}, m = document.createElement("div"); m.className = "modal";
+  let dom = type ? DEFS[type].domain : P.kind === "mesh" ? "mesh" : "texture", cur = type || null, q = "";
+  m.innerHTML = `<div class="box lib guide" role="dialog" aria-label="Nodes guide"><div class="lhead"><b>Nodes guide</b><input type="search" placeholder="Search a node: blur, uv, splash, *…" aria-label="Search a node" autocomplete="off"></div>
+    <div class="chips"><button class="chip" data-d="texture">Flipbook & Texture</button><button class="chip" data-d="mesh">Mesh</button></div>
+    <div class="gwrap"><div class="glist"></div><div class="gdet"></div></div>
+    <div class="lfoot"><span class="hint">Pick a node to read what it does and see a practical case. Click an example to load it (Ctrl+Z brings your graph back).</span><button class="btn" data-x>Close</button></div></div>`;
+  const list = m.querySelector(".glist"), det = m.querySelector(".gdet"), qi = m.querySelector("input");
+  const catOrder = dom => Object.keys(CATS).filter(c => Object.values(DEFS).some(d => d.domain === dom && d.cat === c));
+  const types = () => { const words = q.toLowerCase().split(/\s+/).filter(Boolean), al = q.trim() ? (SEARCH_ALIAS[q.replace(/\s+/g, "")] || []) : [];
+    return Object.keys(DEFS).filter(t => DEFS[t].domain === dom && (!words.length || al.includes(t) || words.every(w => (DEFS[t].title + " " + (DEFS[t].kw || "") + " " + (G[t] || "") + " " + CATS[DEFS[t].cat].name).toLowerCase().includes(w)))); };
+  const drawList = () => {
+    m.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === dom));
+    const ts = types(); let h = "";
+    catOrder(dom).forEach(c => { const inC = ts.filter(t => DEFS[t].cat === c).sort((a, b) => DEFS[a].title.localeCompare(DEFS[b].title)); if (!inC.length) return;
+      h += `<div class="gcat">${escH(CATS[c].name)}</div>` + inC.map(t => `<button data-t="${t}" class="${t === cur ? "on" : ""}"><i style="background:${CATS[c].color}"></i>${escH(DEFS[t].title)}</button>`).join(""); });
+    list.innerHTML = h || `<p class="hint" style="padding:8px">Nothing matches “${escH(q)}”.</p>`;
+    list.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { cur = b.dataset.t; drawList(); drawDet(); });
+    if (!cur || DEFS[cur].domain !== dom) { cur = ts[0] || null; if (cur) { const b = list.querySelector(`[data-t="${cur}"]`); if (b) b.classList.add("on"); } drawDet(); }
+  };
+  const drawDet = () => {
+    if (!cur) { det.innerHTML = ""; return; }
+    const d = DEFS[cur], ex = (guideExamples()[cur] || []).slice(0, 10), th = libLoad(), pin = (x, out) => `<span>${out ? "→ " : ""}${escH(x.label || x.n)}${x.t === "v" ? " (UV)" : x.t === "m" ? " (mesh)" : x.t === "c4" ? " (color)" : ""}</span>`;
+    let sets = ""; (d.params || []).forEach(f => { if (f.t === "group") sets += `<div class="gsub">${escH(f.label)}</div>`; else if (f.k && f.label && !(f.when && f.when.toString() === "() => false")) sets += `<b>${escH(typeof f.label === "function" ? f.k : f.label)}</b><span>${escH(f.tip || "")}</span>`; });
+    det.innerHTML = `<h3>${escH(d.title)}</h3><span class="ltag">${escH(CATS[d.cat].name)} · ${d.domain === "mesh" ? "Mesh" : "Flipbook & Texture"}</span>
+      <div>${escH(d.desc || "")}</div>
+      ${G[cur] ? `<div class="gcase"><b>Practical case.</b> ${escH(G[cur])}</div>` : ""}
+      <h4>Examples that use it</h4>${ex.length ? `<div class="gex">${ex.map(e => `<button class="lcard" data-k="${escH(e.key)}"><span class="lth">${th[e.key] ? `<img alt="" src="${th[e.key]}">` : ""}</span><span class="lname">${escH(e.name)}</span></button>`).join("")}</div>` : `<p class="hint">No example uses it yet: add it to a graph and try its settings.</p>`}
+      ${d.inputs.length || d.outputs.length ? `<h4>Pins</h4><div class="gpins">${d.inputs.map(x => pin(x)).join("")}${d.outputs.map(x => pin(x, true)).join("")}</div>` : ""}
+      ${sets ? `<h4>Settings</h4><div class="gset">${sets}</div>` : ""}
+      <div class="gact"><button class="btn primary" data-add>Add to my graph</button></div>`;
+    det.scrollTop = 0;
+    det.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { const k = b.dataset.k, wantMesh = k.startsWith("mesh:"); m.remove();
+      if (wantMesh !== (P.kind === "mesh")) { const tb = document.querySelector(`.tabs3 [data-tab="${wantMesh ? "mesh" : k.startsWith("tex:") || k === "texture" ? "image" : "flipbook"}"]`); if (tb) tb.click(); setTimeout(() => libLoadKey(k), 250); }
+      else libLoadKey(k); });
+    det.querySelector("[data-add]").onclick = () => { const want = d.domain === "mesh"; m.remove();
+      if (want !== (P.kind === "mesh")) { toast(`${d.title} is a ${want ? "Mesh" : "Flipbook / Texture"} node: open the ${want ? "Mesh" : "Flipbook or Texture"} tab first.`); return; }
+      const r = graph.getBoundingClientRect(); beginEdit(); const n = addNode(cur, (r.width / 2 - view.x) / view.z - 90, (r.height / 2 - view.y) / view.z - 60); noteRecent(cur);
+      sel = new Set([n.id]); structChanged(); toast(`${d.title} added in the middle of the graph.`); };
+  };
+  m.querySelectorAll(".chip").forEach(b => b.onclick = () => { dom = b.dataset.d; drawList(); });
+  qi.oninput = () => { q = qi.value; drawList(); const f = list.querySelector("[data-t]"); if (f && !list.querySelector(".on")) f.click(); };
+  qi.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") m.remove(); };
+  m.onkeydown = e => { if (e.key === "Escape") m.remove(); };
+  m.querySelector("[data-x]").onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
+  drawList(); drawDet(); document.body.appendChild(m);
+  requestAnimationFrame(() => { qi.focus(); const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "center" }); });
+}
+$("railGuide").onclick = () => openGuide(null);
+$("dHelp").onclick = () => { const n = sel.size === 1 ? node([...sel][0]) : null; openGuide(n ? n.type : null); };
 function loadMyPreset(i) { const p = myPresets()[i]; if (!p) return;
   if (p.kind === "mesh") { beginEdit(); const g = normalizeGraph(remapIds(JSON.parse(JSON.stringify(p.data))), "mesh"); P.nodes = g.nodes; P.links = g.links; ensureOutput(P, "mesh"); sel.clear(); if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} structChanged(); requestAnimationFrame(() => fitAll(false)); toast("Preset loaded: " + p.name); return; }
   loadProject(Object.assign(JSON.parse(JSON.stringify(p.data)), { other: P.other, name: p.name }), "Preset loaded: " + p.name); }
@@ -3325,6 +3431,7 @@ function showHelp() {
   <kbd>F</kbd><span>Frame the selection</span>
   <kbd>Ctrl + F</kbd><span>Find a node or a frame in the graph (Enter: next match)</span>
   <kbd>Shift + L</kbd><span>Library: every example with a preview, search and categories</span>
+  <kbd>Shift + G</kbd><span>Nodes guide: what every node does, a practical case and the examples that use it</span>
   <kbd>Shift + V</kbd><span>Variations: 8 random takes on the selected node, click one to keep it</span>
   <kbd>Shift + R</kbd><span>New random seed on the selected nodes (or on the whole graph)</span>
   <kbd>Shift + M</kbd><span>Show or hide the minimap (click or drag in it to move the view)</span>

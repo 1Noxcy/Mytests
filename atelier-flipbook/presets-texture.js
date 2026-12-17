@@ -300,9 +300,4 @@
     link(L.A, nrm, "value");
   }));
 
-  P.iceNormal = () => SEAMLESS(graph("Ice floor normal (from the same height)", (add, link) => {
-    const L = iceLayers(add, link);
-    const out = add("output", 6, 4.5, { lo: 0, hi: 1, gamma: 1, edge: 0, alphaMode: "normal", nstr: 8, ngreen: "dx", ntile: true, ramp: GRAY });
-    link(L.A, out, "value");
-  }));
 })();

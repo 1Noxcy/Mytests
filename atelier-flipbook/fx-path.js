@@ -153,17 +153,27 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
       all.push(cv);
       const pos = e => { const r = cv.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height; if (e.shiftKey) { x = Math.round(x * 40) / 40; y = Math.round(y * 40) / 40; } return [Math.max(-0.2, Math.min(1.2, x)), Math.max(-0.2, Math.min(1.2, y))]; };
       const near = e => { const [x, y] = pos(e), r = cv.getBoundingClientRect(), tol = 12 / r.width; let b = -1, bd = tol; getPts(p).forEach((q, i) => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; b = i; } }); return b; };
-      cv.addEventListener("pointerdown", e => { if (e.button !== 0) return; const i = near(e); selI = i; if (i >= 0) { dragI = i; beginEdit(); cv.setPointerCapture(e.pointerId); } e.preventDefault(); redraw(); });
+      /* add a point where the mouse is: on the line = inserted between its two points, elsewhere = after the selected point (or at the end) */
+      const addAt = e => { const pts = getPts(p);
+        if (pts.length >= NP) { (AF.app && AF.app.toast || (() => {}))(`A Path Stroke holds ${NP} points. Use a second Path Stroke node and combine them with Max.`); return -1; }
+        const [x, y] = pos(e), sk = strokes(pts, +p.tension); let best = null, bd = 0.04, at;
+        sk.segs.forEach(s => s.line.forEach(q => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = s; } }));
+        if (best && best.j === best.i + 1) { at = best.i + 1; pts.splice(at, 0, [x, y, (pts[best.i][2] + pts[best.j][2]) / 2, 0]); }
+        else { at = selI >= 0 && selI < pts.length ? selI + 1 : pts.length; const f = at > 0 && at === selI + 1 ? pts[selI][3] & (BRK | CLS) : 0; if (f) pts[selI][3] &= ~(BRK | CLS); pts.splice(at, 0, [x, y, 1, f]); }
+        setPts(p, pts); selI = at; return at; };
+      cv.addEventListener("auxclick", e => { if (e.button === 1) e.preventDefault(); });
+      cv.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });   // no autoscroll / paste on the wheel button
+      cv.addEventListener("pointerdown", e => {
+        if (e.button === 1) {   // middle click (wheel button), like Unreal's Curve Editor: adds a point here, keep the button down to place it
+          e.preventDefault(); e.stopPropagation(); beginEdit(); const i = near(e) >= 0 ? near(e) : addAt(e);
+          if (i >= 0) { selI = i; dragI = i; cv.setPointerCapture(e.pointerId); onChange(false); } redraw(); return; }
+        if (e.button !== 0) return; const i = near(e); selI = i; if (i >= 0) { dragI = i; beginEdit(); cv.setPointerCapture(e.pointerId); } e.preventDefault(); redraw(); });
       cv.addEventListener("pointermove", e => { if (dragI < 0) { const h = near(e); if (h !== hot) { hot = h; redraw(); } return; }
         const [x, y] = pos(e), pts = getPts(p); pts[dragI][0] = x; pts[dragI][1] = y; setPts(p, pts); redraw(); onChange(false); });
       const end = () => { dragI = -1; }; cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
       cv.addEventListener("dblclick", e => { const i = near(e), pts = getPts(p); beginEdit();
         if (i >= 0) { if (pts.length <= 2) return; const was = pts[i][3]; pts.splice(i, 1); if (was & BRK && i > 0) pts[i - 1][3] |= BRK; selI = -1; }
-        else { if (pts.length >= NP) { (AF.app && AF.app.toast || (() => {}))(`A Path Stroke holds ${NP} points. Use a second Path Stroke node and combine them with Max.`); return; }
-          const [x, y] = pos(e), sk = strokes(pts, +p.tension); let best = null, bd = 0.04;
-          sk.segs.forEach(s => s.line.forEach(q => { const d = Math.hypot(q[0] - x, q[1] - y); if (d < bd) { bd = d; best = s; } }));
-          if (best && best.j === best.i + 1) { pts.splice(best.i + 1, 0, [x, y, (pts[best.i][2] + pts[best.j][2]) / 2, 0]); selI = best.i + 1; }
-          else { const at = selI >= 0 ? selI + 1 : pts.length; const f = selI >= 0 ? pts[selI][3] & (BRK | CLS) : 0; if (selI >= 0) pts[selI][3] &= ~(BRK | CLS); pts.splice(at, 0, [x, y, 1, f]); selI = at; } }
+        else { addAt(e); return redraw(), onChange(false); }
         setPts(p, pts); redraw(); onChange(false); });
       cv.addEventListener("wheel", e => { const i = near(e); if (i < 0) return; e.preventDefault(); e.stopPropagation(); beginEdit(); const pts = getPts(p);
         pts[i][2] = Math.max(0, Math.min(4, pts[i][2] * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); if (pts[i][2] < 0.02 && e.deltaY > 0) pts[i][2] = 0; setPts(p, pts); redraw(); onChange(false); }, { passive: false });
@@ -191,7 +201,7 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
     const big = btn("⤢", "Bigger editor.", () => openBig());
     row.append(shp, btn("Trace…", "Shows one of your images under the points, to trace over a drawing (this session only, never saved or exported). Click again with Shift to remove it.", e => { if (e.shiftKey) { traceImg.delete(node.id); redraw(); } else fileIn.click(); }), big, fileIn);
     const help = document.createElement("div"); help.className = "hint"; help.style.cssText = "font-size:11px;color:var(--dim);line-height:1.4";
-    help.textContent = "Drag a point · Double-click: add (on the line = insert) or remove · Wheel on a point: its width · Right-click: sharp corner · Shift: snap · Keys: S sharp, B end stroke, C close, arrows nudge, Del remove.";
+    help.textContent = "Drag a point · Middle click (wheel button): add a point, keep it down to place it · Double-click: add (on the line = insert) or remove · Wheel on a point: its width · Right-click: sharp corner · Shift: snap · Keys: S sharp, B end stroke, C close, arrows nudge, Del remove.";
     wrap.append(row, help);
     function openBig() {
       const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 60;
