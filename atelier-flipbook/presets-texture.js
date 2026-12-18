@@ -1,4 +1,4 @@
-/* Atelier Flipbook · presets-texture.js — standard real-time VFX textures for the Texture tab.
+/* VFX All-in-One · presets-texture.js — standard real-time VFX textures for the Texture tab.
  * Owner: texture presets. Format: AF.texturePresets[key] = () => ({ name, nodes, links, cell, output: "image" }).
  * Missing params take the node defaults (the app fills them in). Layout: left to right, ~260 px per column. */
 (function () {
@@ -300,9 +300,4 @@
     link(L.A, nrm, "value");
   }));
 
-  P.iceNormal = () => SEAMLESS(graph("Ice floor normal (from the same height)", (add, link) => {
-    const L = iceLayers(add, link);
-    const out = add("output", 6, 4.5, { lo: 0, hi: 1, gamma: 1, edge: 0, alphaMode: "normal", nstr: 8, ngreen: "dx", ntile: true, ramp: GRAY });
-    link(L.A, out, "value");
-  }));
 })();

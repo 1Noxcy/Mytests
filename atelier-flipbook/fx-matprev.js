@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-matprev.js (round 4, owner: matprev)
+/* VFX All-in-One · fx-matprev.js (round 4, owner: matprev)
    "Material" preview of the Combined result: the sheet as it looks on a Niagara sprite with a typical UE particle material
    (gradient map, erosion / dissolve over the particle age, emissive, tint, opacity, translucent / additive, backgrounds,
    optional 3×3 sprite cluster). Pure display: one small shader in its own tiny WebGL2 context, fed by the already rendered
@@ -335,9 +335,9 @@ void main(){
     if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     const x = c.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
     x.strokeStyle = "rgba(255,255,255,.06)"; x.lineWidth = 1; x.beginPath(); for (let i = 1; i < 4; i++) { x.moveTo(i * w / 4, 0); x.lineTo(i * w / 4, h); } x.stroke();
-    x.strokeStyle = S.ero ? "#9a88ff" : "#666e85"; x.lineWidth = 2; x.beginPath();
+    x.strokeStyle = S.ero ? window.AF.acc() : "#6c6c75"; x.lineWidth = 2; x.beginPath();
     for (let i = 0; i <= 48; i++) { const a = i / 48, e = S.ero0 + (S.ero1 - S.ero0) * Math.pow(a, S.curve), px = a * w, py = h - 4 - e * (h - 8); i ? x.lineTo(px, py) : x.moveTo(px, py); }
-    x.stroke(); x.fillStyle = "#959cb2"; x.font = "9.5px Manrope, sans-serif"; x.fillText("erosion", 5, 11); x.fillText("age →", w - 34, h - 5);
+    x.stroke(); x.fillStyle = "#9b9ba3"; x.font = "9.5px Manrope, sans-serif"; x.fillText("erosion", 5, 11); x.fillText("age →", w - 34, h - 5);
   }
   let dotAge = -1;
   function moveDot(age) {

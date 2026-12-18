@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-motionvec.js — flipbook motion vectors. Owner: motionvec.
+/* VFX All-in-One · fx-motionvec.js — flipbook motion vectors. Owner: motionvec.
  * For every frame N, a second sheet stores per pixel where it moves in frame N+1: R = U offset, G = V offset (V down,
  * like Unreal UVs and image rows), 0.5 = still, linear bytes. Offset in frame UV = (RG * 2 - 1) * Strength.
  * - Generation: GPU pyramidal Lucas-Kanade (coarse to fine, confidence-weighted smoothing), in its own WebGL2 context,
@@ -386,16 +386,16 @@ void main(){
 .mvpanel details p { margin: 6px 0 0; }
 .mvov { position: absolute; inset: 0; pointer-events: none; }
 .mvov canvas { position: absolute; left: 0; top: 0; }
-.mvlab { position: absolute; font-size: 11px; font-weight: 800; color: var(--fg); background: rgba(22,25,34,.86); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; transform: translateX(-50%); }
+.mvlab { position: absolute; font-size: 11px; font-weight: 800; color: var(--fg); background: rgba(24,24,27,.86); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; transform: translateX(-50%); }
 .mvlab.mv { color: var(--mint); border-color: rgba(95,224,196,.45); }
-.mvbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); background: rgba(22,25,34,.86); border-radius: 999px; padding: 2px 10px; white-space: nowrap; pointer-events: auto; }
+.mvbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-family: var(--mono); font-size: 11px; color: var(--muted); background: rgba(24,24,27,.86); border-radius: 999px; padding: 2px 10px; white-space: nowrap; pointer-events: auto; }
 .mvbar button { font: inherit; color: var(--accent); background: none; border: 0; padding: 0 0 0 6px; cursor: pointer; font-weight: 700; }
 .mvbusy { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: mvspin .8s linear infinite; display: none; }
 .mvbusy.on { display: inline-block; }
 @keyframes mvspin { to { transform: rotate(360deg); } }
 .mvsheetbadge { position: absolute; right: 8px; top: 6px; font-size: 10.5px; font-weight: 700; color: #062a22; background: var(--mint); border-radius: 999px; padding: 1px 8px; }
 .mvsheetbadge.stale { background: #f2b35a; color: #2a1a02; }
-.mvlegend { position: absolute; left: 8px; bottom: 6px; font-size: 10.5px; color: var(--fg); background: rgba(22,25,34,.86); border-radius: 999px; padding: 1px 8px; }
+.mvlegend { position: absolute; left: 8px; bottom: 6px; font-size: 10.5px; color: var(--fg); background: rgba(24,24,27,.86); border-radius: 999px; padding: 1px 8px; }
 `;
   const TIPS = {
     btn: "Motion vectors: Unreal slides each frame toward the next one while it cross-fades, so a small flipbook (4 × 4) plays as smoothly as a big one. Click for the settings, the generation and the side-by-side preview.",

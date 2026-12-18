@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-uv.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-uv.js — extension module (see mesh-core.js for the contract).
  * Owner: UV specialist. UV nodes (category "muv") + AF.uvView (UV layout drawing) + a rect/cell picker custom field.
  * Conventions: UV origin (0,0) bottom-left, V up (like the texture graph). Flipbook cell 0 = top-left, row-major (like Unreal SubUV).
  * Nodes never mutate their input: they return a shallow copy that shares positions/normals/indices and owns new uvs (or colors).
@@ -106,7 +106,7 @@
     const rect = () => remapRect(p);
     function draw() {
       const W = cv.width; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
-      g.fillStyle = "#0f1119"; g.fillRect(0, 0, W, W);
+      g.fillStyle = "#111113"; g.fillRect(0, 0, W, W);
       drawChecker(g, PAD, PAD, S, S, 8);
       try { const sh = AF.app && AF.app.getTextureSheet && AF.app.getTextureSheet(); if (sh && sh.canvas && sh.canvas.width) { g.globalAlpha = .85; g.drawImage(sh.canvas, PAD, PAD, S, S); g.globalAlpha = 1; } } catch (e) {}
       const mode = p.mode, cols = Math.max(1, p.cols | 0), rows = mode === "row" ? Math.max(1, p.trimRows | 0) : Math.max(1, p.rows | 0);
@@ -116,11 +116,11 @@
       if (mode === "rect") for (let i = 1; i < 4; i++) { const t = PAD + S * i / 4; g.moveTo(t, PAD); g.lineTo(t, PAD + S); g.moveTo(PAD, t); g.lineTo(PAD + S, t); }
       g.stroke();
       const r = rect(), x0 = PAD + r.u0 * S, x1 = PAD + r.u1 * S, y0 = PAD + (1 - r.v1) * S, y1 = PAD + (1 - r.v0) * S;
-      g.fillStyle = "rgba(12,14,20,.55)"; // dim what is not used
+      g.fillStyle = "rgba(14,14,16,.55)"; // dim what is not used
       g.beginPath(); g.rect(PAD, PAD, S, S); g.rect(x1, y0, x0 - x1, y1 - y0); g.fill("evenodd");
-      g.fillStyle = "rgba(154,136,255,.18)"; g.fillRect(x0, y0, x1 - x0, y1 - y0);
-      g.strokeStyle = "#9a88ff"; g.lineWidth = 2 * dpr; roundRect(g, x0, y0, x1 - x0, y1 - y0, 3 * dpr); g.stroke();
-      g.strokeStyle = "rgba(154,136,255,.45)"; g.lineWidth = dpr; roundRect(g, PAD, PAD, S, S, 6 * dpr); g.stroke();
+      g.fillStyle = window.AF.acc(.18); g.fillRect(x0, y0, x1 - x0, y1 - y0);
+      g.strokeStyle = window.AF.acc(); g.lineWidth = 2 * dpr; roundRect(g, x0, y0, x1 - x0, y1 - y0, 3 * dpr); g.stroke();
+      g.strokeStyle = window.AF.acc(.45); g.lineWidth = dpr; roundRect(g, PAD, PAD, S, S, 6 * dpr); g.stroke();
       if (mode === "cell" && cols * rows <= 64) {
         g.font = `600 ${9 * dpr}px JetBrains Mono, monospace`; g.fillStyle = "rgba(231,233,242,.55)"; g.textBaseline = "top";
         for (let i = 0; i < cols * rows; i++) g.fillText(String(i), PAD + S * (i % cols) / cols + 3 * dpr, PAD + S * Math.floor(i / cols) / rows + 3 * dpr);
@@ -299,9 +299,10 @@
           S("ch", "Channel", [["0", "UV 0 (main)"], ["1", "UV 1 (second)"]], "0", "Which UV set this node reads and writes. UV 0 = TexCoord[0] in Unreal (the main texture). UV 1 = TexCoord[1], e.g. a second mask that scrolls differently; it starts as a copy of UV 0."),
           S("type", "Projection", [["planar", "Planar"], ["cyl", "Cylindrical"], ["sph", "Spherical"], ["box", "Box (6 sides)"], ["polar", "Polar (circle → rectangle)"]], "planar",
             "Planar: flat projection along one axis. Cylindrical: around an axis (tornadoes, tubes). Spherical: around the center (domes, explosions). Box: each face takes its best side (rocks, debris). Polar: a round mesh seen along the axis is unrolled into a rectangle, U around and V from the center to the edge (shockwaves, impacts, portals)."),
-          S("axis", "Axis", [["z", "Z (front)"], ["y", "Y (top)"], ["x", "X (side)"]], "z", "Planar: the direction the texture is projected from. Cylindrical: the axis it wraps around (Y = vertical).", { when: p => p.type === "planar" || p.type === "cyl" }),
+          S("axis", "Axis", [["z", "X (front)"], ["y", "Z (top)"], ["x", "Y (side)"]], "z", "Planar: the Unreal axis the texture is projected along (X = from the front, Z = from above, Y = from the side). Cylindrical: the axis it wraps around (Z = vertical).", { when: p => p.type === "planar" || p.type === "cyl" }),
           S("pc", "Center at", [["top", "Top (V = 1, like Blender)"], ["bottom", "Bottom (V = 0)"]], "top", "Polar: where the center of the circle lands in the UV rectangle. Top matches a Blender unwrap; the edge of the circle is then at the bottom. The circle is read along the mesh's thinnest direction (a flat disc lying down = seen from the top).", { when: p => p.type === "polar" }),
-          R("seam", "Seam angle", 0, 360, 1, 0, "Polar: where the left and right edges of the UV rectangle meet, in degrees around the circle. 0 = +X, the same place as the seam of Disc / Ring, so no triangle is cut.", { when: p => p.type === "polar" }),
+          R("useam", "Seam angle", 0, 360, 1, 0, "Polar: where the left and right edges of the UV rectangle meet, in degrees around the circle, with the same angles as Disc / Ring: lying flat 0 = Unreal +X, 90 = +Y; standing 0 = +Y, 90 = +Z. Same value as the disc's Start angle = no triangle cut.", { when: p => p.type === "polar" }),
+          R("seamOld", "Seam (before v91)", -1, 360, 1, -1, "Internal: seam of a project saved before v91, kept so its UVs do not move.", { when: () => false }),
           S("fit", "Size", [["aspect", "Fit, keep ratio"], ["stretch", "Fit, stretch"], ["world", "World size (cm)"]], "aspect",
             "Fit: the mesh covers the 0–1 square once. World size: the texture repeats every N cm, so several meshes get the same texel size."),
           R("texel", "Tile size cm", 1, 2000, 1, 100, "Size of one texture repeat in centimeters, when Size is World size.", { when: p => p.fit === "world" }),
@@ -366,7 +367,11 @@
             const half = 0.5 * Math.max(ax === "x" ? 0 : sz[0], ax === "y" ? 0 : sz[1], ax === "z" ? 0 : sz[2]);
             if (best >= 0 && bd < 0.06 * half) { qx = p[best]; qy = p[best + 1]; qz = p[best + 2]; }
           }
-          const seamA = polar ? (+c.p("seam") || 0) * Math.PI / 180 : 0;
+          let seamA = 0;
+          if (polar) {   // Unreal angle of the seam -> angle in this projection plane (internal axes)
+            const us = +c.p("useam") || 0, so = +c.p("seamOld"), d = ((us - (-90 - so)) % 360 + 360) % 360;
+            seamA = (so >= 0 && (d < 1e-6 || d > 360 - 1e-6) ? so : ax === "y" ? -90 - us : ax === "z" ? 180 - us : us) * Math.PI / 180;
+          }
           for (let i = 0; i < nv; i++) {
             const dx = p[i * 3] - qx, dy = p[i * 3 + 1] - qy, dz = p[i * 3 + 2] - qz;
             let a, r;
@@ -528,7 +533,7 @@
     const X = u => ox + u * scale, Y = v => oy - v * scale;
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, Hh);
-    roundRect(g, 0, 0, W, Hh, 12 * dpr); g.fillStyle = "#0c0e14"; g.fill(); g.clip();
+    roundRect(g, 0, 0, W, Hh, 12 * dpr); g.fillStyle = "#0d0d0f"; g.fill(); g.clip();
     // outside: soft diagonal hatch
     g.strokeStyle = "rgba(255,255,255,.025)"; g.lineWidth = dpr; g.beginPath();
     for (let k = -Hh; k < W; k += 12 * dpr) { g.moveTo(k, Hh); g.lineTo(k + Hh, 0); }
@@ -548,9 +553,9 @@
     g.stroke();
     // the 0–1 square
     g.save(); roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.clip();
-    if (bg === "texture" && tex) { g.fillStyle = "#000"; g.fillRect(sx0, sy0, sz, sz); g.drawImage(tex, sx0, sy0, sz, sz); g.fillStyle = "rgba(12,14,20,.35)"; g.fillRect(sx0, sy0, sz, sz); }
+    if (bg === "texture" && tex) { g.fillStyle = "#000"; g.fillRect(sx0, sy0, sz, sz); g.drawImage(tex, sx0, sy0, sz, sz); g.fillStyle = "rgba(14,14,16,.35)"; g.fillRect(sx0, sy0, sz, sz); }
     else if (bg === "checker") drawChecker(g, sx0, sy0, sz, sz, 8);
-    else { g.fillStyle = "#161922"; g.fillRect(sx0, sy0, sz, sz); }
+    else { g.fillStyle = "#18181b"; g.fillRect(sx0, sy0, sz, sz); }
     g.strokeStyle = "rgba(255,255,255,.06)"; g.beginPath();
     for (let i = 1; i < 4; i++) { g.moveTo(X(i / 4), sy0); g.lineTo(X(i / 4), sy0 + sz); g.moveTo(sx0, Y(i / 4)); g.lineTo(sx0 + sz, Y(i / 4)); }
     g.stroke();
@@ -567,7 +572,7 @@
       }
     }
     g.restore();
-    roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.strokeStyle = "rgba(154,136,255,.55)"; g.lineWidth = 1.5 * dpr; g.stroke();
+    roundRect(g, sx0, sy0, sz, sz, 4 * dpr); g.strokeStyle = window.AF.acc(.55); g.lineWidth = 1.5 * dpr; g.stroke();
     // triangles
     const info = { triangles: 0, outside: 0, bounds: null, view, toScreen: (u, v) => [X(u) / dpr, Y(v) / dpr], toUV: (x, y) => [(x * dpr - ox) / scale, (oy - y * dpr) / scale] };
     const uv = mesh && (opts.channel === 1 ? mesh.uv2 : mesh.uvs), idx = mesh && mesh.indices;
@@ -615,19 +620,19 @@
     }
     // labels
     const fs = 10.5 * dpr; g.font = `700 ${fs}px ${FONT}`; g.textBaseline = "alphabetic";
-    g.fillStyle = "rgba(149,156,178,.9)";
+    g.fillStyle = "rgba(155,155,163,.9)";
     g.textAlign = "left"; g.fillText("0", sx0 + 3 * dpr, sy0 + sz + fs + 3 * dpr);
     g.textAlign = "right"; g.fillText("1", sx0 + sz - 2 * dpr, sy0 + sz + fs + 3 * dpr); g.fillText("1", sx0 - 4 * dpr, sy0 + fs);
     if (sz > 90 * dpr) {
-      g.textAlign = "center"; g.fillStyle = "#9a88ff"; g.fillText("U →", sx0 + sz / 2, Math.min(Hh - 4 * dpr, sy0 + sz + fs + 3 * dpr));
+      g.textAlign = "center"; g.fillStyle = window.AF.acc(); g.fillText("U →", sx0 + sz / 2, Math.min(Hh - 4 * dpr, sy0 + sz + fs + 3 * dpr));
       g.save(); g.translate(Math.max(fs, sx0 - 6 * dpr), sy0 + sz / 2); g.rotate(-Math.PI / 2); g.fillText("V →", 0, 0); g.restore();
     }
     if (opts.labels !== false) {
       let txt = msg;
       if (!txt) txt = (info.quads ? `${info.quads.toLocaleString("en-US")} quads · ${(info.triangles - 2 * info.quads).toLocaleString("en-US")} tris` : `${info.triangles.toLocaleString("en-US")} tris`) + (info.outside ? ` · ${Math.round(100 * info.outside / Math.max(1, info.triangles))}% outside 0–1` : "");
       g.font = `600 ${10.5 * dpr}px ${FONT}`; const tw = g.measureText(txt).width + 16 * dpr, th = 20 * dpr, px = W - tw - 8 * dpr, py = 8 * dpr;
-      roundRect(g, px, py, tw, th, th / 2); g.fillStyle = "rgba(29,33,48,.92)"; g.fill();
-      g.fillStyle = info.outside && !msg ? "#ff8f6b" : "#959cb2"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, px + 8 * dpr, py + th / 2 + .5);
+      roundRect(g, px, py, tw, th, th / 2); g.fillStyle = "rgba(32,32,36,.92)"; g.fill();
+      g.fillStyle = info.outside && !msg ? "#ff8f6b" : "#9b9ba3"; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(txt, px + 8 * dpr, py + th / 2 + .5);
     }
     g.restore();
     return info;

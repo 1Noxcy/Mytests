@@ -1,4 +1,4 @@
-/* Atelier Flipbook · mesh-view.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · mesh-view.js — extension module (see mesh-core.js for the contract).
  * Owner: mesh viewport and export.
  * AF.meshView = { mount(app), pump(ts), setPreview(id|null), exportDialog() }
  * - 3D viewport (raw WebGL2): orbit / pan / zoom, grid floor, Unreal axis gizmo, lit / wire / normals check, back faces tinted.
@@ -11,9 +11,10 @@
   const AF = window.AF = window.AF || {};
   const SKEY = "atelier-flipbook-meshview-v1";
   const DEF_S = { mat: "checker", blend: "translucent", panU: 0, panV: 0, wire: false, quads: true, normals: false, twoSided: true, vcol: false,
-    exp: { fmt: "both", mtl: true, colors: true, uv2: true, scale: 1, up: "y", front: "x", normals: true, uvs: true, flip: false, quads: true } };
+    exp: { fmt: "both", split: true, pivot: "center", mtl: true, colors: true, uv2: true, scale: 1, up: "z", objAxes90: true, front: "x", normals: true, uvs: true, flip: false, quads: true } };
   let S = JSON.parse(JSON.stringify(DEF_S));
-  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) }); } } catch (e) {}
+  try { const raw = localStorage.getItem(SKEY); if (raw) { const d = JSON.parse(raw); Object.assign(S, d, { exp: Object.assign({}, DEF_S.exp, d.exp || {}) });
+    if (!(d.exp && d.exp.objAxes90)) S.exp.up = "z"; }   /* v90: Unreal 5 (Interchange) reads OBJ as Z-up, so the old Y-up default came in lying down */ } catch (e) {}
   let saveT = 0;
   const saveS = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }, 300); };
 
@@ -73,9 +74,15 @@ uniform vec4 uSub;           // cols, rows, cell col, cell row (row 0 = top of t
 uniform vec3 uPan;           // offset u, v, on
 uniform int uBlend;          // 0 opaque, 1 translucent, 2 additive
 uniform vec3 uEye, uL;
+uniform vec4 uGhost;         // witness mesh: colour + opacity (a = 0: the normal mesh)
 out vec4 o;
 void main(){
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
+  if (uGhost.a > 0.0) {
+    float gd = max(dot(n, uL), 0.0), gh = 0.5 + 0.5 * n.y; vec3 gV = normalize(uEye - vW);
+    float rim = pow(1.0 - max(dot(n, gV), 0.0), 2.0) * 0.35;
+    o = vec4(uGhost.rgb * (0.30 + 0.18 * gh + 0.55 * gd) + rim, uGhost.a); return;
+  }
   int mat = (uHasUV == 0 && uMat != 2) ? 2 : uMat;
   if (mat == 3 && uFace == 0) {
     vec2 uv = vUV + uPan.xy, ddx = dFdx(uv), ddy = dFdy(uv);
@@ -208,6 +215,41 @@ void main(){
       for (let i = 0; i < nv; i++) { for (let k = 0; k < 3; k++) { a[i * 6 + k] = p[i * 3 + k]; a[i * 6 + 3 + k] = p[i * 3 + k] + n[i * 3 + k] * len; } }
       gl.bindBuffer(gl.ARRAY_BUFFER, R.bNL); gl.bufferData(gl.ARRAY_BUFFER, a, gl.DYNAMIC_DRAW); R.nNorm = nv * 2;
     };
+    /* witness meshes (mesh-grow.js): own buffers per mesh object, drawn grey and see-through, never exported */
+    const ghostBuf = new WeakMap();
+    const ghostOf = m => {
+      let g = ghostBuf.get(m); if (g) return g;
+      const nrm = m.normals && m.normals.length === m.positions.length ? m.normals : AF.mesh.computeNormals({ positions: m.positions, indices: m.indices }).normals;
+      g = { vao: gl.createVertexArray(), bP: buf(), bN: buf(), bI: buf(), bW: buf(), vaoW: gl.createVertexArray(), n: m.indices.length, nW: 0 };
+      gl.bindVertexArray(g.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.bP); gl.bufferData(gl.ARRAY_BUFFER, toF32(m.positions), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.bN); gl.bufferData(gl.ARRAY_BUFFER, toF32(nrm), gl.STATIC_DRAW); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, 0);
+      gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.disableVertexAttribArray(3); gl.vertexAttrib4f(3, 1, 1, 1, 1);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices instanceof Uint32Array ? m.indices : Uint32Array.from(m.indices), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      g.wire = () => { if (g.nW) return; const idx = m.indices, seen = new Set(), out = [], nv = m.positions.length / 3;
+        for (let i = 0; i + 2 < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a; if (!seen.has(key)) { seen.add(key); out.push(a, b); } }
+        gl.bindVertexArray(g.vaoW); gl.bindBuffer(gl.ARRAY_BUFFER, g.bP); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(out), gl.STATIC_DRAW); gl.bindVertexArray(null); g.nW = out.length; };
+      ghostBuf.set(m, g); return g;
+    };
+    function drawGhosts(o, prepass) {
+      const pm = R.pm, u = pm.u; gl.useProgram(pm.p);
+      gl.uniformMatrix4fv(u.uVP, false, o.vp); gl.uniform1i(u.uMat, 2); gl.uniform1i(u.uFace, 0); gl.uniform1i(u.uHasUV, 0); gl.uniform1i(u.uVC, 0); gl.uniform1i(u.uBlend, 0);
+      gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light);
+      for (const it of o.ghosts) {
+        const g = ghostOf(it.mesh); gl.useProgram(pm.p); gl.uniform4f(u.uGhost, it.col[0], it.col[1], it.col[2], it.alpha); gl.bindVertexArray(g.vao);
+        if (it.alpha >= 0.99) gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+        else {
+          if (prepass) { gl.colorMask(false, false, false, false); gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); gl.colorMask(true, true, true, true); }   // nearest surface only: no muddy overlaps
+          gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0); gl.depthMask(true); gl.disable(gl.BLEND);
+        }
+        if (it.wire) { g.wire(); const pl = R.pl; gl.useProgram(pl.p); gl.uniformMatrix4fv(pl.u.uVP, false, o.vp); gl.uniform4f(pl.u.uC, it.col[0], it.col[1], it.col[2], 0.55);
+          gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.bindVertexArray(g.vaoW); gl.drawElements(gl.LINES, g.nW, gl.UNSIGNED_INT, 0); gl.disable(gl.BLEND); }
+      }
+      gl.bindVertexArray(null);
+    }
     R.setCurve = c => {
       R.nCurve = 0; if (!c || !c.points || !c.points.length) return;
       const a = new Float32Array(c.points.length * 3); c.points.forEach((q, i) => { a[i * 3] = +q[0] || 0; a[i * 3 + 1] = +q[1] || 0; a[i * 3 + 2] = +q[2] || 0; });
@@ -215,8 +257,9 @@ void main(){
     };
     /* o: { vp, eye, light, mat, tex, sub, pan, blend, twoSided, face, wire, normals, grid, gridC, gridR, gridS, axX, axZ, bg } */
     R.draw = o => {
-      const W = cv.width, H = cv.height; gl.viewport(0, 0, W, H);
-      gl.clearColor(o.bg[0], o.bg[1], o.bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const W = cv.width, H = cv.height, rc = o.rect;   // rect [x, y, w, h] (GL pixels): draw into one tile of the canvas (node thumbnail atlas)
+      if (rc) { gl.viewport(rc[0], rc[1], rc[2], rc[3]); gl.enable(gl.SCISSOR_TEST); gl.scissor(rc[0], rc[1], rc[2], rc[3]); } else gl.viewport(0, 0, W, H);
+      gl.clearColor(o.bg[0], o.bg[1], o.bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (rc) gl.disable(gl.SCISSOR_TEST);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
       const texMode = o.mat === 3 && !o.face, opaque = !texMode || o.blend === 0;
       const drawMesh = () => {
@@ -224,7 +267,7 @@ void main(){
         const pm = R.pm, u = pm.u; gl.useProgram(pm.p);
         gl.uniformMatrix4fv(u.uVP, false, o.vp); gl.uniform1i(u.uMat, o.mat); gl.uniform1i(u.uFace, o.face ? 1 : 0); gl.uniform1i(u.uHasUV, R.hasUV);
         gl.uniform4fv(u.uSub, o.sub || [1, 1, 0, 0]); gl.uniform3fv(u.uPan, o.pan || [0, 0, 0]); gl.uniform1i(u.uBlend, o.blend || 0); gl.uniform1i(u.uVC, o.vcol && R.hasCol ? 1 : 0);
-        gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light);
+        gl.uniform3fv(u.uEye, o.eye); gl.uniform3fv(u.uL, o.light); gl.uniform4f(u.uGhost, 0, 0, 0, 0);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.tex || null); gl.uniform1i(u.uTex, 0);
         if (texMode && !o.twoSided) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); }
         if (o.wire) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); }
@@ -232,6 +275,7 @@ void main(){
         gl.disable(gl.POLYGON_OFFSET_FILL); gl.disable(gl.CULL_FACE);
       };
       if (opaque) drawMesh();
+      if (o.ghosts && o.ghosts.length) drawGhosts(o, opaque);
       if (o.grid) {
         const pg = R.pg, u = pg.u; gl.useProgram(pg.p); gl.uniformMatrix4fv(u.uVP, false, o.vp);
         gl.uniform3fv(u.uC, o.gridC); gl.uniform1f(u.uR, o.gridR); gl.uniform1f(u.uS, o.gridS); gl.uniform3fv(u.uAxX, o.axX); gl.uniform3fv(u.uAxZ, o.axZ);
@@ -274,10 +318,10 @@ void main(){
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if ((i + j) % 2) { x.fillStyle = "#2c3249"; x.fillRect(i * s, j * s, s, s); }
     x.strokeStyle = "rgba(255,255,255,.12)"; x.lineWidth = 1; x.beginPath();
     for (let k = 0; k <= 32; k++) { const p = k * 32 + .5; x.moveTo(p, 0); x.lineTo(p, 1024); x.moveTo(0, p); x.lineTo(1024, p); } x.stroke();
-    x.strokeStyle = "#9a88ff"; x.lineWidth = 3; x.beginPath();
+    x.strokeStyle = window.AF.acc(); x.lineWidth = 3; x.beginPath();
     for (let k = 0; k <= n; k++) { const p = Math.min(1022.5, Math.max(1.5, k * s)); x.moveTo(p, 0); x.lineTo(p, 1024); x.moveTo(0, p); x.lineTo(1024, p); } x.stroke();
     x.font = "800 34px Manrope, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const row = n - j; x.fillStyle = i === 0 && row === 1 ? "#5fe0c4" : "#e7e9f2"; x.fillText(String.fromCharCode(65 + i) + row, i * s + s / 2, j * s + s / 2); }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const row = n - j; x.fillStyle = i === 0 && row === 1 ? "#5fe0c4" : "#ececef"; x.fillText(String.fromCharCode(65 + i) + row, i * s + s / 2, j * s + s / 2); }
     x.fillStyle = "#ff6f8a"; x.fillRect(0, 1018, 1024, 6); x.fillStyle = "#5fe0c4"; x.fillRect(0, 0, 6, 1024); // U axis red along the bottom, V axis mint on the left
     return gridCv = c;
   }
@@ -291,18 +335,18 @@ void main(){
 .mv-bar > * { pointer-events: auto; }
 .mv-bar.r2 { position: static; display: contents; }
 .mv-bar.r2[hidden] { display: none; }
-.mv-b { height: 26px; min-width: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(29,33,48,.88); backdrop-filter: blur(6px);
+.mv-b { height: 26px; min-width: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(32,32,36,.88); backdrop-filter: blur(6px);
   color: var(--muted); font-weight: 700; font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px; transition: border-color .12s, color .12s, background .12s; }
 .mv-b:hover { color: var(--fg); border-color: var(--accent-line); }
 .mv-b[aria-pressed=true] { background: var(--accent-soft); color: var(--fg); border-color: var(--accent-line); }
 .mv-b.ic { padding: 0; width: 26px; }
-.mv-bar select.mv-sel { height: 26px; padding: 0 26px 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background-color: rgba(29,33,48,.88); border: 1px solid var(--line-2); color: var(--fg); }
-.mv-num { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(29,33,48,.88); color: var(--muted); font-size: 11px; font-weight: 700; }
+.mv-bar select.mv-sel { height: 26px; padding: 0 26px 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background-color: rgba(32,32,36,.88); border: 1px solid var(--line-2); color: var(--fg); }
+.mv-num { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border-radius: 999px; border: 1px solid var(--line-2); background: rgba(32,32,36,.88); color: var(--muted); font-size: 11px; font-weight: 700; }
 .mv-num input::-webkit-outer-spin-button, .mv-num input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .mv-num input { -moz-appearance: textfield; appearance: textfield; }
 .mv-num input { width: 48px; height: 20px; padding: 1px 6px; border-radius: 999px; font-size: 11px; }
 .mv-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); max-width: calc(100% - 40px); text-align: center; padding: 9px 14px; border-radius: 12px;
-  background: rgba(22,25,34,.94); border: 1px solid var(--line-2); color: var(--muted); font-size: 12px; line-height: 1.45; pointer-events: none; z-index: 1; }
+  background: rgba(24,24,27,.94); border: 1px solid var(--line-2); color: var(--muted); font-size: 12px; line-height: 1.45; pointer-events: none; z-index: 1; }
 .mv-msg.err { border-color: rgba(255,111,138,.55); color: #ffc2cd; }
 .mv-msg b { color: var(--fg); }
 .mv-uv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; border-radius: inherit !important; box-shadow: none !important; }
@@ -504,11 +548,20 @@ void main(){
     return null;
   }
   function frameAll(silent) {
-    const b = shown.value ? boundsOf(shown.value) : null;
+    let b = shown.value ? boundsOf(shown.value) : null;
+    // a mesh that grows from nothing (Grow Along) is a point on frame 0: frame what it becomes over the animation
+    if (b && animated && Math.hypot(b.size[0], b.size[1], b.size[2]) < 2 && shown.id != null) {
+      try { const n = app.P.nodes.find(k => k.id === shown.id);
+        for (const t of [0.25, 0.5, 0.75, 0.999]) { const res = AF.evalMeshGraph({ nodes: app.P.nodes, links: app.P.links }, app.DEFS, { t, loop: app.P.meshLoop !== false });
+          const v = n && firstOut(res.values, n), bb = v && (AF.mesh.isMesh(v) || AF.mesh.isCurve(v)) ? boundsOf0(v) : null; if (bb) b = unionB(b, bb); } } catch (e) { /* keep b */ }
+    }
+    // witness meshes count too, so the character and the effect are both in view
+    if (AF.witnessList && lastEval) AF.witnessList(app.P, lastEval.values).forEach(g => { const bb = boundsOf(g.mesh); b = b ? unionB(b, bb) : bb; });
     if (b) frameCam(cam, b); else { cam.target = [0, 0, 0]; cam.dist = 300; }
     if (!silent) { cam.yaw = 0.62; cam.pitch = 0.38; }
     dirty = true;
   }
+  const unionB = (a, c) => { const mn = a.min.map((v, k) => Math.min(v, c.min[k])), mx = a.max.map((v, k) => Math.max(v, c.max[k])); return { min: mn, max: mx, size: mx.map((v, k) => v - mn[k]), center: mx.map((v, k) => (v + mn[k]) / 2) }; };
   const fmtN = n => n.toLocaleString("en-US");
   const fmtL = v => { const a = Math.abs(v); return (a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1).replace(/\.0$/, "") : v.toFixed(2).replace(/\.?0+$/, "")) || "0"; };
   function updateInfo() {
@@ -564,7 +617,7 @@ void main(){
   }
 
   /* ======================= drawing ======================= */
-  const BG = [0.058, 0.066, 0.098];
+  const BG = [0.066, 0.066, 0.074];
   const AXC = { X: [1.0, 0.36, 0.36], Y: [0.49, 0.88, 0.37], Z: [0.36, 0.55, 1.0] };
   function gridAxisColors() { // grid line along internal X (z=0) and along internal Z (x=0), colored as the Unreal axis they become
     return S.exp.front === "x" ? { axX: AXC.Y, axZ: AXC.X } : { axX: AXC.X, axZ: AXC.Y };
@@ -592,7 +645,8 @@ void main(){
     if (!cv.width || !cv.height) return;
     const m = camMatrices(cam, cv.width / cv.height), mp = matParams(R, false), b = shown.value && shown.kind !== "none" ? boundsOf(shown.value) : null;
     const rad = b ? Math.max(1, 0.5 * Math.hypot(b.size[0], b.size[1], b.size[2])) : 50;
-    R.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: S.twoSided, vcol: S.vcol, face: S.normals, wire: S.wire, quads: false, normals: S.normals, normLen: rad * 0.07, bg: BG },
+    const ghosts = AF.witnessList && lastEval ? AF.witnessList(app.P, lastEval.values) : null;
+    R.draw(Object.assign({ ghosts, vp: m.vp, eye: m.eye, light: m.light, twoSided: S.twoSided, vcol: S.vcol, face: S.normals, wire: S.wire, quads: false, normals: S.normals, normLen: rad * 0.07, bg: BG },
       mp, gridParams(cam.target, cam.dist), gridAxisColors()));
     drawGizmo(m);
   }
@@ -602,15 +656,15 @@ void main(){
     const x = gzx; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, 104, 100);
     const A = ueAxesInternal(S.exp.front), cx = 42, cy = 46, L = 25;
     const items = ["X", "Y", "Z"].map(k => ({ k, d: A[k], sx: V3.dot(A[k], m.right), sy: V3.dot(A[k], m.up), z: V3.dot(A[k], m.back) })).sort((a, b) => a.z - b.z);
-    x.fillStyle = "rgba(22,25,34,.72)"; x.beginPath(); x.arc(cx, cy, L + 11, 0, 7); x.fill();
+    x.fillStyle = "rgba(24,24,27,.72)"; x.beginPath(); x.arc(cx, cy, L + 11, 0, 7); x.fill();
     x.lineCap = "round"; x.font = "800 10.5px Manrope, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
     for (const it of items) {
       const c = AXC[it.k], col = `rgb(${c.map(v => Math.round(v * 255)).join(",")})`, ex = cx + it.sx * L, ey = cy - it.sy * L, fade = it.z < -0.2 ? 0.55 : 1;
       x.globalAlpha = 0.35; x.fillStyle = col; x.beginPath(); x.arc(cx - it.sx * L * 0.8, cy + it.sy * L * 0.8, 2.2, 0, 7); x.fill(); // negative end
       x.globalAlpha = fade; x.strokeStyle = col; x.lineWidth = 2.4; x.beginPath(); x.moveTo(cx, cy); x.lineTo(ex, ey); x.stroke();
-      x.beginPath(); x.arc(ex, ey, 7, 0, 7); x.fill(); x.fillStyle = "#0d0f16"; x.fillText(it.k, ex, ey + 0.5);
+      x.beginPath(); x.arc(ex, ey, 7, 0, 7); x.fill(); x.fillStyle = "#0e0e10"; x.fillText(it.k, ex, ey + 0.5);
     }
-    x.globalAlpha = 1; x.fillStyle = "rgba(149,156,178,.95)"; x.font = "700 9px Manrope, sans-serif"; x.textAlign = "left";
+    x.globalAlpha = 1; x.fillStyle = "rgba(155,155,163,.95)"; x.font = "700 9px Manrope, sans-serif"; x.textAlign = "left";
     x.fillText("Unreal axes", 8, 94);
   }
   function applySize() {
@@ -630,11 +684,11 @@ void main(){
     const k = mesh && [mesh.uvs, mesh.indices, tex, S.mat === "texture" ? sheet.key : "", fb && fb.cols + "x" + fb.rows, uvViewSt, W, H, window.devicePixelRatio];
     if (k && uvKey && k.every((v, i) => v === uvKey[i])) return;   // same picture as the one on screen
     uvKey = k;
-    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.fillStyle = "#0f1119"; x.fillRect(0, 0, W, H);
-    if (!mesh) { uvKey = null; x.fillStyle = "#666e85"; x.font = `${Math.round(12 * W / Math.max(1, uvCv.clientWidth))}px Manrope, sans-serif`; x.textAlign = "center"; x.fillText(shown.kind === "curve" ? "A curve has no UVs yet" : "No mesh", W / 2, H / 2); return; }
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.fillStyle = "#111113"; x.fillRect(0, 0, W, H);
+    if (!mesh) { uvKey = null; x.fillStyle = "#6c6c75"; x.font = `${Math.round(12 * W / Math.max(1, uvCv.clientWidth))}px Manrope, sans-serif`; x.textAlign = "center"; x.fillText(shown.kind === "curve" ? "A curve has no UVs yet" : "No mesh", W / 2, H / 2); return; }
     if (AF.uvView && AF.uvView.render) {
       try { x.save(); uvInfo = AF.uvView.render(x, mesh, { texture: tex, flipbook: fb, dpr: Math.min(2, window.devicePixelRatio || 1), quads: false, view: uvViewSt }); x.restore(); return; }
-      catch (e) { x.restore(); uvKey = null; console.warn("uvView.render failed, using the simple UV view", e); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#0f1119"; x.fillRect(0, 0, W, H); }
+      catch (e) { x.restore(); uvKey = null; console.warn("uvView.render failed, using the simple UV view", e); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = "#111113"; x.fillRect(0, 0, W, H); }
     }
     drawUVFallback(x, mesh, tex, fb, W, H);
   }
@@ -654,46 +708,73 @@ void main(){
   }
 
   /* ======================= node thumbnails ======================= */
-  let thumbCv = null;
+  /* v95: a node is redrawn as soon as its mesh changes (before: a scan every 400 ms, so animated meshes moved at ~2.5 fps). All thumbnails of a
+     frame are drawn side by side in one atlas canvas, read back once without waiting for the GPU (pixel buffer + fence), then put into their nodes. */
+  const TT = 160, TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
+  let thumbCv = null, RTpbos = [];
+  const thumbReads = [];
   function graphRect() { const el = app.nodeEls.values().next().value, g = el && el.closest(".graph"); return g ? g.getBoundingClientRect() : null; }
+  function finishReads() {
+    if (!RT) return true; const gl = RT.gl;
+    while (thumbReads.length && gl.clientWaitSync(thumbReads[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      const Rd = thumbReads.shift(); gl.deleteSync(Rd.fence); RTpbos.push(Rd.pbo);
+      const Wc = thumbCv.width, Hr = Rd.rows * TT, px = new Uint8Array(Wc * Hr * 4);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, Rd.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      for (const [ctx, tx, ty, W, H] of Rd.copies) {
+        if (!ctx.canvas.isConnected) continue;
+        const im = new ImageData(W, H), d = im.data, y0 = Hr - ty - H;
+        for (let r = 0; r < H; r++) { const o = ((y0 + H - 1 - r) * Wc + tx) * 4; d.set(px.subarray(o, o + W * 4), r * W * 4); }   // GL rows go up
+        ctx.putImageData(im, 0, 0);
+      }
+    }
+    return thumbReads.length < 2;
+  }
   function pumpThumbs(ts) {
-    if (thumbEvalVer !== evCount) { thumbEvalVer = evCount;   // redrawn at the next scan (<= 2.5 per second while animated)
+    if (thumbEvalVer !== evCount) { thumbEvalVer = evCount;   // a new evaluation: redraw the nodes whose result changed, now
       app.thumbCtx.forEach((ctx, id) => { const n = app.node(id), k = n && lastEval ? [firstOut(lastEval.values, n), lastEval.errors.get(id), isWait(id)] : null, o = thumbVal.get(id);
-        if (!k || !o || k[0] !== o[0] || k[1] !== o[1] || k[2] !== o[2]) { thumbDrawn.delete(id); thumbVal.set(id, k); } }); }   // same result object (memoized evaluation): keep the thumbnail
-    const scan = ts - lastThumbScan > 400; if (!scan && !thumbPending.size) return;
-    if (scan) {
+        if (!k || !o || k[0] !== o[0] || k[1] !== o[1] || k[2] !== o[2]) { thumbDrawn.delete(id); thumbVal.set(id, k); thumbPending.add(id); } }); }   // same result object (memoized evaluation): keep the thumbnail
+    if (ts - lastThumbScan > 400) {   // nodes added, scrolled into view, rebuilt
       lastThumbScan = ts;
       app.thumbCtx.forEach((ctx, id) => { const d = thumbDrawn.get(id); if (!d || d !== ctx) thumbPending.add(id); });
     }
-    if (!thumbPending.size) return;
-    const gr = graphRect(), t0 = performance.now();
+    if (!finishReads() || !thumbPending.size) return;
+    const gr = graphRect(), t0 = performance.now(), copies = [];
     for (const id of [...thumbPending]) {
+      if (copies.length >= TSLOTS) break;
       const ctx = app.thumbCtx.get(id), n = app.P.nodes.find(k => k.id === id), d = n && app.DEFS[n.type];
       if (!ctx || !d || d.domain !== "mesh") { thumbPending.delete(id); if (ctx) thumbDrawn.set(id, ctx); continue; }
       const el = app.nodeEls.get(id);
       if (gr && el) { const r = el.getBoundingClientRect(); if (r.right < gr.left || r.left > gr.right || r.bottom < gr.top || r.top > gr.bottom || !r.width) { thumbPending.delete(id); thumbDrawn.set(id, "hidden"); continue; } }
       if (ts - lastEditTs < 250) { const v = firstOut(lastEval && lastEval.values, n); if (v && v.positions && v.positions.length > 60000) continue; }   // big mesh while a value is being dragged: later
-      drawThumb(ctx, n); thumbPending.delete(id); thumbDrawn.set(id, ctx);
-      if (performance.now() - t0 > 8) break;   // time budget per frame
+      drawThumb(ctx, n, copies); thumbPending.delete(id); thumbDrawn.set(id, ctx);
+      if (performance.now() - t0 > 10) break;   // time budget per frame
+    }
+    if (copies.length && RT) {
+      const gl = RT.gl, rows = Math.ceil(copies.length / TCOLS), pbo = RTpbos.pop() || gl.createBuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, thumbCv.width * rows * TT * 4, gl.STREAM_READ);
+      gl.readPixels(0, thumbCv.height - rows * TT, thumbCv.width, rows * TT, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      thumbReads.push({ pbo, fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows }); gl.flush();
     }
   }
-  function drawThumb(ctx, n) {
-    const W = ctx.canvas.width, H = ctx.canvas.height, err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v);
-    if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = W; thumbCv.height = H; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
+  function drawThumb(ctx, n, copies) {
+    const W = Math.min(TT, ctx.canvas.width), H = Math.min(TT, ctx.canvas.height), err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v);
+    if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = TCOLS * TT; thumbCv.height = TROWS * TT; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (err || kind === "none" || !RT) {
-      ctx.fillStyle = "#0f1119"; ctx.fillRect(0, 0, W, H); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = "#111113"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.textAlign = "center"; ctx.textBaseline = "middle";
       const wait = !!err && isWait(n.id), plug = wait && /^Plug /.test(err);   // unplugged / waiting: neutral, not an error
-      ctx.fillStyle = err && !wait ? "#ff6f8a" : "#666e85"; ctx.font = `800 ${Math.round(W * 0.2)}px Manrope, sans-serif`; ctx.fillText(plug ? "+" : wait ? "…" : err ? "!" : "–", W / 2, H / 2 - W * 0.06);
+      ctx.fillStyle = err && !wait ? "#ff6f8a" : "#6c6c75"; ctx.font = `800 ${Math.round(W * 0.2)}px Manrope, sans-serif`; ctx.fillText(plug ? "+" : wait ? "…" : err ? "!" : "–", W / 2, H / 2 - W * 0.06);
       ctx.font = `600 ${Math.round(W * 0.075)}px Manrope, sans-serif`; ctx.fillText(plug ? "needs an input" : wait ? "waiting" : err ? "error" : "no output", W / 2, H / 2 + W * 0.14); return;
     }
-    if (thumbCv.width !== W || thumbCv.height !== H) { thumbCv.width = W; thumbCv.height = H; }
+    const slot = copies.length, tx = (slot % TCOLS) * TT, ty = Math.floor(slot / TCOLS) * TT;
     if (kind === "mesh") { RT.setMesh(v); RT.setCurve(null); } else { RT.setMesh(null); RT.setCurve(v); }
     const b = boundsOf(v), tc = { yaw: 0.62, pitch: 0.42, dist: 300, target: [0, 0, 0] }; frameCam(tc, b); tc.dist *= 0.92;
     const m = camMatrices(tc, W / H);
-    RT.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: true, face: false, wire: false, normals: false, bg: BG },
+    RT.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: true, face: false, wire: false, normals: false, bg: BG, rect: [tx, thumbCv.height - ty - H, W, H] },
       matParams(RT, true), gridParams(tc.target, tc.dist), gridAxisColors()));
-    ctx.drawImage(thumbCv, 0, 0, W, H);
+    copies.push([ctx, tx, ty, W, H]);
     RT.setMesh(null); RT.setCurve(null);
   }
 
@@ -800,25 +881,72 @@ void main(){
     const restMesh = Object.assign({}, m0, { positions: frames[rest].pos, normals: frames[rest].nrm, uv2 });
     const glb = buildGLB(restMesh, Object.assign({}, o, { normals: true, uvs: true, uv2: true }), base), enc = new TextEncoder(), f2 = v => (Math.round(v * 1000) / 1000).toFixed(3);
     const fps = Math.max(1, +app.P.fps || 30), dur = N / fps;
-    const notes = [`${base} - Vertex Animation Texture from Atelier Flipbook`, ``, `FILES`,
-      `- ${base}.glb: the mesh at rest (frame ${rest + 1} of ${N}). UV channel 1 holds the vertex index: U = (index + 0.5) / ${nv}.`,
-      `- ${tb}_VAT_P.png: ${nv} x ${N} px, 16-bit RGBA. Column = vertex, row = frame (top row = frame 1). RGB = offset from the rest pose in cm, Unreal axes.`,
-      `- ${tb}_VAT_N.png: ${nv} x ${N} px, 8-bit. RGB = vertex normal (Unreal axes) * 0.5 + 0.5.`, ``,
-      `OFFSET BOUNDS (cm, Unreal axes): offset = Min + RGB * (Max - Min)`,
-      `  Min = (${mn.map(f2).join(", ")})`, `  Max = (${mx.map(f2).join(", ")})`, ``,
-      `TEXTURE SETTINGS (both textures)`,
-      `  sRGB off · Filter: Nearest · Mip Gen Settings: NoMipmaps · Never Stream on · Address: Clamp`,
-      `  _VAT_P: Compression = HDR (RGBA16F) or "Uncompressed" (keeps the 16 bits; to verify per version). _VAT_N: VectorDisplacementmap (RGBA8).`, ``,
-      `MATERIAL (World Position Offset)`,
-      `  1. Frame: Time * ${fps} (fps), Floor, then Fmod by ${N} ${loop ? "(loops)" : "(or clamp to " + (N - 1) + " for a one-shot)"}. In Niagara, drive it with a Dynamic Parameter instead.`,
-      `  2. UV for the textures: U = TexCoord[1].x, V = (Frame + 0.5) / ${N}.`,
-      `  3. Texture Sample _VAT_P (Sampler Type: Linear Color) -> RGB -> Lerp(Min, Max, RGB) per channel = offset in cm (local space).`,
-      `  4. Transform Vector (Local -> World) if the mesh is rotated or scaled, then plug into World Position Offset.`,
-      `  5. Normals: Texture Sample _VAT_N -> RGB * 2 - 1 -> Transform Vector (Local -> World) -> Normal, with "Tangent Space Normal" unticked.`,
-      `  6. Raise the Bounds Scale of the mesh high enough that it is not culled when it moves.`, ``,
-      `NIAGARA`, `  Mesh Renderer with ${base}. Dynamic Parameter: Param 0 = frame (e.g. NormalizedAge * ${N}), plug it in step 1 instead of Time.`,
-      `  Duration of the animation at ${fps} fps: ${dur.toFixed(2)} s.`, ``,
-      `Axes: same as the mesh export (front faces Unreal ${o.front === "x" ? "+X" : "+Y"}, Z up). To verify in Unreal before production.`].join("\r\n") + "\r\n";
+    const pad = (v, w) => { const s = f2(v); return " ".repeat(Math.max(0, w - s.length)) + s; }, ext = k => Math.ceil(Math.max(Math.abs(mn[k]), Math.abs(mx[k])));
+    const notes = [`${base} - Vertex Animation Texture (VAT) from VFX All-in-One`, `Step-by-step tutorial: "VAT: from VFX All-in-One to Unreal".`, ``,
+      `=====================================================================`,
+      ` 1. THE VALUES TO TYPE IN UNREAL`,
+      `    (Material Instance of MM_VAT, group "VAT" - or the nodes of your own material)`,
+      `=====================================================================`,
+      `  FPS       = ${fps}            frames per second of the animation`,
+      `  NbImages  = ${N}            number of frames (rows of the textures)`,
+      `  VAT_Min   = R ${pad(mn[0], 9)}   G ${pad(mn[1], 9)}   B ${pad(mn[2], 9)}    -> Lerp A`,
+      `  VAT_Max   = R ${pad(mx[0], 9)}   G ${pad(mx[1], 9)}   B ${pad(mx[2], 9)}    -> Lerp B`,
+      `  VAT_P     = ${tb}_VAT_P   (positions)`,
+      `  VAT_N     = ${tb}_VAT_N   (normals)`,
+      `  Animation : ${N} frames at ${fps} fps = ${dur.toFixed(2)} s, ${loop ? "loops" : "one-shot (clamp the frame to " + (N - 1) + " instead of looping)"}.`,
+      `  Min / Max are in cm, Unreal axes (R = X, G = Y, B = Z). Type negative numbers as they are.`,
+      `  An axis that does not move gets -0.5 / 0.5: that is normal (a small margin so the texture stays valid).`, ``,
+      `=====================================================================`,
+      ` 2. FILES IN THIS ZIP`,
+      `=====================================================================`,
+      `  ${base}.glb         the mesh at rest (frame ${rest + 1} of ${N}), ${nv} vertices.`,
+      `                      UV channel 1 = vertex index: U = (index + 0.5) / ${nv}.`,
+      `  ${tb}_VAT_P.png     ${nv} x ${N} px, 16-bit. Column = vertex, row = frame (top row = frame 1).`,
+      `                      RGB = offset from the rest pose, remapped from [Min, Max] to [0, 1].`,
+      `  ${tb}_VAT_N.png     ${nv} x ${N} px, 8-bit. RGB = vertex normal * 0.5 + 0.5 (Unreal axes).`, ``,
+      `=====================================================================`,
+      ` 3. IMPORT SETTINGS`,
+      `=====================================================================`,
+      `  MESH (${base}.glb)`,
+      `    At import ............ Generate Lightmap UVs: OFF   (otherwise it overwrites UV channel 1)`,
+      `    Static Mesh Editor ... LOD 0 > Build Settings > Use Full Precision UVs: ON  (then Apply Changes)`,
+      `                           Nanite: OFF   (it can reorder the vertices)`,
+      `                           Positive Bounds Extension = (${ext(0)}, ${ext(1)}, ${ext(2)})`,
+      `                           Negative Bounds Extension = (${ext(0)}, ${ext(1)}, ${ext(2)})   (so it is not culled while it moves)`,
+      `  TEXTURE ${tb}_VAT_P`,
+      `    Compression Settings = HDR (RGBA16F)   sRGB = OFF   Filter = Nearest`,
+      `    Mip Gen Settings = NoMipmaps   X / Y Tiling = Clamp   Never Stream = ON`,
+      `  TEXTURE ${tb}_VAT_N`,
+      `    Compression Settings = VectorDisplacementmap (RGBA8)  - NOT Normalmap`,
+      `    sRGB = OFF   Filter = Nearest   Mip Gen Settings = NoMipmaps   X / Y Tiling = Clamp   Never Stream = ON`,
+      `  In the material, both Texture Samples: Sampler Type = Linear Color, Sampler Source = From texture asset.`, ``,
+      `=====================================================================`,
+      ` 4. THE MATERIAL (node by node)`,
+      `=====================================================================`,
+      `  Material details: Two Sided ON, Tangent Space Normal OFF.`,
+      `  a. Frame  = Floor( Frac( Time * FPS / NbImages ) * NbImages )`,
+      `  b. UV     = Append( TexCoord[Coordinate Index 1].R ,  (Frame + 0.5) / NbImages )`,
+      `  c. Offset = Transform Vector Local->World( Lerp( VAT_Min, VAT_Max, Texture Sample VAT_P (UV).RGB ) )   -> World Position Offset`,
+      `  d. Normal = VertexInterpolator( Transform Vector Local->World( Texture Sample VAT_N (UV).RGB * 2 - 1 ) )   -> Normal`,
+      `     (the VertexInterpolator makes every vertex read its own column; without it the shading steps)`,
+      `     (the Transform keeps the motion right when the actor or the particle is rotated or scaled)`,
+      `  Unlit or additive material (most slashes)? Skip d: one texture read per vertex instead of two.`, ``,
+      `=====================================================================`,
+      ` 5. NIAGARA`,
+      `=====================================================================`,
+      `  Mesh Renderer with ${base} and the material. To start each particle at frame 0:`,
+      `  Dynamic Parameter Param 0 = Normalized Age, and in the material Frame = Min( Floor( Param0 * ${N} ), ${N - 1} ) instead of a.`,
+      `  (the Min keeps the last frame when the age reaches exactly 1; the animation then plays once over the particle's life)`,
+      `  The material needs "Used with Niagara Mesh Particles" (ticked automatically when you apply it).`, ``,
+      `=====================================================================`,
+      ` 6. IT DOES NOT WORK?`,
+      `=====================================================================`,
+      `  The mesh is torn apart ........ TexCoord Coordinate Index is 0 (must be 1), or Lightmap UVs overwrote UV 1.`,
+      `  Wrong or shaky shapes ......... VAT_P not in HDR / sRGB ON / Filter not Nearest.`,
+      `  Black or odd lighting ......... VAT_N in Normalmap, Sampler Type Normal, or Tangent Space Normal ON.`,
+      `  Nothing moves ................. viewport not in Realtime (Ctrl+R), or the actor does not use the material.`,
+      `  Disappears at some angles ..... Bounds Extension too small.`,
+      `  Moves the wrong way ........... axes: front faces Unreal ${o.front === "x" ? "+X" : "+Y"}, Z up. Check the export Front setting.`].join("\r\n") + "\r\n";
     const files = [{ name: base + ".glb", data: glb }, { name: tb + "_VAT_P.png", data: await png16(nv, N, P16) }, { name: tb + "_VAT_N.png", data: await png8(nv, N, N8) }, { name: base + "_VAT.txt", data: enc.encode(notes) }];
     return { blob: zipStore(files), filename: base + "_VAT.zip", files: files.map(f => ({ name: f.name, size: f.data.length })), bounds: { min: mn, max: mx }, nv, frames: N, rest };
   }
@@ -886,8 +1014,8 @@ void main(){
   }
   function buildOBJ(m, o, base) {
     const d = prepareMesh(m, o, "obj"), L = [];
-    L.push(`# Atelier Flipbook mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
-      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : "+Z"} of this file. Triangles counter-clockwise = front.`,
+    L.push(`# VFX All-in-One mesh export`, `# Units: 1 unit = ${fnum(1 / (+o.scale || 1))} cm before the scale option (scale ${fnum(+o.scale || 1)}). Unreal reads OBJ units as centimeters.`,
+      `# Axes: ${o.up === "z" ? "Z-up" : "Y-up"} right-handed, front of the mesh along ${o.front === "x" ? "+X" : o.up === "z" ? "-Y" : "+Z"} of this file.${o.up === "z" ? " Written for Unreal 5 (Interchange reads OBJ as Z-up: file (x, y, z) -> Unreal (x, -y, z))." : " Y-up: for Blender / Maya; Unreal 5 would import it lying down."} Triangles counter-clockwise = front.`,
       `# ${d.nv} vertices, ${d.idx.length / 3} triangles`);
     if (o.mtl) L.push(`mtllib ${base}.mtl`);
     L.push(`o ${base}`);
@@ -918,7 +1046,7 @@ void main(){
   }
   function buildMTL(base) {
     const mat = "M_" + base.replace(/^SM_/, "");
-    return `# Atelier Flipbook material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
+    return `# VFX All-in-One material (placeholder: build the real material in Unreal)\nnewmtl ${mat}\nKa 0 0 0\nKd 0.8 0.8 0.8\nKs 0 0 0\nNs 10\nd 1\nillum 1\n`;
   }
   function buildGLB(m, o, base) {
     const d = weld(prepareMesh(m, o, "gltf")), views = [], accessors = [], chunks = []; let off = 0;
@@ -940,7 +1068,7 @@ void main(){
     const indices = add(ind, 34963, small ? 5123 : 5125, "SCALAR", d.idx.length);
     const bin = new Uint8Array(off); chunks.forEach(([o2, b]) => bin.set(b, o2));
     const json = {
-      asset: { version: "2.0", generator: "Atelier Flipbook" },
+      asset: { version: "2.0", generator: "VFX All-in-One" },
       scene: 0, scenes: [{ name: base, nodes: [0] }], nodes: [{ name: base, mesh: 0 }],
       meshes: [{ name: base, primitives: [{ attributes, indices, material: 0, mode: 4 }] }],
       materials: [{ name: "M_" + base.replace(/^SM_/, ""), doubleSided: false, pbrMetallicRoughness: { baseColorFactor: [0.8, 0.8, 0.8, 1], metallicFactor: 0, roughnessFactor: 1 } }],
@@ -954,13 +1082,15 @@ void main(){
     const bo = 20 + js.length; dv.setUint32(bo, bin.length, true); dv.setUint32(bo + 4, 0x004E4942, true); out.set(bin, bo + 8);
     return out;
   }
-  function exportNotes(o, base, hasObj, hasGlb) {
+  function exportNotes(o, base, hasObj, hasGlb, hasFbx, nParts) {
     const front = o.front === "x" ? "+X (Unreal forward)" : "+Y";
-    return [`${base} - exported from Atelier Flipbook`, ``,
+    return [`${base} - exported from VFX All-in-One`, ``,
       `WHAT IS IN THE FILES`,
+      nParts ? `- ${nParts} separate pieces, one file each: ${base}_01 to ${base}_${String(nParts).padStart(2, "0")}. Pivot of each file: ${o.pivot === "keep" ? "kept where the piece is in the scene" : o.pivot === "bottom" ? "middle of the piece, resting on Z = 0" : "centre of the piece (it spins around itself as a Niagara mesh particle)"}. In Niagara, put them all in the Mesh Renderer's Meshes list and pick one per particle (Mesh Index, random).` : null,
+      hasFbx ? `- ${nParts ? "Each " : base}.fbx: FBX 7.4 binary, Y-up right-handed (Maya style, the FBX default), 1 unit = 1 cm (x ${fnum(+o.scale || 1)}). Normals per corner, UVs (origin bottom-left, FBX standard)${o.uv2 ? ", UV 2" : ""}${o.colors ? ", vertex colors" : ""}, one material slot M_<name>. Unreal and Blender convert the axes on import, like the .glb.` : null,
       hasGlb ? `- ${base}.glb: glTF 2.0 binary. glTF is always Y-up, right-handed, in meters (the spec), so positions are cm x ${fnum(+o.scale || 1)} / 100. UV V is flipped to the glTF top-left origin.` : null,
       hasObj ? `- ${base}.obj${o.mtl ? " + .mtl" : ""}: ${o.up === "z" ? "Z-up" : "Y-up"}, right-handed, 1 unit = 1 cm (x ${fnum(+o.scale || 1)}). UV origin bottom-left (OBJ standard).` : null,
-      `- The side of the mesh that faces you in the Atelier Flipbook editor is written to face ${front} once in Unreal (Z up).`,
+      `- The side of the mesh that faces you in the VFX All-in-One editor is written to face ${front} once in Unreal (Z up).`,
       `- UVs: the editor uses a bottom-left origin. OBJ keeps it (OBJ standard); in the .glb, V is written as 1 - V (glTF top-left origin). Unreal flips each format to its own top-left convention on import, so the texture lands as shown here (to verify).`,
       hasGlb ? `- .glb extras: second UV channel as TEXCOORD_1 (Unreal UV channel 1) and vertex colors as COLOR_0 (RGBA float, linear) when the mesh has them.` : null,
       hasObj ? `- The .obj has no vertex colors and no second UV channel (OBJ cannot carry them reliably): use the .glb for those.` : null,
@@ -968,15 +1098,17 @@ void main(){
       hasGlb ? `- Vertices: identical vertices are merged in the .glb, but glTF needs a separate vertex wherever the UVs or normals change (UV seam, center of a polar disc). Blender: tick "Merge Vertices" in the glTF import options (to verify on your version), or use the .obj. Unreal treats them as one surface either way.` : null,
       `- Triangles: counter-clockwise = front face${o.flip ? " (faces flipped at export: winding and normals reversed)" : ""}. Normals: ${o.normals ? "included" : "not included"}. UVs: ${o.uvs ? "included" : "not included"}.`,
       ``, `IMPORT INTO UNREAL ENGINE 5`,
-      `1. Drag the ${hasGlb ? ".glb" : ".obj"} file into the Content Browser (or Import). It becomes a Static Mesh.`,
-      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (to verify on your version).`,
+      `1. Drag the ${hasFbx ? ".fbx" : hasGlb ? ".glb" : ".obj"} file${nParts ? "s" : ""} into the Content Browser (or Import). Each becomes a Static Mesh.${hasFbx ? " FBX dialog: Import Uniform Scale 1, Convert Scene on, Force Front XAxis off, Normal Import Method = Import Normals, Combine Meshes on." : ""}`,
+      `2. Keep Import Uniform Scale = 1. Unreal converts glTF meters to centimeters by itself (checked on UE 5.8).`,
       `3. Keep the file's normals: legacy FBX dialog "Normal Import Method = Import Normals"; Interchange: leave "Recompute Normals" off (option names to verify per version).`,
-      `4. Up axis: Unreal converts Y-up files to Z-up on import (to verify for OBJ with Interchange). If the mesh lies on its back, set Import Rotation X = 90 or re-export OBJ with the other Up axis.`,
+      `4. Axes: leave Import Rotation at 0. Checked on UE 5.8 (Interchange, default options): the .glb lands Z-up with the front where you chose it${hasObj ? (o.up === "z" ? ", and so does the .obj (OBJ axes = Unreal)" : ". The .obj was written Y-up for Blender / Maya: Unreal 5 reads OBJ as Z-up, so it would come in lying down; re-export with OBJ axes = Unreal for Unreal") : ""}.`,
       `5. For VFX: use it in Niagara (Mesh Renderer) or on a Static Mesh Actor; for a flipbook material use the Flipbook node or Particle SubUV with the same columns x rows.`
     ].filter(l => l != null).join("\r\n") + "\r\n";
   }
   function meshBaseName() {
-    let b = ""; try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
+    const clean = t => (t + "").replace(/\([^)]*\)/g, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    let b = app.P.meshName ? clean(app.P.meshName) : "";   // the mesh example loaded last (Butterfly, Slash…) names the export, not the project
+    if (!b) try { b = app.fileBase().replace(/^T_/, "").replace(/_\d+x\d+$/, ""); } catch (e) {}
     if (!b) b = ((app.P.name || "Mesh") + "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
     return "SM_" + (b || "Mesh");
   }
@@ -995,12 +1127,33 @@ void main(){
   function buildExport(o) {
     const r = outputMesh(); if (r.err) throw new Error(r.err);
     const base = (o.name || meshBaseName()).replace(/[^A-Za-z0-9_\-]+/g, "_").slice(0, 64) || "SM_Mesh", files = [], enc = new TextEncoder();
-    const wantObj = o.fmt === "obj" || o.fmt === "both", wantGlb = o.fmt === "glb" || o.fmt === "both";
-    if (wantGlb) files.push({ name: base + ".glb", data: buildGLB(r.mesh, o, base) });
-    if (wantObj) { const ob = buildOBJ(r.mesh, o, base); if (!ob.nf) throw new Error(FLAT_MSG); files.push({ name: base + ".obj", data: enc.encode(ob.obj) }); if (o.mtl) files.push({ name: base + ".mtl", data: enc.encode(buildMTL(base)) }); }
-    files.push({ name: "README_Unreal.txt", data: enc.encode(exportNotes(o, base, wantObj, wantGlb)) });
-    if (AF.unreal && AF.unreal.meshFiles) try { AF.unreal.meshFiles({ base, o, mesh: r.mesh, wantObj, wantGlb }).forEach(f => files.push(f)); } catch (e) { console.warn("unreal mesh sheet", e); }
+    const wantObj = o.fmt === "obj" || o.fmt === "both", wantGlb = o.fmt === "glb" || o.fmt === "both", wantFbx = o.fmt === "fbx";
+    const parts = o.split ? meshParts(r.mesh) : null, list = parts ? parts.map((q, i) => ({ m: subMesh(r.mesh, q, o.pivot), name: base + "_" + String(i + 1).padStart(2, "0") })) : [{ m: r.mesh, name: base }];
+    for (const it of list) {
+      if (wantFbx) files.push({ name: it.name + ".fbx", data: AF.fbx.build(prepareMesh(it.m, o, "fbx"), it.name).data });
+      if (wantGlb) files.push({ name: it.name + ".glb", data: buildGLB(it.m, o, it.name) });
+      if (wantObj) { const ob = buildOBJ(it.m, o, it.name); if (!ob.nf) throw new Error(FLAT_MSG); files.push({ name: it.name + ".obj", data: enc.encode(ob.obj) }); if (o.mtl) files.push({ name: it.name + ".mtl", data: enc.encode(buildMTL(it.name)) }); }
+    }
+    files.push({ name: "README_Unreal.txt", data: enc.encode(exportNotes(o, base, wantObj, wantGlb, wantFbx, parts ? list.length : 0)) });
+    if (AF.unreal && AF.unreal.meshFiles) try { AF.unreal.meshFiles({ base, o, mesh: r.mesh, wantObj, wantGlb, files: files.filter(f => /\.(fbx|glb|obj)$/.test(f.name)).map(f => f.name) }).forEach(f => files.push(f)); } catch (e) { console.warn("unreal mesh sheet", e); }
     return { blob: zipStore(files), filename: base + ".zip", files: files.map(f => ({ name: f.name, size: f.data.length })) };
+  }
+  /* v98: separate pieces of the mesh (Merge inputs, Debris chunks), checked: each one a range of vertices and of indices using only its own vertices */
+  function meshParts(m) {
+    const ps = m.parts; if (!Array.isArray(ps) || ps.length < 2) return null;
+    const nv = m.positions.length / 3, I = m.indices;
+    for (const q of ps) { if (!(q.v0 >= 0 && q.nv > 0 && q.v0 + q.nv <= nv && q.i0 >= 0 && q.ni > 0 && q.i0 + q.ni <= I.length && q.ni % 3 === 0)) return null;
+      for (let k = q.i0; k < q.i0 + q.ni; k++) if (I[k] < q.v0 || I[k] >= q.v0 + q.nv) return null; }
+    return ps;
+  }
+  /* one piece as its own mesh; pivot: "center" (middle of its bounds: spins well as a Niagara mesh particle), "bottom" (middle, on Z = 0), "keep" (where it is) */
+  function subMesh(m, q, pivot) {
+    const sl = (a, n) => a ? a.slice(q.v0 * n, (q.v0 + q.nv) * n) : a;
+    const o = { positions: sl(m.positions, 3), normals: sl(m.normals, 3), uvs: sl(m.uvs, 2), indices: Uint32Array.from(m.indices.subarray(q.i0, q.i0 + q.ni), v => v - q.v0) };
+    if (m.uv2) o.uv2 = sl(m.uv2, 2); if (m.colors) o.colors = sl(m.colors, 4);
+    if (pivot !== "keep") { const b = AF.mesh.bounds(o), c = b.center, y = pivot === "bottom" ? b.min[1] : c[1], P = o.positions;
+      for (let i = 0; i < P.length; i += 3) { P[i] -= c[0]; P[i + 1] -= y; P[i + 2] -= c[2]; } }
+    return o;
   }
   function exportDialog() {
     if (!app) return;
@@ -1010,10 +1163,12 @@ void main(){
     const md = $c("div", "modal mv-modal"); md.setAttribute("role", "dialog"); md.setAttribute("aria-label", "Export mesh");
     md.innerHTML = `<div class="box"><b style="font-size:15px">Export mesh for Unreal (.zip)</b>
       <div class="row wide" data-tip="Asset name. Unreal's convention for static meshes is the SM_ prefix. Letters, digits and _ only."><label for="mvName">File name</label><input type="text" id="mvName" spellcheck="false"></div>
-      <div class="row wide" data-tip="glTF binary (.glb) carries normals and UVs with exact units (meters, converted by Unreal). OBJ is the most universal. Both are packed in one .zip."><label for="mvFmt">Format</label><select id="mvFmt"><option value="both">GLB + OBJ</option><option value="glb">glTF binary (.glb)</option><option value="obj">OBJ</option></select></div>
+      <div class="row wide" data-tip="glTF binary (.glb) carries normals and UVs with exact units (meters, converted by Unreal). OBJ is the most universal. FBX: Unreal's classic format, in cm, with normals, UVs, UV 2 and vertex colors. Everything is packed in one .zip."><label for="mvFmt">Format</label><select id="mvFmt"><option value="both">GLB + OBJ</option><option value="glb">glTF binary (.glb)</option><option value="obj">OBJ</option><option value="fbx">FBX (binary)</option></select></div>
+      <div class="row wide" id="mvSplitRow" data-tip="This mesh is made of separate pieces (Debris chunks, or the inputs of a Merge). On: one file per piece (SM_Name_01, _02…) in the .zip, each with its own pivot, ready to be several meshes of a Niagara Mesh Renderer. Off: one single mesh."><label for="mvSplit">Pieces</label><select id="mvSplit"><option value="1">One file per piece</option><option value="0">One single mesh</option></select></div>
+      <div class="row wide" id="mvPivotRow" data-tip="Origin of each piece's file. Centre: the middle of the piece (it spins around itself as a Niagara mesh particle). Bottom: middle, resting on Z = 0. Keep: the piece stays where it is in the scene."><label for="mvPivot">Piece pivot</label><select id="mvPivot"><option value="center">Centre of the piece</option><option value="bottom">Bottom of the piece (Z = 0)</option><option value="keep">Keep its place</option></select></div>
       <div class="row wide" data-tip="Size multiplier. 1 = keep the sizes shown here (1 unit = 1 cm, like Unreal). 0.5 makes it half as big."><label for="mvScale">Scale</label><input type="number" id="mvScale" min="0.001" max="1000" step="0.1"></div>
       <div class="row wide" data-tip="Which Unreal direction the side facing you here should point to. +X is Unreal's forward axis (what most Blueprints and Niagara mesh orientation expect). +Y is what Blender files give by default."><label for="mvFront">Front faces</label><select id="mvFront"><option value="x">Unreal +X (forward)</option><option value="y">Unreal +Y</option></select></div>
-      <div class="row wide" data-tip="OBJ only (glTF is always Y-up). Y-up is the OBJ convention and Unreal turns it Z-up on import. Pick Z-up only if your mesh comes in lying down (to verify per Unreal version)."><label for="mvUp">OBJ up axis</label><select id="mvUp"><option value="y">Y-up (standard)</option><option value="z">Z-up</option></select></div>
+      <div class="row wide" data-tip="OBJ only (the .glb is always right, Unreal converts glTF by itself). Unreal 5 reads an OBJ as Z-up (checked on UE 5.8 Interchange: file (x, y, z) becomes Unreal (x, -y, z)), so keep Unreal for Unreal. Pick Blender / Y-up only for tools that read OBJ as Y-up (Blender default, Maya)."><label for="mvUp">OBJ axes</label><select id="mvUp"><option value="z">Unreal (Z-up)</option><option value="y">Blender / Y-up</option></select></div>
       <div class="checks">
         <label class="check" data-tip="Write the vertex normals so Unreal keeps the shading you see here (smooth or hard edges)."><input type="checkbox" id="mvN"> Normals</label>
         <label class="check" data-tip="Write the UVs (texture coordinates). Needed for any texture or flipbook on the mesh."><input type="checkbox" id="mvUV"> UVs</label>
@@ -1023,28 +1178,29 @@ void main(){
         <label class="check" data-tip="Reverse every triangle (winding and normals). Use it only if the mesh shows red (back) faces where you expect the front."><input type="checkbox" id="mvFlip"> Flip faces</label>
       </div>
       <p class="hint" id="mvInfo"></p>
-      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> exports frame ${(app.frame | 0) + 1} as a static mesh.` : "Exports a static mesh."} Animation export (VAT) coming later.</p>
+      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> <b>Export .zip</b> freezes frame ${(app.frame | 0) + 1} as a static mesh; <b>Export VAT</b> keeps the whole animation (mesh + 2 textures + a .txt with the values to type in Unreal).` : "Exports a static mesh. Animate a setting (◆) to unlock the VAT export."}</p>
       <div class="ue"><b>Import into Unreal</b><ol>
-        <li>Unzip, then drag the <code>.glb</code> (or <code>.obj</code>) into the Content Browser. It becomes a Static Mesh.</li>
+        <li>Unzip, then drag the <code>.glb</code> (or <code>.fbx</code>, <code>.obj</code>) into the Content Browser. It becomes a Static Mesh (one per piece when the pieces are split).</li>
         <li>Keep <code>Import Uniform Scale</code> at 1: sizes come in in centimeters.</li>
         <li>Keep the file's normals (do not recompute them).</li>
         <li>UVs are converted to each format's origin (OBJ bottom-left, glTF top-left), so textures land as shown here (to verify).</li>
-        <li>Up and front are already converted (Z-up). If it comes in lying down, use <code>Import Rotation</code> X = 90 (to verify per version).</li>
+        <li>Up and front are already converted: Z up, front toward the Front setting (checked in UE 5.8 for the .glb and the .obj with OBJ axes = Unreal). Leave <code>Import Rotation</code> at 0.</li>
         <li>Red faces here = back faces: make the material <code>Two Sided</code> or tick Flip faces.</li></ol></div>
       <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button>${animated ? `<button class="btn" id="mvVat" data-tip="Vertex Animation Texture: plays this animated mesh in Unreal without a skeleton (Niagara mesh particles, props). Exports the mesh at rest + a 16-bit position texture and a normal texture (one column per vertex, one row per frame of the timeline) + the material recipe. Uses the scale and front settings above.">Export VAT (.zip)</button>` : ""}<button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
     document.body.appendChild(md);
     const q = s => md.querySelector(s);
-    q("#mvName").value = meshBaseName(); q("#mvFmt").value = o.fmt; q("#mvScale").value = o.scale; q("#mvFront").value = o.front; q("#mvUp").value = o.up;
+    q("#mvName").value = meshBaseName(); q("#mvFmt").value = o.fmt; q("#mvScale").value = o.scale; q("#mvFront").value = o.front; q("#mvUp").value = o.up; q("#mvSplit").value = o.split === false ? "0" : "1"; q("#mvPivot").value = o.pivot || "center";
     q("#mvN").checked = o.normals; q("#mvUV").checked = o.uvs; q("#mvMtl").checked = o.mtl; q("#mvFlip").checked = o.flip; q("#mvCol").checked = o.colors; q("#mvUV2").checked = o.uv2;
     const hasCol = !!(m.colors && m.colors.length), hasUV2 = !!(m.uv2 && m.uv2.length);
     const read = () => { o.fmt = q("#mvFmt").value; o.scale = Math.max(0.001, Math.min(1000, parseFloat(q("#mvScale").value) || 1)); o.front = q("#mvFront").value; o.up = q("#mvUp").value;
-      o.normals = q("#mvN").checked; o.uvs = q("#mvUV").checked; o.mtl = q("#mvMtl").checked; o.flip = q("#mvFlip").checked; o.colors = q("#mvCol").checked; o.uv2 = q("#mvUV2").checked; };
+      o.normals = q("#mvN").checked; o.uvs = q("#mvUV").checked; o.mtl = q("#mvMtl").checked; o.flip = q("#mvFlip").checked; o.colors = q("#mvCol").checked; o.uv2 = q("#mvUV2").checked; o.split = q("#mvSplit").value === "1"; o.pivot = q("#mvPivot").value; };
     const upd = () => {
-      read(); const hasObj = o.fmt !== "glb";
+      read(); const hasObj = o.fmt === "obj" || o.fmt === "both", nParts = (meshParts(m) || []).length;
+      q("#mvSplitRow").hidden = !nParts; q("#mvPivotRow").hidden = !nParts || !o.split;
       q("#mvUp").closest(".row").hidden = !hasObj; q("#mvMtl").closest("label").hidden = !hasObj;
       q("#mvCol").closest("label").hidden = !hasCol || o.fmt === "obj"; q("#mvUV2").closest("label").hidden = !hasUV2 || o.fmt === "obj";
       const s = ueSize(b, o.front).map(v => v * o.scale);
-      q("#mvInfo").innerHTML = `<b>${fmtN(m.indices.length / 3)}</b> triangles · <b>${fmtN(m.positions.length / 3)}</b> vertices · size in Unreal <b>X ${fmtL(s[0])} × Y ${fmtL(s[1])} × Z ${fmtL(s[2])} cm</b>` + (m.uvs ? "" : " · <b>no UVs</b> in this mesh") + ((hasCol || hasUV2) && hasObj ? ` · the .obj leaves out the ${[hasCol && "vertex colors", hasUV2 && "UV 2"].filter(Boolean).join(" and ")} (OBJ cannot carry them): use the .glb` : "") + (previewId != null ? " · exports the Mesh Output, not the previewed node" : "");
+      q("#mvInfo").innerHTML = `<b>${fmtN(m.indices.length / 3)}</b> triangles · <b>${fmtN(m.positions.length / 3)}</b> vertices · size in Unreal <b>X ${fmtL(s[0])} × Y ${fmtL(s[1])} × Z ${fmtL(s[2])} cm</b>` + (m.uvs ? "" : " · <b>no UVs</b> in this mesh") + ((hasCol || hasUV2) && hasObj ? ` · the .obj leaves out the ${[hasCol && "vertex colors", hasUV2 && "UV 2"].filter(Boolean).join(" and ")} (OBJ cannot carry them): use the .glb` : "") + (previewId != null ? " · exports the Mesh Output, not the previewed node" : "") + (nParts && o.split ? ` · <b>${nParts} pieces</b>: one file each` : "");
     };
     md.querySelectorAll("input,select").forEach(e => e.addEventListener("input", upd)); upd();
     const close = () => md.remove();

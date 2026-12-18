@@ -1,8 +1,94 @@
-# Atelier Flipbook
+# VFX All-in-One
+
+*(anciennement « Atelier Flipbook »)*
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour octet de l'artefact publié.
+Ce dépôt contient la **version 103** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v103 : listes déroulantes lisibles (17 décembre 2026)
+
+- Sous Windows, la liste « Load an example… » (et toutes les listes) s'ouvrait en blanc avec un texte blanc. Les listes ont maintenant un fond sombre opaque, texte blanc, choix courant en or.
+
+## Nouveautés v102 : vrai plein écran et graphe redimensionnable (17 décembre 2026)
+
+- Le bouton ⤢ d'une vue (3D, UV, résultat, planche) l'ouvre sur tout l'écran (avant, elle restait bloquée dans sa colonne). Échap ou clic autour pour revenir.
+- Le bord entre le graphe et la colonne de droite se tire à la souris : graphe plus grand ou plus petit (la largeur est gardée). Double-clic : taille par défaut.
+
+## Nouveautés v101 : DA « Noir » (17 décembre 2026)
+
+- Noir profond, texte blanc, accent or champagne, police Inter (incluse dans l'exe), boutons en pilule, menus et panneau de réglages en verre fumé.
+- Réorganisation : les réglages de la planche (Grid, Frame, Type, Smoothing) passent au-dessus de l'aperçu ; + Node / Frame all / Map / Shortcuts deviennent une barre flottante centrée en haut du graphe ; la barre de titre ne garde que le logo, les exemples et les actions.
+- Accueil : grand titre, cartes noires au liseré or ; l'animation Texture est un shader WebGL2 en pleine résolution (plus de pixels).
+- Le nœud Fluid Sim (simulation de fumée / feu, `fx-fluid.js`) et ses 6 exemples sont retirés, à la demande de Julien. Un ancien projet qui en contient s'ouvre quand même : le nœud est simplement ignoré.
+
+## Nouveautés v100 : DA « Frost » (17 décembre 2026)
+
+- D'après la référence de Julien : gris argent graphite, nœuds en verre dépoli (dégradé gris clair, reflet en haut), fils argentés, grille fine, accent bleu glacé, bouton Export clair.
+- Barre verticale à gauche, icône au-dessus du nom : Flipbook, Texture, Mesh (chaque espace garde sa couleur, orange, bleu ou vert, sur son icône et sur l'accueil), puis Library et Keys.
+- Titre « VFX / All-in-One » et logo cube argent (aussi l'icône de l'exe).
+
+## Nouveautés v99 : nouvelle DA « Forge » (17 décembre 2026)
+
+- Interface graphite neutre (façon DaVinci Resolve / Blender) à la place du lavande : panneaux plats, bordures fines, petits arrondis, grille du graphe en points.
+- Une couleur par espace de travail : **Flipbook orange**, **Texture bleu**, **Mesh vert**. La couleur d'accent (boutons, sélection, curseurs, courbes) glisse vers celle de l'onglet actif ; l'onglet actif a un indicateur qui coulisse.
+- Nouveau logo : un cube dont les trois faces sont les trois espaces (aussi l'icône de l'exe).
+- Nouvel écran d'accueil : seulement trois grandes cartes animées en direct (planche de flammes, bruit qui coule, ruban en fil de fer), touches 1 / 2 / 3, survol qui agrandit la carte. Les exemples restent dans la Library (Maj+L).
+- Petites animations partout : entrée des panneaux, menus qui apparaissent, reflet sur Export, nœud sélectionné qui brille. Désactivées si le système demande moins d'animations.
+
+## Nouveautés v98 : export FBX, un fichier par morceau (14 décembre 2026)
+
+- Export Mesh : nouveau format **FBX (binaire 7.4)**, en cm, avec normales, UV, UV 2, couleurs de sommets et un slot de matériau (module `mesh-fbx.js`).
+- Quand le mesh est fait de plusieurs morceaux (les chunks de Debris Burst / Pile, ou les entrées d'un Merge), le dialogue propose **Pieces : One file per piece** : le .zip contient un fichier par morceau (SM_Nom_01, _02…), chacun avec son pivot (centre du morceau, bas du morceau ou position gardée). Pratique pour la liste Meshes d'un Mesh Renderer Niagara. Marche aussi en GLB et OBJ.
+- Vérifié par `tests/fbx-export.js` + `tests/fbx-check.py` : chaque .fbx est lu par ufbx et Blender 5.3 et atterrit exactement comme le .glb (même taille, place et orientation, mêmes UV, normales et couleurs). Les axes du .glb ont été vérifiés dans UE 5.8.
+
+## Nouveautés v97 : débris de pierre, de neige et de glace dans l'onglet Mesh (14 décembre 2026)
+
+- Nouvelle catégorie **Debris** (module `mesh-debris.js`), deux nodes :
+  - **Debris Chunk (stone / snow / ice)** : un seul morceau, pour les particules mesh de Niagara. Pierre : un bloc taillé par des plans au hasard, comme un morceau de roche fracturée (grandes faces plates, peu de triangles). Neige : une motte molle et bosselée, avec des côtés tassés aux bords arrondis. Glace : un éclat hexagonal allongé, pointu aux deux bouts. Proportions en axes Unreal (Length X, Width Y, Height Z), Seed pour une autre variante, pivot au centre (rotation propre) ou en bas (posé sur Z = 0).
+  - **Debris Burst / Pile** : beaucoup de morceaux d'un coup. Burst = gerbe animée : les morceaux partent du point d'impact dans un cône (Direction en axes Unreal, Spread), retombent avec la gravité (réglée par Height et Air time), rebondissent, tournent, puis restent au sol, rétrécissent (neige qui fond) ou s'enfoncent. Mêmes sommets à chaque image, donc Export > Export VAT. Pile = tas posé au sol (les morceaux s'empilent). Row = toutes les variantes côte à côte le long de Y pour en choisir une. On peut brancher son propre mesh dans Chunk.
+- Toutes les sorties ont des normales, des UV projetées en boîte (en cm, comme un World Aligned Texture : rien ne s'étire) et des couleurs de sommets : R = valeur au hasard par morceau, G = numéro du morceau (0 à 1), B = faces tournées vers le haut (pour mettre de la neige sur les pierres dans le matériau).
+- 7 exemples dans la Library : Rock debris burst (VAT), Snow impact debris (VAT), Ice shards burst (VAT), Rubble pile, Rock chunk, Snow clump, Debris variations (row). Test : `atelier-flipbook/tests/debris-check.js` (faces vers l'extérieur, taille, axes Unreal, jamais sous le sol, mêmes sommets à chaque image).
+
+## Nouveautés v96 : courbes Profile et Tip shape réparées (12 décembre 2026)
+
+- Dans Travelling Bulge (Profile) et Grow Along (Tip shape), une clé ajoutée ou déplacée ne modifiait ni la courbe affichée ni le mesh : la courbe était gardée en cache par tableau, et l'éditeur modifiait le tableau sur place. L'éditeur crée maintenant un nouveau tableau à chaque modification : la courbe passe par les clés, et le mesh suit. Test : `atelier-flipbook/tests/profile-curve-check.js`.
+
+## Nouveautés v95 : aperçus des nodes Mesh fluides (12 décembre 2026)
+
+- Les vignettes des nodes du graphe Mesh n'étaient redessinées que tous les 400 ms (environ 2,5 images par seconde) dès que le mesh était animé. Maintenant une vignette est redessinée dès que son mesh change, toutes les vignettes d'une image sont rendues ensemble dans un atlas et relues en une fois sans bloquer (comme les vignettes texture depuis la v94). Mesuré : 2,4 → 22 images par seconde par node (rendu logiciel, exemple « Pipe with water bulge »).
+
+## Nouveautés v94 : aperçus des nodes en temps réel, Library prête dès l'ouverture (12 décembre 2026)
+
+- **Vignettes des nodes** : avant, chaque vignette animée était recopiée du GPU vers sa case une par une, avec une attente à chaque copie, et pas plus de 15 fois par seconde : sur un grand graphe, les aperçus sautaient des images. Maintenant toutes les vignettes d'une image sont dessinées ensemble dans un atlas, relues en une seule fois sans faire attendre l'interface (pixel buffer + fence), et suivent chaque image de la lecture, comme l'aperçu principal.
+- **Library (Maj+L)** : le nouveau fichier `lib-thumbs.js` contient une miniature de chaque exemple (122, onglets Flipbook, Texture et Mesh) : elles s'affichent dès l'ouverture. Générées par `atelier-flipbook/tests/make-lib-thumbs.js` puis `tests/pack-lib-thumbs.py` (à relancer quand des exemples s'ajoutent).
+
+## Nouveautés v93 : Curve Editor réparé, variations contrôlées dans l'atlas aléatoire (12 décembre 2026)
+
+- **Curve Editor (bouton ⤢)** : dans l'application Windows, le double-clic et le clic molette n'ajoutaient aucune clé (la vue n'était initialisée qu'à l'image suivante, qui n'arrivait pas toujours). Corrigé et testé dans l'exe (`atelier-flipbook/tests/curve-editor-electron.js`).
+- Nouveau bouton **+ Key** (touche K) : clé à l'image courante. Nouvel outil **✎ Draw** (touche D) : on dessine la courbe à main levée, des clés sont posées le long du trait.
+- Les boutons Auto / User / Break / Flat / Linear / Constant marchent toujours : sur les clés sélectionnées, ou sur toutes les clés si aucune ne l'est.
+- Ligne **Curves of this node** : passer d'une courbe du node à l'autre sans fermer l'éditeur ; un paramètre pas encore animé s'anime au clic.
+- **Atlas aléatoire** : bouton **±** devant chaque réglage d'un node (onglets Flipbook et Texture, Type = Random atlas). On choisit Min, Max et la façon de répartir les valeurs (au hasard, régulier dans l'ordre des cases, régulier mélangé). Chaque case de l'atlas prend sa propre valeur. La liste des réglages qui varient est dans le panneau de sortie, section Random atlas. Test : `atelier-flipbook/tests/atlas-vary-check.js`.
+
+## Nouveautés v92 : croissance, bulle qui voyage, mesh témoin, Skew (12 décembre 2026)
+
+Nouveau module `mesh-grow.js` (tests : `atelier-flipbook/tests/grow-check.js`).
+
+- **Skew UV** (graphe texture, catégorie Coordinates) : cisaille les UV. Skew X positif = le haut du motif penche vers la droite (+X), Skew Y positif = le côté droit monte. Entrée Strength pour moduler.
+- **UV Skew** (onglet Mesh, catégorie UV) : la même chose sur les UV du mesh (canal 0 ou 1).
+- **Travelling Bulge (scale wave)** : un gonflement (ou un pincement) qui parcourt le mesh, comme une boule d'eau dans un tuyau. Seule la section sous la bulle est mise à l'échelle autour de son centre. Profil dessiné dans un éditeur de courbe façon Unreal (bouton ⤢). Se déplace tout seul (Cycles, boucle propre) ou par la Position animée au chronomètre.
+- **Grow Along (vines / roots)** : fait pousser un mesh le long de sa longueur. Au-delà de la pointe, le mesh est écrasé dans la pointe, et la pointe est effilée par la courbe Tip shape. Modes : pousser, pousser puis rentrer, pousser puis lâcher (la base se retire), serpent qui voyage, manuel (Head / Tail). Option « Thicken behind » pour que la liane s'épaississe derrière la pointe.
+- Les deux nœuds gardent le même nombre de sommets à chaque image : **Export VAT** fonctionne directement. « Along » : la courbe branchée sur Path (exact sur un Sweep de cette courbe), l'U des UV, ou un axe Unreal.
+- **Vine Wrap (curve around)** : une racine qui rampe au sol puis monte en spirale organique autour d'un point (un personnage). **Curve Noise (organic)** : rend n'importe quelle courbe organique.
+- **Witness Mesh (reference)**, nouvelle catégorie Scene : mannequin 180 cm tourné vers +X, capsule de Character, cube 100 cm, sphère, mesh branché ou fichier OBJ / GLB importé. Affiché en fantôme dans la vue 3D, jamais exporté.
+- Exemples : « Pipe with water bulge (VAT) », « Vines growing around a character (VAT) », « Root crawling toward a target (VAT) ».
+- Vue 3D : un mesh qui part de rien (croissance) est cadré sur ce qu'il devient, et le mesh témoin entre dans le cadrage.
+
+## Nouveautés v88 : VFX All-in-One et application Windows (10 décembre 2026)
+
+- L'outil s'appelle maintenant **VFX All-in-One** (titre, interface, fiches et scripts d'export Unreal). Les projets et réglages enregistrés restent compatibles.
+- Application Windows autonome, hors ligne : voir « Application Windows (.exe) » plus bas.
 
 ## Nouveautés v83 : deux sortes de flipbooks (9 décembre 2026)
 
@@ -101,6 +187,27 @@ Ce dépôt contient la **version 83** (9 décembre 2026), copiée octet pour oct
 | Synthèse complète (historique, décisions, idées) | https://claude.ai/artifact/BEd271bF2SWGLtqKKY52La |
 | Journal du projet (Notion) | https://app.notion.com/p/41b05934a21a81e1a73ef8bbb5f6c947 |
 | Tutoriel parallax « Un ciel en profondeur » | https://claude.ai/artifact/YTZpFKW883Qjpv3sBnQrFr |
+
+## Application Windows (.exe)
+
+Le dossier `desktop/` emballe l'outil dans une application Windows avec [Electron](https://www.electronjs.org/) (Chromium + Node). Tout le code et les polices sont inclus : aucune connexion Internet n'est nécessaire. Les exports ouvrent la fenêtre « Enregistrer sous » de Windows, qui se souvient du dernier dossier utilisé. Les projets et réglages sont gardés dans `%APPDATA%\vfx-all-in-one`.
+
+Deux formats sont produits :
+- `VFX-All-in-One-<version>-portable.exe` : un seul fichier, à lancer directement (démarrage un peu plus lent, il se décompresse à chaque lancement).
+- `VFX-All-in-One-<version>-win64.zip` : le dossier de l'application ; dézipper puis lancer `VFX All-in-One.exe` (démarrage plus rapide).
+
+L'exe n'est pas signé : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur » → **Informations complémentaires** → **Exécuter quand même**.
+
+Reconstruire l'exe (Node 22) :
+
+```bash
+cd desktop
+npm install
+npm run start   # lance l'app pour tester
+npm run dist    # produit dist/VFX-All-in-One-<version>-portable.exe et dist/win-unpacked/
+```
+
+`npm run sync` recopie `atelier-flipbook/` dans `desktop/web/` et remplace le lien Google Fonts par les polices locales de `desktop/fonts/`. Sous Linux, l'icône et les infos de version de l'exe sont posées par `after-pack.js` (sans wine).
 
 ## Lancer l'outil en local
 

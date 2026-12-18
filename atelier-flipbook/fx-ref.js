@@ -1,4 +1,4 @@
-/* Atelier Flipbook · fx-ref.js — reference image over the Combined result (display only, never exported).
+/* VFX All-in-One · fx-ref.js — reference image over the Combined result (display only, never exported).
  * Drop or pick a PNG / JPG / GIF (an animated GIF of a reference VFX plays), then compare:
  *   Overlay (opacity), Split (wipe line you drag), Difference. Kept for the session only. */
 (function () {
@@ -15,7 +15,7 @@
 .refbar input[type=range] { width: 80px; }
 .refbar button { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 4px; }
 .stools { position: absolute; top: 10px; left: 18px; display: flex; gap: 4px; z-index: 5; }
-.stools .pill { font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: rgba(29,33,48,.9); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 8px; }
+.stools .pill { font-family: var(--mono); font-size: 10.5px; color: var(--muted); background: rgba(32,32,36,.9); border: 1px solid var(--line-2); border-radius: 999px; padding: 2px 8px; }
 .stools .pill:hover { color: var(--fg); } .stools .pill.on { color: #10131c; background: #5fe0c4; border-color: transparent; }
 .stage.refdrop { outline: 2px dashed #5fe0c4; outline-offset: -6px; }`;
   document.head.appendChild(css);

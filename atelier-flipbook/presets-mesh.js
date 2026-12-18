@@ -1,4 +1,4 @@
-/* Atelier Flipbook · presets-mesh.js — standard VFX mesh presets (see mesh-core.js for the format).
+/* VFX All-in-One · presets-mesh.js — standard VFX mesh presets (see mesh-core.js for the format).
  * Owner: mesh presets. Units cm, Y-up. UV rule: U along the length / around, V across.
  * Shown in the Mesh tab menu as "mesh:<key>". The 5 base presets (default, slash, shockwave, tornado, beam) live in mesh-geo.js. */
 (function () {

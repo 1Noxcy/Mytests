@@ -1,4 +1,4 @@
-/* Atelier Flipbook · nodes-extra.js — extension module (see mesh-core.js for the contract).
+/* VFX All-in-One · nodes-extra.js — extension module (see mesh-core.js for the contract).
  * Owner: texture nodes. Extra single-pass texture nodes (no neighbor sampling).
  * Every GLSL function is prefixed ax_. Time terms use whole numbers in Loop mode (ax_ri) so the last frame joins the first. */
 (function () {
