@@ -3840,7 +3840,7 @@ clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
 requestAnimationFrame(() => fitAll(false));
 AF.app = {
   get P() { return P; }, get version() { return version; }, get frame() { return frame; }, get playing() { return playing; },
-  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
+  frameT, toast, offer, beginEdit, paramChanged, structChanged, undo, redo: () => redoFn(), node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
   outputSuffix: () => texOutputs().length > 1 && outputNode() ? outSuffix(outputNode()) : "",
   thumbCtx, nodeEls, TH, viewportEl: $("meshViewport"), uvEl: $("uvViewport"), infoEl: $("meshInfo"), fileBase,
   /* dernière planche de texture rendue (pour l'aperçu de la texture sur le mesh) */
