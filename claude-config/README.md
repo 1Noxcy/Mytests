@@ -2,9 +2,9 @@
 
 Mise à jour le 18 décembre 2026 d'après « Rethinking Claude Code best practices » (claude.dev, 16/12/2026).
 
-## Les Skills Unreal (`skills/`)
+## Les Skills Unreal (`plugins/`)
 
-Ces deux Skills sont ceux de ton compte claude.ai, revus. Pour les utiliser, réimporte-les sur claude.ai (Customize, Skills), en remplaçant les anciens. Je ne peux pas modifier ton compte depuis une session.
+Ces deux plugins sont ceux de ton compte claude.ai (My Uploads), revus et gardés sous les mêmes noms : les enregistrer sur ton compte remplace les anciens.
 
 | Changement | Pourquoi |
 |---|---|
