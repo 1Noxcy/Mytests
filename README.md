@@ -15,6 +15,7 @@ Ce dépôt contient la **version 105** (18 décembre 2026), copiée octet pour o
 - 12 nouveaux exemples pour les nœuds de la v104 (barre d'énergie, anneaux qui pulsent, nuage et fumée toon, ornement en miroir, glace profonde, feuilles sans répétition, splat et burst d'encre, barre qui se remplit, atlas de feuilles, débris avec une case d'atlas par morceau).
 - Doublons retirés : Ice floor normal (déjà une 2e sortie de Ice floor layers) ; les normal maps des pavés, de la glace rayée et des gouttes de pluie deviennent une 2e sortie de leur exemple ; caustiques et cercle magique en Texture retirés (ils existent en Flipbook).
 - Vérifié : `scripts/check.sh` (tous les presets compilent), guide, clic molette et groupes du Splash dans Chromium. Pas encore vérifié dans l'exe ni dans Unreal.
+- Retours de Julien (18 décembre, exe 1.17.1) : dans l'éditeur du **Path Stroke**, Ctrl+Z / Ctrl+Y annulent et refont l'ajout d'un point (avant, le Ctrl+Z était avalé par l'éditeur), aussi dans le grand éditeur ⤢ ; bouton **Delete point** (ou touche Suppr) pour retirer le point sélectionné. Shader du Path Stroke allégé (longueurs calculées avec moins d'échantillons, segments éloignés sautés aussi pour les tracés fermés), rendu identique. Vérifié dans Chromium (ajout, Ctrl+Z, Ctrl+Y, Delete point, grand éditeur) ; le gain de vitesse sur une vraie carte graphique n'a pas été mesuré.
 
 ## Nouveautés v104 : recherche façon Unreal, Path Stroke, sauvegarde à la fermeture (17 décembre 2026)
 
