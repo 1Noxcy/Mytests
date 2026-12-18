@@ -1,0 +1,1 @@
+{"name": "blueprint-propre", "description": "Use when creating, editing or tidying an Unreal Engine Blueprint, Material or Niagara graph, so the graph stays readable by a human: straight exec lines, no wire crossings, duplicated data nodes, comments, reroutes."}
