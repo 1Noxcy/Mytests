@@ -4,7 +4,25 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 103** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 105** (18 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v105 : aperçus nets, Splash en groupes, guide des nœuds (18 décembre 2026)
+
+- Aperçus des nœuds aussi nets que l'écran : ils suivent la taille du nœud affiché (zoom) jusqu'à la taille de frame (Frame 1024 px → jusqu'à 1024 px dans le nœud). Les filtres d'un nœud (flous…) sont calculés à la taille de frame, comme l'aperçu principal.
+- **Splash** : réglages en groupes repliables (General form, Spikes, Tip orbs, Droplets, Animation), un wobble par groupe, épaisseur de la pointe et variation de longueur des spikes, orbes au bout des spikes réglables (part, largeur, longueur, distance, wobble), gouttes (variation de taille, longueur, wobble). Les anciens projets gardent le même rendu.
+- **Path Stroke** : clic molette dans l'éditeur = ajoute un point (bouton gardé enfoncé pour le placer), comme le Curve Editor d'Unreal.
+- **Guide des nœuds** : bouton « Nodes » sous Library (Maj+G, ou « ? » dans le panneau d'un nœud) : chaque nœud avec ce qu'il fait, un cas pratique, ses entrées/sorties, ses réglages et les exemples qui l'utilisent (clic = charger), plus « Add to my graph ».
+- 12 nouveaux exemples pour les nœuds de la v104 (barre d'énergie, anneaux qui pulsent, nuage et fumée toon, ornement en miroir, glace profonde, feuilles sans répétition, splat et burst d'encre, barre qui se remplit, atlas de feuilles, débris avec une case d'atlas par morceau).
+- Doublons retirés : Ice floor normal (déjà une 2e sortie de Ice floor layers) ; les normal maps des pavés, de la glace rayée et des gouttes de pluie deviennent une 2e sortie de leur exemple ; caustiques et cercle magique en Texture retirés (ils existent en Flipbook).
+- Vérifié : `scripts/check.sh` (tous les presets compilent), guide, clic molette et groupes du Splash dans Chromium. Pas encore vérifié dans l'exe ni dans Unreal.
+
+## Nouveautés v104 : recherche façon Unreal, Path Stroke, sauvegarde à la fermeture (17 décembre 2026)
+
+- Recherche de nœuds comme dans Unreal : `*` Multiply, `/` Divide, `-` Subtract, `+` Add, `^` Power, `1-` One Minus, `%` Fmod… Taper un nombre pose une Constant à cette valeur.
+- **Path Stroke (Spline)** : trait dessiné à la main (glisser, double-clic, coin vif, miroir, glow, Draw on / Travelling dash), formes prêtes (flèche, cadre gothique, rune…) ; **Outline (Stroke)** autour d'un masque.
+- Nœuds Math (Fmod, Sine, If, Step, Round, Sqrt, Distance), UV (Arc Bend, UV Wrap Mode, Bump Offset, Random Tile) et Mesh (UV Atlas per Piece).
+- Fermer avec des changements non enregistrés propose de les enregistrer ; Ctrl+S réenregistre le même fichier dans l'exe.
+- Passer de Flipbook à Texture demande : garder le même graphe, le copier ou partir d'un graphe vide (bouton chaîne pour relier / séparer).
 
 ## Nouveautés v103 : listes déroulantes lisibles (17 décembre 2026)
 
