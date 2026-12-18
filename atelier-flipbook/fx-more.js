@@ -234,6 +234,34 @@ vec4 uw_tile(vec2 uv, vec4 A, vec4 B){ vec2 n=max(floor(A.xy+0.5),1.), p=uv*n, c
       N(2, "output", 300, 0, OUT([[0, "#000000"], [1, "#ffffff"]], "gray"))],
     links: [L(1, "out", 2, "value")] });
 
+  /* Flipbook versions (v105): the same nodes, animated */
+  FP.inkBurst = () => ({ name: "Ink burst 4×4 (Splash groups, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2, nodes: [
+      N(1, "sp_splash", 0, 0, { size: 0.12, wobble: 0.45, wdet: 1.6, spread: 1.1, soft: 0.06, seed: 21, spikes: 18, slen: 1, swid: 0.6, stip: 0.2, svar: 1, swob: 0.5,
+        tips: 0.85, tw: 0.8, tl: 1.6, tgap: 0.9, twob: 0.3, drops: 40, dsize: 0.9, dvar: 1, dlen: 1.8, dwob: 0.5, grow: "life", gtime: 0.35 }),
+      N(2, "output", 300, 0, OUT([[0, "#000000"], [0.5, "#1b1030"], [1, "#4a2a7a"]], "gray"))],
+    links: [L(1, "out", 2, "value")] });
+  FP.chargeBar = () => ({ name: "Charge bar filling up 4×4 (Fmod + Step, UI)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2, nodes: [
+      N(1, "uv", 0, 120), N(2, "split", 200, 120), N(3, "mul", 400, 40, { in_b: 8 }),
+      N(4, "um_fmod", 600, -40, { in_b: 1 }), N(5, "um_step", 800, -40, { in_y: 0.1 }),
+      N(6, "um_round", 600, 160, { m: "1" }), N(7, "div", 800, 160, { in_b: 8 }),
+      N(8, "time", 600, 320), N(9, "um_step", 800, 320),
+      N(10, "mul", 1000, 0), N(11, "mul", 1200, 120),
+      N(12, "output", 1420, 120, OUT([[0, "#000000"], [0.01, "#ff2d3c"], [0.5, "#ffd23a"], [1, "#5cff7a"]], "black"))],
+    links: [L(1, "out", 2, "uv"), L(2, "x", 3, "a"), L(3, "out", 4, "a"), L(4, "out", 5, "x"), L(3, "out", 6, "x"), L(6, "out", 7, "a"),
+      L(2, "x", 9, "y"), L(8, "out", 9, "x"), L(5, "out", 10, "a"), L(7, "out", 10, "b"), L(10, "out", 11, "a"), L(9, "out", 11, "b"), L(11, "out", 12, "value")] });
+  FP.toonSmoke = () => ({ name: "Toon smoke puff 4×4 (If, two tones)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2, nodes: [
+      N(1, "vg_smoke", 0, 120, { seed: 5 }),
+      N(2, "um_if", 260, 0, { in_b: 0.4, in_gt: 1, in_eq: 1, in_lt: 0 }), N(3, "um_if", 260, 260, { in_b: 0.12, in_gt: 0.5, in_eq: 0.5, in_lt: 0 }),
+      N(4, "max", 500, 120),
+      N(5, "output", 720, 120, OUT([[0, "#000000"], [0.5, "#8a8fa8"], [1, "#f4f1ea"]], "gray"))],
+    links: [L(1, "out", 2, "a"), L(1, "out", 3, "a"), L(2, "out", 4, "a"), L(3, "out", 4, "b"), L(4, "out", 5, "value")] });
+  FP.leafAtlas = () => ({ name: "Leaf patterns atlas 2×2 (Random atlas, Random Tile)", cols: 2, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0, varyMoment: 0, fps: 8, quality: 2, nodes: [
+      N(1, "uv", 0, 0), N(2, "uv_tilerand", 220, 0, { nx: 3, ny: 3, rot: "2", flip: true, off: 0.25, sc: 0.3, seed: 4 }),
+      N(3, "shape", 460, -40, { shape: "drop", size: 0.3, soft: 0.01, tip: 2.4 }),
+      N(4, "lerp", 460, 220, { in_a: 0.35, in_b: 1 }), N(5, "mul", 680, 60),
+      N(6, "output", 900, 60, OUT([[0, "#0b1a08"], [0.5, "#3f8a2c"], [1, "#d8f27a"]], "color"))],
+    links: [L(1, "out", 2, "uv"), L(2, "uv", 3, "uv"), L(2, "id", 4, "alpha"), L(3, "out", 5, "a"), L(4, "out", 5, "b"), L(5, "out", 6, "value")] });
+
   /* UV Atlas per Piece: each debris chunk shows another cell of a 2×2 texture atlas (moss, cracks, snow…) */
   MP.debrisAtlas = () => ({ name: "Debris, a random atlas cell per chunk (UV Atlas per Piece)", nodes: [
       { id: 1, type: "mdebris", x: 0, y: 40, p: { layout: "pile", style: "stone", count: 10, size: 24, seed: 3 } },
