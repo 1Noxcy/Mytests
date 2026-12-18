@@ -10,7 +10,7 @@ cd "$CLAUDE_PROJECT_DIR" || exit 2
 if git diff --quiet HEAD -- . 2>/dev/null && [ -z "$(git ls-files --others --exclude-standard)" ]; then
   head=$(git rev-parse HEAD)
   [ "$head" = "$(cat /tmp/check.ok 2>/dev/null)" ] && exit 0
-  [ "$head" = "$(git rev-parse origin/main 2>/dev/null)" ] && exit 0
+  [ "$head" = "$(git rev-parse origin/HEAD 2>/dev/null)" ] && exit 0
 fi
 
 # Contrôles réussis : Claude peut s'arrêter
