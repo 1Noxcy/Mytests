@@ -4,7 +4,31 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 110** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 111** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v111 : l'espace Effect, pour voir l'effet entier avant Unreal (21 décembre 2026)
+
+**Effect** est un quatrième espace dans la barre de gauche (touche 4 sur l'accueil). On y empile des calques, et chaque calque correspond à un emitter Niagara.
+
+- **Un calque** = un flipbook, une texture ou un mesh (de la Library ou du projet ouvert) avec ses réglages : Spawn (Burst ou Rate), Lifetime, Size, vitesse, gravité, couleur, mélange (Additive, Translucent, mesh éclairé). Boutons **+ Sprite** et **+ Mesh**, S = solo, œil = masquer, glisser = changer l'ordre.
+- **8 effets prêts** (bouton **Ready-made**) : explosion, coup d'épée, feu de camp, soin, éclair, frappe au sol, portail, glace.
+- **La vue** montre l'effet en 3D aux axes Unreal (X avant, Y droite, Z haut), avec un personnage de 180 cm pour l'échelle, le bloom, et **Overdraw** pour repérer les zones où trop de sprites se superposent.
+- **La timeline** : on tire une barre pour changer le Delay, et son bord droit pour changer la durée.
+- **Edit its graph** ouvre le graphe du calque dans son espace ; **Back to the effect** ramène à l'effet avec la modification.
+- **Export...** donne un .zip : toutes les textures, les meshes en FBX, `_import_unreal.py` (importe tout et crée les matériaux) et `_Niagara.txt` (valeurs de chaque emitter, module par module). L'onglet **Niagara** du panneau de droite montre les mêmes valeurs. **Le Niagara System lui-même reste à assembler à la main dans Unreal.** Bouton **GIF** pour partager un aperçu.
+
+Dans les trois autres espaces :
+
+- **VFX Check** (dans la carte Export, espaces Flipbook et Texture) : cherche les défauts courants d'une planche (image coupée au bord de la case, saut de boucle, dernière image qui ne disparaît pas, image trop faible...) et propose un bouton de réparation quand il y en a un.
+- **Tidy** (barre du graphe, **Maj+Q**) : range les nœuds en colonnes avec le moins de fils croisés possible. Avec plusieurs nœuds sélectionnés, il ne range que ceux-là.
+- **Plage de boucle** : deux poignées sous le curseur de la timeline pour ne lire qu'une partie de l'animation. Double-clic = toute l'animation. C'est seulement pour l'aperçu, l'export ne change pas.
+- **Aperçu Result environ deux fois plus grand** dans la disposition par défaut. Si une disposition des panneaux est déjà enregistrée, elle est gardée : Ctrl+K puis « Reset panel layout » pour voir la nouvelle.
+- **Correction dans l'export Unreal** : le matériau Additive créé par le script ne branchait pas l'alpha de Particle Color. Une disparition en fondu réglée dans Niagara n'avait donc aucun effet. L'Opacity est maintenant branchée. Les matériaux exportés avant la v111 sont à réexporter pour en profiter.
+
+- Vérifié dans Chromium (rendu logiciel) : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), `tests/v111-check.js`, `tests/effect-check.js` sur les 8 effets, `tests/ui-v108.js` (26 contrôles), `tests/axes-check.js` (47/47), `tests/export-simple.js`, et le GIF d'un effet.
+- La version bureau (Electron, lancée sous Linux) ouvre l'accueil et l'espace Effect sans erreur. L'exe Windows 1.23.0 lui-même n'a pas été lancé.
+- Les scripts Python générés passent `tests/effect-material-check.py` et `tests/basic-material-check.py`, qui les exécutent avec un **faux** module `unreal` (fils branchés, aucun croisement).
+- **Pas encore testé dans Unreal** : l'import du .zip d'un effet, les matériaux des calques mesh (défilement de la texture) et l'Opacity du matériau Additive. Les noms des modules dans `_Niagara.txt` peuvent différer un peu selon la version. La vue est une approximation : le rendu final dépend du post-process du projet.
 
 ## Nouveautés v110 : panneaux déplaçables façon Substance Designer (21 décembre 2026)
 
@@ -318,7 +342,7 @@ En local, l'export de fichiers passe par le navigateur ; certaines fonctions pr�
 
 ## Fonctionnalités principales
 
-- Trois onglets : **Flipbook** (planche animée, Loop / One-shot, lissage 2×/4×), **Texture** (image seule jusqu'à 4096 px), **Mesh**.
+- Quatre espaces : **Effect** (assembler un effet complet), **Flipbook** (planche animée, Loop / One-shot, lissage 2×/4×), **Texture** (image seule jusqu'à 4096 px), **Mesh**.
 - Plus de 90 nodes : générateurs, UV, maths, temps, filtres (flous, Dilate/Erode, Distance Field…), Erosion, Splash, Channel Pack.
 - Animation de n'importe quel réglage (◇), courbes sur les nodes, aperçu d'un node au double-clic.
 - **Seamless** : Off / Tileable graph / Blend edges, avec Preview 2×2.

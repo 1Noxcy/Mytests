@@ -1225,6 +1225,6 @@ void main(){
     mount, pump, setPreview, exportDialog,
     resetUVView() { uvViewSt = null; uvDirty = true; framedFor = null; },   // also reframes the 3D view on the next mesh   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
-    _debug: { buildExport, buildVAT, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
+    _debug: { buildExport, buildVAT, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
 })();

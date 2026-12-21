@@ -458,19 +458,23 @@
     const kind = main.kind || "color"; if (kind !== "color" && kind !== "gray") return [];   // normal map / motion vectors: textures only
     const q = JSON.stringify, add = alphaMode() === "black", flip = !ctx.isImg, gray = kind === "gray";
     const mn = "M_" + (String(ctx.name || "FX").replace(/^T_/, "") || "FX");
-    return [
-      "",
-      "# ---------------- Material (VFX All-in-One v108) ----------------",
-      `# ${flip ? "Particle SubUV (Blend on)" : "Texture Sample"} x Particle Color -> Emissive Color${add ? " (Additive: black = transparent)" : ", alpha x Particle Color.A -> Opacity"}, then a Material Instance.`,
+    return ["", "# ---------------- Material (VFX All-in-One v108) ----------------",
+      `# ${flip ? "Particle SubUV (Blend on)" : "Texture Sample"} x Particle Color -> Emissive Color${add ? " (Additive: black = transparent), Particle Color.A -> Opacity" : ", alpha x Particle Color.A -> Opacity"}, then a Material Instance.`,
       "# Change MAT_DEST to put the material elsewhere. Set BUILD_MATERIAL = False to only import the textures.",
       "BUILD_MATERIAL = True",
       "MAT_DEST = DEST",
-      `MAT_NAME = ${q(mn)}`,
-      `MAIN_FILE = ${q(main.name)}`,
-      `FLIPBOOK = ${flip ? "True" : "False"}`,
-      `ADDITIVE = ${add ? "True" : "False"}`,
-      `GRAY = ${gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`,
+      ...spriteMaterialVars({ name: mn, file: main.name, flip, add, gray }),
       "",
+      ...spriteMaterialDef(),
+      "",
+      "if BUILD_MATERIAL:",
+      "    build_material()"];
+  }
+  const spriteMaterialVars = o => [`MAT_NAME = ${JSON.stringify(o.name)}`, `MAIN_FILE = ${JSON.stringify(o.file)}`, `FLIPBOOK = ${o.flip ? "True" : "False"}`, `ADDITIVE = ${o.add ? "True" : "False"}`,
+    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`];
+  /* v111: def build_material(), shared with the Effect workspace (several materials in one script) */
+  function spriteMaterialDef() {
+    return [
       "def build_material():",
       "    tex = IMPORTED.get(MAIN_FILE)",
       "    if tex is None:",
@@ -520,10 +524,12 @@
       "    link(m1, \"\", m2, \"B\")",
       "    mel.connect_material_property(m2, \"\", unreal.MaterialProperty.MP_EMISSIVE_COLOR)",
       "",
-      "    # Opacity = texture alpha (or the mask) x Particle Color.A",
-      "    if not ADDITIVE:",
-      "        comment(\"Opacity\", -1340, 160, 1200, 300)",
-      "        pca = node(unreal.MaterialExpressionParticleColor, -1300, 300)",
+      "    # Opacity = texture alpha (or the mask) x Particle Color.A. Additive too: without it the fades of Scale Color do nothing",
+      "    comment(\"Opacity\", -1340, 160, 1200, 300)",
+      "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 300)",
+      "    if ADDITIVE and GRAY:",
+      "        mel.connect_material_property(pca, \"A\", unreal.MaterialProperty.MP_OPACITY)",
+      "    else:",
       "        ma = node(unreal.MaterialExpressionMultiply, -700, 200)",
       "        link(ts, \"R\" if GRAY else \"A\", ma, \"A\")",
       "        link(pca, \"A\", ma, \"B\")",
@@ -540,10 +546,7 @@
       "        mi = tools.create_asset(mi_name, MAT_DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())",
       "    mel.set_material_instance_parent(mi, mat)",
       "    unreal.EditorAssetLibrary.save_asset(mi_path)",
-      "    unreal.log(\"VFX All-in-One: material instance \" + mi_path + \" (use it in the Sprite Renderer of your emitter)\")",
-      "",
-      "if BUILD_MATERIAL:",
-      "    build_material()"];
+      "    unreal.log(\"VFX All-in-One: material instance \" + mi_path + \" (use it in the Sprite Renderer of your emitter)\")"];
   }
 
   /* v108: the simplified Export. Two ways only:
@@ -581,5 +584,5 @@
   }
 
   AF.exportUI = { mount, exportSimple, patternFor };
-  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, basicMaterialPy, resolveName, exportSimple, patternFor, _last: null };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, basicMaterialPy, spriteMaterialVars, spriteMaterialDef, resolveName, exportSimple, patternFor, _last: null };
 })();

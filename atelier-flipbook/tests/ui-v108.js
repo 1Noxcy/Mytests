@@ -11,12 +11,13 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
   await pg.addInitScript(() => { try { localStorage.setItem('atelier-flipbook-tabgraph', 'keep'); } catch (e) {} });
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(2500);
-  await pg.click('.start [data-go=flip]'); await pg.waitForTimeout(1200);
+  await pg.click('.start [data-go=flip]'); await pg.waitForSelector('.tour', { timeout: 6000 }).catch(() => {});
   ok(!!(await pg.$('.tour')), 'guided tour opens on first launch');
   for (let i = 0; i < 7; i++) { await pg.click('.tour [data-t=next]'); await pg.waitForTimeout(120); }
   ok(!(await pg.$('.tour')), 'tour goes through its 7 steps and closes');
   const ev = f => pg.evaluate(f);
-  await ev(() => { const s = document.getElementById('preset'); s.value = s.options[3].value; s.dispatchEvent(new Event('change')); }); await pg.waitForTimeout(2000);
+  await ev(() => { const s = document.getElementById('preset'); s.value = s.options[3].value; s.dispatchEvent(new Event('change'));
+    const c = document.getElementById('cell'); c.value = '64'; c.dispatchEvent(new Event('change')); }); await pg.waitForTimeout(2000);   // small frames: this test is about the interface
   ok(await ev(() => !document.querySelector('.dtab[data-p=insp]')), 'v110: no Inspector panel when no node is selected');
   const n0 = await ev(() => document.querySelectorAll('#nodes .node').length);
   await pg.click('#nodes .node:nth-child(2) .nhead'); await pg.waitForTimeout(500);
@@ -40,6 +41,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   ok(await ev(() => !document.querySelector('.nbar').hidden), 'mini-bar shows above the selected node');
   await pg.click('.nbar [data-nb=dup]'); await pg.waitForTimeout(400);
   ok(await ev(() => document.querySelectorAll('#nodes .node').length) === n1 + 1, 'mini-bar Duplicate');
+  await pg.click('#fitBtn'); await pg.waitForTimeout(300);   // v110: the inspector opens beside the graph and can push the copy out of view
   await pg.click('.nbar [data-nb=del]'); await pg.waitForTimeout(400);
   ok(await ev(() => document.querySelectorAll('#nodes .node').length) === n1, 'mini-bar Delete');
   await pg.click('#railAssets'); await pg.waitForTimeout(400);
@@ -57,7 +59,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await pg.selectOption('#speed', '0.5'); ok(await ev(() => localStorage.getItem('atelier-flipbook-speed')) === '0.5', 'transport: speed 0.5×');
   await pg.selectOption('#speed', '1');
   const hs = await pg.$('.dstack:has(.dtab[data-p=result]) + .dgut'), hb = await hs.boundingBox();
-  await pg.mouse.move(hb.x + hb.width / 2, hb.y + 4); await pg.mouse.down(); await pg.mouse.move(hb.x + hb.width / 2, hb.y - 120, { steps: 5 }); await pg.mouse.up();
+  await pg.mouse.move(hb.x + hb.width / 2, hb.y + 4); await pg.mouse.down(); await pg.mouse.move(hb.x + hb.width / 2, hb.y - 240, { steps: 5 }); await pg.mouse.up();
   const h = await ev(() => ['result', 'sheet'].map(p => Math.round(document.querySelector('.dtab[data-p=' + p + ']').closest('.dstack').getBoundingClientRect().height)));
   ok(h[0] < h[1] - 100, `gap between Result and Sheet resizes them: ${h.join(' / ')} px`);
   // v110: drag the Sheet tab onto the left edge of the Graph panel

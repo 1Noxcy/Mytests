@@ -80,7 +80,7 @@ check(len(mis) == 1 and mis[0].p.get("parent") is (mats[0] if mats else None), "
 ts = [n for n in nodes if type(n).__name__ in ("MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV")]
 check(len(ts) == 1 and ts[0].p.get("texture") in texs, "one texture sample on the imported texture: " + (type(ts[0]).__name__ if ts else "none"))
 check("MP_EMISSIVE_COLOR" in props, "MP_EMISSIVE_COLOR wired")
-check(("MP_OPACITY" in props) != add, "MP_OPACITY wired" if not add else "Additive: no Opacity")
+check("MP_OPACITY" in props, "MP_OPACITY wired (v111: Additive too, so that the alpha fades of Niagara work)")
 used = {id(l[0]) for l in links} | {id(v[0]) for v in props.values()}
 dangling = [type(n).__name__ for n in nodes if id(n) not in used and type(n).__name__ not in ("MaterialExpressionComment", "MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", "MaterialExpressionNamedRerouteDeclaration")]
 check(not dangling, "every node feeds something" + (": " + ", ".join(dangling) if dangling else ""))
