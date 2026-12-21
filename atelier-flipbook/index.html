@@ -501,6 +501,30 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: #
 @keyframes daToast { from { opacity: 0; transform: translate(-50%, 12px); } }
 .modal { background: rgba(0,0,0,.6); backdrop-filter: blur(10px); animation: daFade .2s ease; }
 .modal .box { border-radius: 18px; background: rgba(18,18,20,.96); border-color: rgba(255,255,255,.09); animation: daPop .25s var(--ease); }
+/* v108: simplified Export (texture, flipbook and mesh): a name, a size, two big buttons */
+.modal.xp .box { max-width: 560px; gap: 14px; padding: 22px; }
+.xp-h { display: flex; flex-direction: column; gap: 3px; } .xp-h b { font-size: 17px; font-weight: 600; letter-spacing: -.01em; } .xp-sub { color: var(--muted); font-size: 12px; }
+.xp-f { display: grid; grid-template-columns: minmax(0,1fr) 150px; gap: 10px; }
+.xp-f label { display: grid; gap: 5px; font-size: 11px; color: var(--muted); letter-spacing: .02em; } .xp-f input, .xp-f select { height: 34px; border-radius: 10px; font-size: 13px; }
+.xp-info { margin: -4px 0 0; font-size: 12px; color: var(--muted); } .xp-info b { color: var(--fg); font-weight: 600; }
+.xp-go { display: grid; grid-template-columns: 1.25fr 1fr; gap: 10px; }
+.xp-card { position: relative; display: grid; grid-template-columns: 34px 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 3px; align-items: center; text-align: left; padding: 16px 16px 16px 14px; border-radius: 14px;
+  border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); color: var(--fg); font: inherit; cursor: pointer; align-content: center; transition: border-color .2s, background-color .2s, transform .25s var(--ease), box-shadow .3s; min-height: 92px; }
+.xp-card i { grid-row: 1 / 3; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: rgba(255,255,255,.06); color: var(--fg); }
+.xp-card i svg { width: 20px; height: 20px; }
+.xp-card b { font-size: 14px; font-weight: 600; } .xp-card small { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.xp-card kbd { position: absolute; top: 10px; right: 10px; font: 600 9.5px var(--ui); letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; color: rgba(26,18,6,.75); background: rgba(255,240,205,.55); }
+.xp-card:hover:not(:disabled), .xp-card:focus-visible { border-color: rgba(214,179,112,.6); transform: translateY(-2px); outline: none; }
+.xp-card.xp-ue { background: linear-gradient(160deg, rgba(243,223,174,.18), rgba(201,162,94,.07)); border-color: rgba(214,179,112,.45); box-shadow: 0 14px 34px -22px rgba(214,179,112,.9); }
+.xp-card.xp-ue i { background: linear-gradient(180deg, #f3dfae, #c9a25e); color: #1a1206; }
+.xp-card:disabled { cursor: default; opacity: .55; } .xp-card.busy { opacity: 1; } .xp-card.busy small { color: var(--gold-hi); }
+.xp-card.busy::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 8px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); background-size: 200% 100%; animation: xpBar 1.1s linear infinite; }
+@keyframes xpBar { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.xp-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.08); } .xp-lab { font-size: 11.5px; color: var(--muted); }
+.xp-seg button { font: 600 11px var(--ui); padding: 4px 10px; border-radius: 6px; border: 0; background: none; color: var(--muted); cursor: pointer; } .xp-seg button[aria-pressed=true] { background: rgba(255,255,255,.12); color: var(--fg); }
+.xp-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .xp-foot .grow { flex: 1; }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted); } .btn.ghost:hover { color: var(--fg); background: rgba(255,255,255,.05); }
+@media (max-width: 560px) { .xp-go, .xp-f { grid-template-columns: 1fr; } }
 .coach { border-radius: 14px; background: rgba(20,20,22,.85); border-color: rgba(214,179,112,.35); backdrop-filter: blur(16px); animation: daRise .6s .4s var(--ease) both; }
 .coach .ttl, .keys .h { color: var(--gold); }
 .lib .chip[aria-pressed="true"] { background: var(--gold); color: #1a1206; }
@@ -602,7 +626,7 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
     <button class="btn" id="saveProj" data-tip="Save the whole project (all three tabs) as a .json file (Ctrl+S).">Save</button>
     <label class="btn" for="openProj" style="cursor:pointer" data-tip="Open a .json project file saved earlier.">Open…</label>
     <input type="file" id="openProj" accept=".json,application/json" hidden>
-    <button class="btn primary" id="exportPng" data-tip="Texture and Flipbook: choose the final size and smoothing, then save the PNG. Mesh: export a .zip (GLB / OBJ) for Unreal.">Export…</button>
+    <button class="btn primary" id="exportPng" data-tip="Export for Unreal Engine (files + a script that sets them up and builds the material) or just the file (PNG, FBX, VAT).">Export…</button>
     </div>
   </header>
 
@@ -2520,7 +2544,7 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest("#search")
 function topDialog() { const all = document.querySelectorAll(".modal, .start"); return all.length ? all[all.length - 1] : null; }
 function closeDialog(m) {
   if (m.classList.contains("start")) { const b = m.querySelector("[data-go=continue]"); if (b) b.click(); return; }
-  if (m.querySelector(".btn.primary[disabled]")) return;   // export in progress
+  if (m.classList.contains("working") || m.querySelector(".btn.primary[disabled]")) return;   // export in progress
   const b = m.querySelector("#exCancel, #mvCancel") || [...m.querySelectorAll("button.btn")].find(x => /^(close|cancel)$/i.test(x.textContent.trim()));
   if (b) b.click(); else m.remove();
 }
@@ -3560,38 +3584,69 @@ async function exportAt(cell, q, ex, outId) {
   finally { P.cell = prev.cell; P.quality = prev.quality; INTERNAL_MAX = 2048; previewId = prev.pid; forcedOut = null; version++; fxTrim(M, 0); exporting = null; }
 }
 const sheetPNG = () => exportAt(P.cell, P.quality || 2);
+/* v108: simplified Export. Two big buttons only: "Unreal Engine" (PNG + import script that sets the textures and builds the material)
+   or "PNG" (the image alone). Kept: the name, the frame size, and the seed variations when the graph has a Seed.
+   Smoothing, profile, file pattern and extras are chosen from the graph (AF.exportUI.exportSimple in fx-unreal.js). */
+const XP_ICON = {
+  ue: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.2 7.4c-1.9 1.2-2.6 3.7-1.5 5.6.6 1.1 1.7 1.7 2.6 1.6V9.1l1.6-1v6.6l2.2-1.3V8.6c1.2.7 2 2 2 3.4 0 2.2-1.5 4-3.6 4.6 3.2.2 5.6-2.2 5.6-4.9 0-2.6-2-4.8-4.6-5.1L12 7.9l-1.2-.7Z" fill="currentColor"/></svg>`,
+  file: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h7l4 4v13h-11z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13.5 3.5v4h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 10.5v6m-2.6-2.6L12 16.5l2.6-2.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+};
+AF.XP_ICON = XP_ICON;
 function exportDialog() {
   const sizes = [128, 256, 512, 1024, 2048, 4096].filter(c => GC() * c <= EXPORT_MAX && GR() * c <= EXPORT_MAX);
   const def = sizes.includes(P.cell) ? P.cell : sizes.filter(c => c <= P.cell).pop() || sizes[0];
-  const m = document.createElement("div"); m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Export PNG");
-  m.innerHTML = `<div class="box"><b style="font-size:15px">Export ${isImg() ? "texture" : "flipbook"} (PNG)</b>
-    <div class="row wide" data-tip="Size of one frame in the exported file. It can be bigger than the size you work with: the export is rendered again at this size."><label for="exSize">Frame size</label><select id="exSize">${sizes.map(c => `<option value="${c}">${c} px</option>`).join("")}</select></div>
-    <div class="row wide" data-tip="Anti-aliasing used for the export. 4× gives the cleanest edges. It only makes the export slower, never the file bigger."><label for="exQ">Smoothing</label><select id="exQ"><option value="1">Off 1×</option><option value="2">Smooth 2×</option><option value="4">Very smooth 4×</option></select></div>
-    <p class="hint" id="exInfo"></p>
-    <div style="display:flex;gap:8px;justify-content:flex-end">${isImg() ? "" : `<button class="btn" id="exGif" style="margin-right:auto" data-tip="An animated GIF of the flipbook (256 px, over a dark background) to share a work in progress: Discord, Notion, Slack. Not for Unreal.">GIF preview</button>`}<button class="btn" id="exCancel">Cancel</button><button class="btn primary" id="exGo">Export PNG</button></div></div>`;
+  const g = { isImg: isImg(), cols: GC(), rows: GR(), frames: frameCount() }, simple = AF.exportUI && AF.exportUI.exportSimple;
+  const pf = simple ? AF.exportUI.patternFor(g) : { name: fileBase(), why: "" };
+  const hasSeed = P.nodes.some(n => DEFS[n.type] && DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)));
+  const what = isImg() ? "texture" : "flipbook", nOut = texOutputs().length;
+  const m = document.createElement("div"); m.className = "modal xp"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "Export");
+  m.innerHTML = `<div class="box">
+    <div class="xp-h"><b>Export ${what}</b><span class="xp-sub">${escH(pf.why ? "Detected: " + pf.why : "")}</span></div>
+    <div class="xp-f">
+      <label data-tip="File name. Unreal's convention for textures is the T_ prefix. The material is named after it (T_Fire → M_Fire, MI_Fire)."><span>Name</span><input type="text" id="exName" spellcheck="false" autocomplete="off"></label>
+      <label data-tip="Size of one ${isImg() ? "texture" : "frame"} in the exported file. It can be bigger than the size you work with: the export is rendered again at this size."><span>${isImg() ? "Size" : "Frame size"}</span><select id="exSize">${sizes.map(c => `<option value="${c}">${c} px</option>`).join("")}</select></label>
+    </div>
+    <p class="xp-info" id="exInfo"></p>
+    <div class="xp-go">
+      <button type="button" class="xp-card xp-ue" id="exUE" data-tip="A .zip with the PNG${nOut > 1 ? "s" : ""}, an import script for Unreal (Tools > Execute Python Script) that imports the textures with the right settings and builds the material M_ and its instance MI_, and a .txt with the Niagara values.">
+        <i>${XP_ICON.ue}</i><b>Export for Unreal Engine</b><small>PNG + script that sets up the textures and builds the material</small><kbd>Enter</kbd></button>
+      <button type="button" class="xp-card" id="exFile" data-tip="Only the image${nOut > 1 ? "s" : ""}, nothing else.">
+        <i>${XP_ICON.file}</i><b>Export PNG</b><small>The image file only${nOut > 1 ? ` (${nOut} outputs: one .zip)` : ""}</small></button>
+    </div>
+    <div class="xp-foot">${hasSeed ? `<label class="check" data-tip="Also exports 4 other versions of the same graph with every Seed changed (…_v2 to …_v5): 5 different sparks, splashes or bolts in one click."><input type="checkbox" id="exSeeds"> + 4 seed variations</label>` : ""}
+      ${isImg() ? "" : `<button class="btn ghost" id="exGif" type="button" data-tip="An animated GIF of the flipbook (256 px, over a dark background) to share a work in progress: Discord, Notion, Slack. Not for Unreal.">GIF preview</button>`}
+      <span class="grow"></span><button class="btn" id="exCancel" type="button">Cancel</button></div></div>`;
   document.body.appendChild(m);
-  const sz = m.querySelector("#exSize"), qq = m.querySelector("#exQ"), info = m.querySelector("#exInfo");
-  sz.value = def; qq.value = P.quality || 2;
-  const upd = () => { const c = +sz.value, W = GC() * c, H = GR() * c, mb = Math.round(W * H * 4 * 2 / 1048576);
-    info.innerHTML = `Texture: <b>${W} × ${H}</b> px · about ${mb} MB of memory while exporting.` + (Math.max(W, H) > 4096 ? ` <b>Above 4096 px</b>: Unreal accepts it, but keep it for hero effects; 4096 or less is the usual budget for a flipbook.` : "") + (EXPORT_MAX < 8192 ? ` Your GPU allows up to ${EXPORT_MAX} px.` : ""); };
-  sz.onchange = upd; upd(); setTimeout(() => m.querySelector("#exGo").focus(), 0);
-  const ux = AF.exportUI && AF.exportUI.mount ? AF.exportUI.mount(m, { exportAt, isImg: isImg(), cols: GC(), rows: GR(), frames: frameCount() }) : null;   // fx-unreal: profiles, AF.exportExtras, zip
+  const sz = m.querySelector("#exSize"), info = m.querySelector("#exInfo"), nm = m.querySelector("#exName"), ue = m.querySelector("#exUE"), fb = m.querySelector("#exFile");
+  sz.value = def; nm.value = pf.name;
+  const upd = () => { const c = +sz.value, W = GC() * c, H = GR() * c;
+    info.innerHTML = `<b>${W} × ${H}</b> px` + (isImg() ? "" : ` · ${GC()} × ${GR()} = ${frameCount()} frames`) + (Math.max(W, H) > 4096 ? ` · above 4096 px: keep it for hero effects` : "") + (EXPORT_MAX < 8192 ? ` · your GPU allows up to ${EXPORT_MAX} px` : ""); };
+  sz.onchange = upd; upd(); setTimeout(() => ue.focus(), 0);
   let job = null;   // the running export (Cancel stops it)
   m.querySelector("#exCancel").onclick = () => { if (job) job.abort = true; else m.remove(); };
   m.onclick = e => { if (e.target === m && !job) m.remove(); };
+  nm.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); ue.click(); } });
   const gb = m.querySelector("#exGif");
   if (gb) gb.onclick = async () => { if (job) return; gb.disabled = true; gb.textContent = "Rendering…"; job = { abort: false, onProgress: f => { gb.textContent = `Rendering… ${Math.round(f * 100)}%`; } };
     try { const blob = await exportGif(Math.min(256, P.cell), job); m.remove(); await offer(fileBase().replace(/^T_/, "") + "_preview.gif", blob); }
     catch (e) { m.remove(); toast(job.abort ? "Export cancelled" : "GIF failed: " + e.message); }
     job = null; };
-  m.querySelector("#exGo").onclick = async () => {
-    const go = m.querySelector("#exGo"); go.disabled = true; go.textContent = "Rendering…"; sz.disabled = qq.disabled = true; m.classList.add("working");
-    job = { abort: false, onProgress: f => { go.textContent = `Rendering… ${Math.round(f * 100)}%`; } };
+  const run = async (mode, btn) => {
+    if (job) return;
+    const small = btn.querySelector("small"), s0 = small.textContent, cell = +sz.value, q = GC() * GR() * cell * cell <= 2048 * 2048 ? 4 : 2;   // smoothing: 4× when it stays cheap
+    m.classList.add("working"); ue.disabled = fb.disabled = sz.disabled = nm.disabled = true; btn.classList.add("busy");
+    job = { abort: false, onProgress: f => { small.textContent = `Rendering… ${Math.round(f * 100)}%`; } };
     await new Promise(r => setTimeout(r, 30));
-    try { const blob = await exportAt(+sz.value, +qq.value, job); go.textContent = "Packing…"; const out = ux ? await ux.finish(blob, { cell: +sz.value, quality: +qq.value, job }) : { name: fileBase() + ".png", blob }; go.textContent = "Saving…"; m.remove(); await offer(out.name, out.blob); }
-    catch (e) { if (job.abort) { m.remove(); toast("Export cancelled"); } else { go.disabled = false; go.textContent = "Export PNG"; sz.disabled = qq.disabled = false; m.classList.remove("working"); toast("Export failed: " + e.message); } }
+    try { const blob = await exportAt(cell, q, job); small.textContent = mode === "unreal" ? "Writing the Unreal script…" : "Packing…";
+      const sd = m.querySelector("#exSeeds");
+      const out = simple ? await AF.exportUI.exportSimple(mode, blob, Object.assign({}, g, { cell, quality: q, job, exportAt, name: nm.value.trim(), seeds: !!(sd && sd.checked) })) : { name: fileBase() + ".png", blob };
+      m.remove(); await offer(out.name, out.blob);
+      if (mode === "unreal" && /\.zip$/.test(out.name)) toast("Unzip it, then in Unreal: Tools > Execute Python Script > " + out.name.replace(/\.zip$/, "_import_unreal.py"));
+    }
+    catch (e) { if (job.abort) { m.remove(); toast("Export cancelled"); } else { small.textContent = s0; ue.disabled = fb.disabled = sz.disabled = nm.disabled = false; btn.classList.remove("busy"); m.classList.remove("working"); toast("Export failed: " + e.message); } }
     job = null;
   };
+  ue.onclick = () => run("unreal", ue); fb.onclick = () => run("file", fb);
 }
 
 /* ---- Animated GIF preview (to share a WIP on Discord, Notion, Slack…): the flipbook frames over a dark background ---- */

@@ -1,4 +1,4 @@
-/* v107: Texture tab, example "Packed VFX mask (RGBA)": Export dialog with the UE Packed profile and the import sheet,
+/* v107: Texture tab, example "Packed VFX mask (RGBA)": Export dialog, button Export for Unreal Engine (v108),
    then writes the .zip to OUT (default /tmp/packed-test). tests/packed-material-check.py runs its _import_unreal.py
    against a fake "unreal" module and checks the material graph (nodes, wires, no crossing order, pins).
    Serve atelier-flipbook on :8765, then node tests/packed-material-check.js [texturePresetKey] */
@@ -17,10 +17,8 @@ const OUT = process.env.OUT || '/tmp/packed-test'; fs.mkdirSync(OUT, { recursive
   const info = await pg.evaluate(() => { const i = AF.pack.info(); return { packed: i.packed, channels: i.channels, roles: i.roles }; });
   console.log('channels:', info.channels.map(c => `${c.channel}=${c.name}->${c.role}`).join(' '));
   await pg.click('#exportPng'); await pg.waitForTimeout(800);
-  await pg.evaluate(() => { const s = document.getElementById('fxuProf'); s.value = 'ue-packed'; s.dispatchEvent(new Event('change')); });
-  await pg.evaluate(() => { const c = document.querySelector('[data-x="__sheet"]'); if (!c.checked) c.click(); });
   const sz = await pg.evaluate(() => { const s = document.querySelector('.modal select'); return s && s.value; });
-  await pg.click('#exGo');
+  await pg.click('#exUE');   // v108: simplified Export, the profile comes from the graph
   await pg.waitForFunction(() => AF.unreal._last, null, { timeout: 60000 });
   const last = await pg.evaluate(async () => ({ name: AF.unreal._last.name, files: AF.unreal._last.files, zip: Array.from(new Uint8Array(await AF.unreal._last.blob.arrayBuffer())) }));
   fs.writeFileSync(`${OUT}/${last.name}`, Buffer.from(last.zip));
