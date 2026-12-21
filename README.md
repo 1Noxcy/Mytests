@@ -4,7 +4,18 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 106** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 107** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v107 : canaux empaquetés prêts pour Unreal (21 décembre 2026)
+
+- Le nœud **Channel Pack (RGBA)** (Texture, branché sur l'entrée **Packed RGBA** de l'Output) range toujours quatre masques noir et blanc dans R, G, B et A, exportés sans sRGB (Masks). Nouveau : pour chaque canal, un menu **Use** dit à quoi il sert dans le matériau : **Opacity**, **Emissive**, **Erosion**, **Distortion** ou **Other** (pas branché). **Auto** devine d'après le nom du canal (Shape = Opacity, Hot core = Emissive, Erosion = Erosion, Distortion = Distortion) : les anciens projets marchent tels quels.
+- Export avec le profil **UE Packed mask** et la case **Unreal import sheet** cochée : le script `_import_unreal.py` importe la texture (sRGB off, Masks, groupe Effects) **et construit le matériau `M_<nom>` et son instance `MI_<nom>`** : Translucent, Unlit, Used with Niagara Sprites ; un seul Texture Sample (Particle SubUV pour une planche) en Sampler Type Masks ; une Named Reroute par canal juste à côté (R, G, B, A de haut en bas) ; puis un cadre de commentaire par sortie, dans l'ordre des pins :
+  - Emissive Color = masque Emissive × `EmissiveStrength` (4) × Particle Color ;
+  - Opacity = masque Opacity × Saturate((masque Erosion − Dynamic Parameter Param1) / `ErosionSoftness`) × Particle Color.A (Param1 piloté dans Niagara par Dynamic Material Parameters, 0 = entier, 1 = disparu) ;
+  - Refraction = Lerp(1, `RefractionIOR` (1,15), masque Distortion).
+  Sans aucun canal Opacity / Emissive / Erosion (par exemple Ice floor layers), le script importe seulement la texture, comme avant. La même recette est écrite dans `_Unreal.txt` ; la liste CHANNELS donne maintenant le nom, le nœud source et l'usage de chaque canal.
+- L'exemple **Packed VFX mask (RGBA)** a ses quatre usages réglés (R Opacity, G Erosion, B Emissive, A Distortion) ; guide du nœud complété.
+- Vérifié : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds) ; export réel dans Chromium (`atelier-flipbook/tests/packed-material-check.js`) : PNG RGBA 8 bits sans profil de couleur, quatre canaux bien distincts ; le script Python de l'export lancé contre un faux module `unreal` (`tests/packed-material-check.py`) : texture en Masks sans sRGB, 27 nœuds, 19 fils, Emissive / Opacity / Refraction branchés, tous les fils vont de gauche à droite et aucun ne croise un autre. **Pas encore testé dans Unreal** : les noms de l'API Python (Named Reroute surtout, avec repli sur un fil direct si elle manque) et la réfraction sur un matériau Unlit sont à confirmer dans UE 5.8.
 
 ## Nouveautés v106 : exemple « Glowing arcs atlas 2×2 » (21 décembre 2026)
 
