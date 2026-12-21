@@ -4,7 +4,30 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 107** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 108** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v108 : export en deux boutons et interface complète (21 décembre 2026)
+
+**Export simplifié** (demande de Julien : « un bouton ou deux grand max »). La fenêtre Export ne garde que le nom et la taille, puis deux gros boutons :
+- **Export for Unreal Engine** : Texture / Flipbook = un .zip avec le PNG (et les autres sorties du graphe, la planche de motion vectors si elle existe), `_import_unreal.py` et `_Unreal.txt` (valeurs Niagara). Le script importe les textures avec les bons réglages **et construit le matériau `M_<nom>` + son instance `MI_<nom>`** : Particle SubUV (planche) ou Texture Sample × Particle Color → Emissive (avec `EmissiveStrength`), alpha × Particle Color.A → Opacity (Translucent ; Additive quand l'Output est en mode noir = transparent ; masque en niveaux de gris = Linear Grayscale). Masque empaqueté : le matériau de la v107. Normal map et motion vectors : textures seules. Mesh statique = FBX + notes d'import ; mesh animé = VAT (mesh + 2 textures + valeurs à taper).
+- **Export PNG** / **Export .fbx** (ou .glb, .obj) : le fichier seul.
+- Choisis tout seuls d'après le graphe : profil, lissage (4× si la planche fait 2048 px ou moins, sinon 2×), extras. Gardés : nom, taille, « + 4 seed variations » quand le graphe a un Seed, GIF preview, et pour un mesh en plusieurs morceaux « One file per piece ». Retirés de l'interface : profils, cases d'extras, nom par motifs, axes / échelle / cases du mesh (réglages Unreal par défaut : cm, Z haut, avant +X, normales, UV, UV 2, couleurs de sommets).
+
+**Interface** (les 12 propositions) :
+1. Inspecteur fixe à droite du graphe, onglets **Settings** / **Info** (type, catégorie, entrées, sorties, lien vers le guide) ; message quand rien n'est sélectionné.
+2. Panneau **Assets** (rail à gauche, Maj+A) : nœuds par catégorie et exemples avec vignettes, à glisser dans le graphe (ou double-clic).
+3. Palette de commandes **Ctrl+K** : actions, nœuds, exemples par leur nom. **Ctrl+E** ouvre l'Export.
+4. Carte **Export** toujours visible sous l'aperçu : Unreal Engine / PNG en un clic.
+5. Exe : barre de titre sur mesure (la barre du haut sert à déplacer la fenêtre, Windows y dessine ses boutons réduire / agrandir / fermer).
+6. Transport : première / précédente / suivante / dernière image (← → Fin), numéro d'image à taper, vitesse de lecture 0,25× à 2× (aperçu seulement). La plage en boucle n'a pas été faite.
+7. Mini-barre au-dessus du nœud sélectionné : aperçu, bypass, dupliquer, guide, supprimer.
+8. **Historique** (bouton horloge à côté d'Annuler) : chaque modification, clic = revenir juste avant.
+9. Point or sur un réglage modifié ; **double-clic sur son nom** = valeur par défaut.
+10. Séparateur entre les deux vues de droite (double-clic = moitié-moitié).
+11. Barre d'état : rendu en cours, temps par image, taille de la planche, nombre de nœuds, enregistré ou non.
+12. Visite guidée en 7 étapes au premier lancement (remplace Quick start ; relançable par Ctrl+K « Guided tour »).
+
+Vérifié dans Chromium : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), `tests/axes-check.js` (47/47), `tests/ui-v108.js` (22 contrôles au clic : visite, inspecteur, remise à zéro, historique, mini-barre, glisser depuis Assets, Ctrl+K, transport, séparateur, barre d'état, carte Export, export VAT et fichier seul du mesh), `tests/export-simple.js` puis `tests/basic-material-check.py` et `tests/packed-material-check.py` (scripts Python lancés contre un faux module `unreal` : M_ et MI_ créés, Emissive / Opacity branchés, aucun fil croisé). **Pas encore testé dans Unreal** (le nouveau matériau couleur / masque) **ni dans l'exe 1.20.0** (barre de titre : à confirmer sous Windows, en particulier que la fenêtre se déplace et que les trois boutons sont à droite sans cacher Export).
 
 ## Nouveautés v107 : canaux empaquetés prêts pour Unreal (21 décembre 2026)
 

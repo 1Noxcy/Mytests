@@ -13,7 +13,9 @@ function createWindow() {
   win = new BrowserWindow({
     width: (s.bounds && s.bounds.width) || 1600, height: (s.bounds && s.bounds.height) || 950,
     x: s.bounds && s.bounds.x, y: s.bounds && s.bounds.y, minWidth: 900, minHeight: 600,
-    backgroundColor: "#14161f", title: "VFX All-in-One", show: false,
+    backgroundColor: "#000000", title: "VFX All-in-One", show: false,
+    // v108: our own title bar. The page's top bar is the drag area; Windows draws its minimize / maximize / close buttons over it (Window Controls Overlay)
+    titleBarStyle: "hidden", titleBarOverlay: { color: "#000000", symbolColor: "#d6b370", height: 40 },
     icon: path.join(__dirname, "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: false, spellcheck: false }
   });

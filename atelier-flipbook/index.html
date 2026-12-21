@@ -605,6 +605,117 @@ select { background-color: #161618; color-scheme: dark; }
 select option { background-color: #161618; color: #f5f5f7; }
 select optgroup { background-color: #161618; color: #98989f; font-style: normal; }
 select option:checked { background-color: #3a311f; color: #f3dfae; }
+
+/* ===================== v108: interface ===================== */
+/* 5. exe title bar: the top bar is the window's drag area, Windows draws its buttons on the right (Window Controls Overlay) */
+.wco .app { padding-top: 0; }
+.wco .topbar { -webkit-app-region: drag; min-height: 40px; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px)) + 6px); }
+.wco .topbar button, .wco .topbar select, .wco .topbar input, .wco .topbar label, .wco .topbar a { -webkit-app-region: no-drag; }
+/* layout: status bar as a last row */
+.app { grid-template-rows: auto minmax(0,1fr) auto; }
+.app > .statusbar { grid-column: 1 / -1; }
+/* 1. docked inspector */
+.dock .graph { right: 340px; }
+.dock .drawer { top: 0; bottom: 0; right: 0; width: 332px; border-radius: 0 var(--r-lg) var(--r-lg) 0; box-shadow: none; border-width: 0 0 0 1px; background: rgba(10,10,11,.96); backdrop-filter: none; }
+.dock .drawer[hidden] { transform: none; opacity: 1; pointer-events: auto; }
+.dock .drawer[hidden] > :not(.dempty) { display: none !important; }
+.dempty { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--muted); padding: 24px; font-size: 12.5px; line-height: 1.5; }
+.dempty svg { color: rgba(214,179,112,.6); margin-bottom: 4px; } .dempty b { color: var(--fg); font-weight: 600; font-size: 13.5px; }
+.drawer[hidden] > .dempty { display: flex; }
+.dock #dClose { display: none; }
+.dtabs { display: flex; gap: 2px; margin: 0 12px 6px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.04); }
+.dtabs button { flex: 1; border: 0; background: none; color: var(--muted); font: 600 12px var(--ui); padding: 6px 0; border-radius: 8px; cursor: pointer; transition: background-color .2s, color .2s; }
+.dtabs button[aria-selected=true] { background: rgba(255,255,255,.09); color: var(--fg); }
+.dock .ddesc { display: block !important; margin: 0 0 12px; }
+.dinfo { padding: 4px 14px 14px; } .dinfo dl { display: grid; grid-template-columns: 82px 1fr; gap: 8px 10px; margin: 0 0 14px; font-size: 12.5px; }
+.dinfo dt { color: var(--muted); } .dinfo dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.dinfo .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+.dpin { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--pc) 55%, transparent); color: var(--fg); }
+.dinfo .btn { display: inline-flex; gap: 8px; align-items: center; }
+/* 9. changed settings: gold dot, double-click the name to reset */
+.row.mod label { position: relative; }
+.row.mod label::after { content: ""; position: absolute; left: -9px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px rgba(214,179,112,.8); }
+.row.mod .lcell label::after { left: auto; right: -2px; top: 2px; margin: 0; }
+/* 8. history */
+.histp { position: fixed; z-index: 75; width: 290px; max-height: 60vh; overflow: auto; padding: 10px; border-radius: 14px; background: rgba(16,16,18,.97); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 60px -20px #000; animation: daPop .2s var(--ease); }
+.histp .hh { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 6px 8px; } .histp .hh span { color: var(--muted); font-size: 11.5px; }
+.histp ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.histp li { position: relative; display: flex; gap: 10px; align-items: center; padding: 7px 8px 7px 26px; border-radius: 8px; font-size: 12.5px; cursor: pointer; }
+.histp li:hover { background: rgba(255,255,255,.06); } .histp li small { margin-left: auto; color: var(--dim); font-size: 11px; }
+.histp li .hd { position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.35); }
+.histp li::before { content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 1px; background: rgba(255,255,255,.1); }
+.histp li.now { cursor: default; color: var(--gold-hi); } .histp li.now .hd { background: var(--gold); border-color: var(--gold); } .histp li.now:hover { background: none; }
+/* 4. export card */
+.viewcol { grid-template-rows: auto minmax(0,1fr) auto auto; } .viewcol > .xcard { grid-row: 4; }
+.xcard { display: grid; grid-template-columns: minmax(0,1fr) auto auto auto; gap: 6px; align-items: center; padding: 8px 8px 8px 14px; border-radius: var(--r-lg); }
+.xc-t { display: grid; min-width: 0; } .xc-t b { font-size: 12.5px; font-weight: 600; } .xc-t span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xcard button.xc-ue, .xcard button.xc-f { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: 999px; font: 600 12.5px var(--ui); cursor: pointer; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.05); color: var(--fg); transition: transform .2s var(--ease), background-color .2s, box-shadow .3s; }
+.xcard svg { width: 16px; height: 16px; }
+.xcard .xc-ue { background: linear-gradient(180deg, #f3dfae, #c9a25e); color: #1a1206; border: 0; box-shadow: 0 8px 22px -12px rgba(214,179,112,.9); }
+.xcard button.xc-ue:hover, .xcard button.xc-f:hover { transform: translateY(-1px); } .xcard button.xc-f:hover { background: rgba(255,255,255,.09); }
+.xcard .xc-m { width: 30px; height: 30px; }
+/* 11. status bar */
+.statusbar { display: flex; align-items: center; gap: 18px; height: 22px; padding: 0 10px; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+.statusbar .grow { flex: 1; } .statusbar .sb-st { display: inline-flex; align-items: center; gap: 7px; } .statusbar .sb-st b { font-weight: 500; color: var(--muted); }
+.statusbar .sb-st i { width: 6px; height: 6px; border-radius: 50%; background: #5fd38a; box-shadow: 0 0 6px #5fd38a; }
+.statusbar.sb-busy .sb-st i { background: var(--gold); box-shadow: 0 0 6px var(--gold); animation: sbPulse 1s ease-in-out infinite; }
+@keyframes sbPulse { 50% { opacity: .35; } }
+.statusbar #sbSave.dirty { color: var(--gold); } .statusbar .kb { font-size: 10px; padding: 0 4px; }
+/* 6. transport */
+.timeline .tr { width: 28px; height: 28px; background: none; border: 0; color: var(--muted); } .timeline .tr:hover { color: var(--fg); background: rgba(255,255,255,.07); }
+.timeline { flex-wrap: wrap; row-gap: 8px; column-gap: 6px; } .timeline .fcount.legacy { display: none; }
+.timeline > * { order: 0; } .timeline .tl-break { order: 1; flex-basis: 100%; height: 0; }
+.timeline #tlLabel, .timeline #frame { order: 2; } .timeline #frame { flex: 1 1 120px; margin: 0 4px; }
+.timeline #meshTl, .timeline #fpsLabel, .timeline #fps, .timeline #speed { order: 3; }
+.timeline #frameIn { width: 58px; text-align: right; -moz-appearance: textfield; } .timeline #frameIn::-webkit-inner-spin-button { display: none; } .timeline .fcount.of { margin: 0 auto 0 -4px; min-width: 0; }
+.timeline #speed { width: auto; height: 28px; padding: 0 22px 0 8px; font-size: 12px; }
+/* 10. splitter between the two views */
+.viewset { gap: 0; grid-template-rows: var(--vrows, minmax(0,1fr) 10px minmax(0,1fr)); }
+.hsplit { position: relative; cursor: row-resize; touch-action: none; }
+.hsplit::after { content: ""; position: absolute; left: 50%; top: 50%; width: 36px; height: 3px; margin: -1.5px 0 0 -18px; border-radius: 3px; background: rgba(255,255,255,.12); transition: background-color .2s, width .2s; }
+.hsplit:hover::after, .hsplit.on::after { background: var(--gold); width: 60px; margin-left: -30px; }
+body.resizing-v, body.resizing-v * { cursor: row-resize !important; user-select: none; }
+/* 7. mini-bar above the selected node */
+.nbar { position: absolute; left: 0; top: 0; z-index: 7; display: flex; align-items: center; gap: 1px; padding: 3px; border-radius: 10px; background: rgba(20,20,22,.92); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(12px); box-shadow: 0 10px 24px -12px #000; animation: daFade .15s ease; }
+.nbar button { width: 28px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--muted); cursor: pointer; }
+.nbar button:hover { background: rgba(255,255,255,.08); color: var(--fg); } .nbar button.on { color: var(--gold-hi); background: rgba(214,179,112,.14); }
+.nbar button[data-nb=del]:hover { color: #ff8a80; } .nbar .nb-sep { width: 1px; height: 16px; background: rgba(255,255,255,.1); margin: 0 2px; }
+/* 2. Assets panel */
+.assets { position: absolute; left: 10px; top: 60px; bottom: 10px; width: 268px; z-index: 8; display: flex; flex-direction: column; border-radius: 16px; background: rgba(12,12,14,.95); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(20px); box-shadow: 20px 0 50px -30px #000; animation: daRise .3s var(--ease); }
+.assets .ah { display: flex; align-items: center; gap: 8px; padding: 10px 10px 6px 14px; } .assets .ah b { font-size: 13px; font-weight: 600; margin-right: auto; }
+.aseg { display: flex; gap: 2px; padding: 2px; border-radius: 8px; background: rgba(255,255,255,.05); }
+.aseg button { border: 0; background: none; color: var(--muted); font: 600 11px var(--ui); padding: 4px 9px; border-radius: 6px; cursor: pointer; } .aseg button[aria-selected=true] { background: rgba(255,255,255,.1); color: var(--fg); }
+.assets .aq { margin: 4px 10px 8px; height: 30px; border-radius: 9px; }
+.assets .al { flex: 1; overflow: auto; padding: 0 10px 10px; }
+.acat { display: flex; align-items: center; gap: 7px; margin: 10px 2px 6px; font-size: 11px; color: var(--muted); letter-spacing: .02em; } .acat small { margin-left: auto; color: var(--dim); } .acat .dot { width: 7px; height: 7px; border-radius: 50%; }
+.agrid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .agrid.ex { grid-template-columns: 1fr 1fr; }
+.anode { display: flex; align-items: center; gap: 7px; padding: 6px 7px; border-radius: 9px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.06); font-size: 11.5px; cursor: grab; min-width: 0; transition: border-color .15s, background-color .15s; }
+.anode span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anode .ai { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; font: 700 9px var(--ui); color: #000; background: var(--cat); opacity: .9; }
+.anode:hover, .aex:hover { border-color: rgba(214,179,112,.55); background: rgba(214,179,112,.06); }
+.aex { display: grid; gap: 5px; padding: 5px; border-radius: 10px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); cursor: grab; font-size: 11px; }
+.aex .lth { aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: repeating-conic-gradient(#202024 0 25%, #151518 0 50%) 0 0 / 12px 12px; } .aex img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.aex .an { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.assets .af { margin: 0; padding: 8px 14px 10px; font-size: 11px; border-top: 1px solid rgba(255,255,255,.06); }
+.rail #railAssets[aria-pressed=true] { color: var(--gold-hi); }
+.graphwrap.assets-open .quick { left: 290px; }
+/* 3. command palette */
+.modal.cpal { place-items: start center; padding-top: 14vh; }
+.cpal .box { max-width: 620px; padding: 0; gap: 0; overflow: hidden; }
+.cpi { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.07); color: var(--muted); }
+.cpi input { flex: 1; border: 0; background: none; height: 28px; font-size: 15px; padding: 0; box-shadow: none; outline: none; color: var(--fg); }
+.cpal ul { list-style: none; margin: 0; padding: 6px; max-height: 52vh; overflow: auto; }
+.cpal li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; font-size: 13px; cursor: pointer; }
+.cpal li small { color: var(--dim); font-size: 11px; margin-left: auto; } .cpal li .kb { font-size: 10px; } .cpal li .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cpal li.on { background: rgba(214,179,112,.13); } .cpal li.on .cl { color: var(--gold-hi); } .cpal li.none { color: var(--muted); cursor: default; }
+/* 12. guided tour */
+.tour { position: fixed; inset: 0; z-index: 90; }
+.tring { position: fixed; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(0,0,0,.62), 0 0 0 1.5px rgba(214,179,112,.9), 0 0 30px rgba(214,179,112,.35); transition: all .45s var(--ease); pointer-events: none; }
+.tbub { position: fixed; width: 320px; padding: 16px 16px 12px; border-radius: 16px; background: rgba(18,18,20,.98); border: 1px solid rgba(214,179,112,.35); display: grid; gap: 6px; transition: left .45s var(--ease), top .45s var(--ease); box-shadow: 0 30px 60px -20px #000; }
+.tbub .tn { font-size: 10.5px; letter-spacing: .12em; color: var(--gold); font-weight: 700; } .tbub b { font-size: 15px; font-weight: 600; } .tbub p { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); line-height: 1.5; } .tbub p b { font-size: inherit; color: var(--fg); }
+.tbub .tbt { display: flex; gap: 6px; align-items: center; } .tbub .grow { flex: 1; }
+.coach { display: none !important; }
+@media (max-width: 900px) { .dock .graph { right: 0; } .dock .drawer { position: absolute; } .viewcol > .xcard { grid-row: auto; } .statusbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -1134,11 +1245,13 @@ const imgChars = () => [P, ...Object.values(P.other || {})].reduce((s, g) => s +
 function persist() { const lite = () => localStorage.setItem(KEY, JSON.stringify(P, (k, v) => k === "img" ? null : v));   // same "lite" save as before, without the deep copy
   try { if (imgChars() > 5.3e6) lite(); else localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { try { lite(); } catch (e2) {} } }   // above the ~5 MB storage limit the full save always fails: go straight to lite
 const hist = [], redo = []; let persistT;
-function beginEdit() { hist.push(snap()); if (hist.length > 80) hist.shift(); redo.length = 0; markDirty(); }
+const histMeta = { done: [], undone: [] };   // v108: a label per history step (History panel)
+function beginEdit() { hist.push(snap()); if (hist.length > 80) hist.shift(); redo.length = 0; markDirty();
+  try { histMeta.done.push({ l: UI8.label(), t: Date.now() }); if (histMeta.done.length > 80) histMeta.done.shift(); histMeta.undone.length = 0; } catch (e) {} }
 function markDirty() { try { setDirty(true); } catch (e) {} }   // safe before the Save code has run (start-up)
 function restore(json) { const kindBefore = P && P.kind; P = normalize(JSON.parse(json, imgIn)); frame = Math.min(frame, nFrames() - 1); animVer++; previewId = null; if (P.kind !== kindBefore) requestAnimationFrame(() => fitAll(false)); sel = new Set([...sel].filter(id => P.nodes.some(n => n.id === id))); structChanged(); syncTop(); }
-function undo() { if (!hist.length) return toast("Nothing to undo"); redo.push(snap()); restore(hist.pop()); markDirty(); }
-function redoFn() { if (!redo.length) return toast("Nothing to redo"); hist.push(snap()); restore(redo.pop()); markDirty(); }
+function undo() { if (!hist.length) return toast("Nothing to undo"); redo.push(snap()); restore(hist.pop()); markDirty(); histMeta.undone.push(histMeta.done.pop()); }
+function redoFn() { if (!redo.length) return toast("Nothing to redo"); hist.push(snap()); restore(redo.pop()); markDirty(); histMeta.done.push(histMeta.undone.pop()); }
 const node = id => P.nodes.find(n => n.id === id);
 
 /* ======================= Préréglages ======================= */
@@ -2131,7 +2244,7 @@ function fitAll(onlySel) {
   const list = P.nodes.filter(n => !onlySel || sel.has(n.id)); if (!list.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   list.forEach(n => { const el = nodeEls.get(n.id); const h = el ? el.offsetHeight : 200; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + NODE_W(n)); y1 = Math.max(y1, n.y + h); });
-  const r = graph.getBoundingClientRect(), pad = 60, drawerW = sel.size === 1 && !$("drawer").hidden ? 330 : 0;
+  const r = graph.getBoundingClientRect(), pad = 60, drawerW = 0;   // v108: the inspector is docked, the graph is already narrower
   const z = Math.max(0.2, Math.min(1.2, Math.min((r.width - drawerW - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0))));
   view.z = z; view.x = pad + ((r.width - drawerW - pad * 2) - (x1 - x0) * z) / 2 - x0 * z; view.y = pad + ((r.height - pad * 2) - (y1 - y0) * z) / 2 - y0 * z;
   applyView();
@@ -2635,6 +2748,7 @@ document.addEventListener("input", e => { if (e.target.type === "range") paintRa
 function fieldRow(f, obj, n, onChange) {
   const row = buildRow(f, obj, n, onChange);
   if (f.tip) row.dataset.tip = f.tip;
+  try { UI8.row(row, f, obj, n); } catch (e) {}
   return row;
 }
 /* Slider course: linear for small ranges; for big counts (segments, sizes up to 1000+) the course is progressive,
@@ -2967,12 +3081,12 @@ function section(title, open, rows) {
   rows.forEach(r => body.appendChild(r)); d.appendChild(body); return d;
 }
 function hintEl(html) { const h = document.createElement("div"); h.className = "hint"; h.innerHTML = html; return h; }
-function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
+function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", document.querySelector(".app.dock") ? true : !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
 function renderDrawerBody() {
   const dr = $("drawer"); animRows = []; animRowsKey = "";
   if (sel.size !== 1) { dr.hidden = true; return; }
   const n = node([...sel][0]); if (!n || n.type === "reroute") { dr.hidden = true; return; }
-  const d = DEFS[n.type]; dr.hidden = false;
+  const d = DEFS[n.type]; dr.hidden = false; try { UI8.info(n, d); } catch (e) {}
   dr.style.setProperty("--cat", CATS[d.cat].color); $("dTitle").textContent = nodeTitle(n); $("dDesc").textContent = d.desc;
   const box = $("props"), st = box.scrollTop; box.innerHTML = "";
   if (n.bypass) { const bn = document.createElement("div"); bn.className = "bypbar"; bn.innerHTML = `<span>Bypassed: the first input goes straight through.</span><button class="btn">Turn back on</button>`; bn.querySelector("button").onclick = () => bypassSel(); box.appendChild(bn); }
@@ -3095,7 +3209,7 @@ let meshTlKey = "";
 function tick(ts) {
   const dt = ts - lastTs; lastTs = ts;
   if (dt > 40) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
-  if (playing && ts - lastTick >= 1000 / Math.max(1, P.fps)) { lastTick = ts; const nf = nFrames();
+  if (playing && ts - lastTick >= 1000 / Math.max(0.25, P.fps * (UI8.speed || 1))) { lastTick = ts; const nf = nFrames();
     if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
     else frame = (frame + 1) % nf; }
   syncAnimRows(false);
@@ -3441,7 +3555,7 @@ $("undo").onclick = undo;
 $("fitBtn").onclick = () => fitAll(false);
 $("mapBtn").onclick = () => toggleMinimap();
 $("libBtn").onclick = () => openLibrary();
-$("addNodeBtn").onclick = () => { const r = graph.getBoundingClientRect(), free = r.width - ($("drawer").hidden ? 0 : 330);
+$("addNodeBtn").onclick = () => { const r = graph.getBoundingClientRect(), free = r.width;   // v108: inspector docked
   openSearch(r.left + free / 2 - 140, r.top + 70, null); searchState.at = toWorld(r.left + free / 2 - 90 * view.z, r.top + r.height / 2 - 60 * view.z); };   // the new node lands in the middle of the view, not under the menu
 $("helpBtn").onclick = showHelp;
 function showHelp() {
@@ -3889,6 +4003,7 @@ $("newProj").onclick = () => showStart(true);
 /* First-run coach: shown once, after the start screen */
 const COACH_KEY = "atelier-flipbook-coach-v1";
 function showCoach() {
+  try { UI8.tour(); return; } catch (e) {}   // v108: guided tour instead of Quick start
   try { if (localStorage.getItem(COACH_KEY)) return; localStorage.setItem(COACH_KEY, "1"); } catch (e) { return; }
   if (document.querySelector(".coach")) return;
   const c = document.createElement("div"); c.className = "coach"; c.setAttribute("role", "note");
@@ -3973,6 +4088,283 @@ requestAnimationFrame(tick);
   document.querySelectorAll(".tabs3 [data-tab]").forEach(t => t.addEventListener("click", close));
   const mo = new MutationObserver(() => { const v = document.querySelector(".view.maxed"); if (v && v.closest("[hidden]")) close(); });   // workspace changed by keys, undo, Open…
   ["meshViews", "texViews"].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
+})();
+/* ======================= v108: interface (Julien, 21 déc. 2026: « toutes les améliorations ») =======================
+   1 inspector docked on the right with Settings / Info tabs · 2 Assets panel (drag a node or an example) · 3 command palette Ctrl+K
+   4 Export card always visible · 5 own title bar in the exe · 6 full transport · 7 mini-bar above the selected node
+   8 action history · 9 per-setting reset (double-click the name, gold dot when changed) · 10 splitter between the two right views
+   11 status bar · 12 guided tour on first launch (replaces Quick start) */
+const UI8 = {};
+(() => {
+  const app = document.querySelector(".app"), gw = graph.parentElement, ICO = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 16}" height="${w || 16}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
+
+  /* ---------- 5. title bar of the exe ---------- */
+  if (window.vfxDesktop && window.vfxDesktop.customTitleBar) document.documentElement.classList.add("wco");
+
+  /* ---------- 1. docked inspector ---------- */
+  app.classList.add("dock");
+  const dr = $("drawer");
+  const tabs = document.createElement("div"); tabs.className = "dtabs"; tabs.setAttribute("role", "tablist");
+  tabs.innerHTML = `<button role="tab" data-dt="set" aria-selected="true">Settings</button><button role="tab" data-dt="info" aria-selected="false">Info</button>`;
+  const info = document.createElement("div"); info.className = "scroll dinfo"; info.hidden = true;
+  const empty = document.createElement("div"); empty.className = "dempty";
+  empty.innerHTML = `${ICO('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6M9 12h6M9 15h3"/>', 28)}<b>No node selected</b><span>Click a node to edit its settings here.<br>Right-click the graph (or <kbd class="kb">Ctrl</kbd> <kbd class="kb">K</kbd>) to add one.</span>`;
+  dr.querySelector(".dh").after(tabs); $("props").after(info); dr.appendChild(empty);
+  info.appendChild($("dDesc"));
+  const infoBody = document.createElement("div"); infoBody.className = "dib"; info.appendChild(infoBody);
+  let dtab = "set";
+  const setTab = t => { dtab = t; tabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.dt === t))); $("props").hidden = t !== "set"; info.hidden = t !== "info"; };
+  tabs.onclick = e => { const b = e.target.closest("[data-dt]"); if (b) setTab(b.dataset.dt); };
+  UI8.info = (n, d) => {
+    const pin = a => a.map(p => `<span class="dpin" style="--pc:var(--pin-${escH(p.t || "f")}, #aaa)">${escH(p.label || p.n || p.t)}</span>`).join("") || `<span class="hint">none</span>`;
+    infoBody.innerHTML = `<dl><dt>Type</dt><dd>${escH(d.title)}</dd><dt>Category</dt><dd><span class="dot" style="background:${CATS[d.cat].color}"></span>${escH(CATS[d.cat].name)}</dd><dt>Inputs</dt><dd>${pin(d.inputs || [])}</dd><dt>Outputs</dt><dd>${pin(d.outputs || [])}</dd><dt>Settings</dt><dd>${d.params.filter(f => f.k && f.t !== "group").length}</dd><dt>Node id</dt><dd>#${n.id}</dd></dl>
+      <button class="btn" type="button" data-guide>${ICO('<path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9.5"/>')} Open in the Nodes guide</button>`;
+    infoBody.querySelector("[data-guide]").onclick = () => $("dHelp").click();
+  };
+  const mo = new MutationObserver(() => { dr.classList.toggle("is-empty", dr.hidden); });
+  mo.observe(dr, { attributes: true, attributeFilter: ["hidden"] }); dr.classList.toggle("is-empty", dr.hidden);
+
+  /* ---------- 9. per-setting reset (double-click the name) ---------- */
+  UI8.row = (row, f, obj, n) => {
+    if (!n || !obj || obj !== n.p || !f.k || f.def === undefined || !["range", "check", "select", "color", "text"].includes(f.t)) return;
+    const lab = row.querySelector("label"); if (!lab) return;
+    const same = (a, b) => typeof b === "number" ? Math.abs(+a - b) < 1e-9 : String(a) === String(b);
+    const animated = n.anim && n.anim[f.k];
+    if (!animated && obj[f.k] !== undefined && !same(obj[f.k], f.def)) row.classList.add("mod");
+    lab.addEventListener("dblclick", e => { e.preventDefault(); if (n.anim && n.anim[f.k]) { toast("Animated (◆): remove the animation first"); return; }
+      if (same(obj[f.k], f.def)) return; beginEdit(); obj[f.k] = Array.isArray(f.def) ? f.def.slice() : f.def; paramChanged(true, n.id); renderNodes(); toast((typeof f.label === "string" ? f.label : f.k) + " back to its default"); });
+    if (row.classList.contains("mod")) lab.title = "Changed. Double-click to go back to the default value";
+  };
+
+  /* ---------- 8. action history ---------- */
+  UI8.label = () => { const s = [...sel]; if (s.length === 1) { const n = node(s[0]); if (n) return nodeTitle(n); } return s.length > 1 ? s.length + " nodes" : "Graph"; };
+  const hBtn = document.createElement("button"); hBtn.className = "btn icon"; hBtn.id = "histBtn"; hBtn.setAttribute("aria-label", "History"); hBtn.dataset.tip = "History: every change you made, newest first. Click one to go back to just before it.";
+  hBtn.innerHTML = ICO('<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 2"/>');
+  $("undo").after(hBtn);
+  const hp = document.createElement("div"); hp.className = "histp card"; hp.hidden = true; document.body.appendChild(hp);
+  const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + " min" : new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
+  const drawHist = () => {
+    const L = histMeta.done.slice(-hist.length); while (L.length < hist.length) L.unshift(null);
+    hp.innerHTML = `<div class="hh"><b>History</b><span>${hist.length} step${hist.length > 1 ? "s" : ""}</span></div>` + (hist.length ? `<ol>` + `<li class="now"><span class="hd"></span>Now</li>` +
+      L.map((m, i) => ({ m, i })).reverse().map(({ m, i }) => `<li data-i="${i}"><span class="hd"></span>${escH(m ? m.l : "Change")}<small>${m ? ago(m.t) : ""}</small></li>`).join("") + `</ol>` : `<p class="hint">Nothing yet. Every change you make shows up here.</p>`);
+    hp.querySelectorAll("li[data-i]").forEach(li => li.onclick = () => { const k = hist.length - +li.dataset.i; for (let j = 0; j < k; j++) undo(); drawHist(); });
+  };
+  hBtn.onclick = e => { e.stopPropagation(); if (!hp.hidden) { hp.hidden = true; return; } drawHist(); const r = hBtn.getBoundingClientRect(); hp.style.top = (r.bottom + 8) + "px"; hp.style.left = Math.max(8, Math.min(r.left - 140, innerWidth - 300)) + "px"; hp.hidden = false; };
+  document.addEventListener("pointerdown", e => { if (!hp.hidden && !hp.contains(e.target) && e.target !== hBtn) hp.hidden = true; });
+
+  /* ---------- 4. Export card + 11. status bar ---------- */
+  const xc = document.createElement("div"); xc.className = "xcard card";
+  xc.innerHTML = `<div class="xc-t"><b>Export</b><span id="xcInfo"></span></div>
+    <button class="xc-ue" type="button" id="xcUE" data-tip="Export for Unreal Engine with the settings of the Export window (Ctrl+E opens it to change the name or the size).">${(AF.XP_ICON || {}).ue || ""}<span>Unreal Engine</span></button>
+    <button class="xc-f" type="button" id="xcFile" data-tip="Export only the file.">${(AF.XP_ICON || {}).file || ""}<span id="xcFileT">PNG</span></button>
+    <button class="xc-m btn icon" type="button" id="xcMore" aria-label="Export options" data-tip="Export window: name, size, format.">…</button>`;
+  $("viewcol").appendChild(xc);
+  const openX = () => $("exportPng").click();
+  const quick = id => { openX(); const b = document.querySelector(".modal.xp " + id); if (b) b.click(); };
+  $("xcUE").onclick = () => quick(P.kind === "mesh" ? "#mvGo" : "#exUE");
+  $("xcFile").onclick = () => quick(P.kind === "mesh" ? "#mvFile" : "#exFile");
+  $("xcMore").onclick = openX;
+  const sb = document.createElement("footer"); sb.className = "statusbar"; sb.setAttribute("aria-label", "Status");
+  sb.innerHTML = `<span class="sb-st"><i></i><b id="sbState">Ready</b></span><span id="sbTime" data-tip="Time the app takes to draw one frame of the interface and the result (lower is smoother)."></span><span id="sbSheet"></span><span id="sbNodes"></span><span class="grow"></span><span id="sbSave"></span><span class="sb-k" data-tip="Command palette: every action, node and example by name."><kbd class="kb">Ctrl</kbd> <kbd class="kb">K</kbd> commands</span>`;
+  app.appendChild(sb);
+  let tAvg = 16, tLast = performance.now(), savedAt = null, lastDirty = null, sbT = 0;
+  UI8.frame = () => {
+    const now = performance.now(), dt = now - tLast; tLast = now; if (dt < 500) tAvg += (dt - tAvg) * 0.05;
+    if (now - sbT < 250) return; sbT = now;
+    const mesh = P.kind === "mesh", busy = !mesh && $("busy").classList.contains("on");
+    sb.classList.toggle("sb-busy", !!(busy || exporting)); $("sbState").textContent = exporting ? "Exporting…" : busy ? "Rendering…" : "Ready";
+    $("sbTime").textContent = `${tAvg.toFixed(1)} ms / frame`;
+    if (mesh) { const m = $("meshInfo").textContent; $("sbSheet").textContent = m ? "Mesh · " + m : "Mesh"; $("xcInfo").textContent = (AF.meshView && $("meshInfo").textContent) || "FBX · VAT"; $("xcFileT").textContent = "File"; }
+    else { const { W, H } = sheetDims(); $("sbSheet").textContent = isImg() ? `Texture ${W} × ${H}` : `Sheet ${W} × ${H} · ${GC()} × ${GR()}`; $("xcInfo").textContent = `${fileBase()} · ${W} × ${H}`; $("xcFileT").textContent = "PNG"; }
+    $("sbNodes").textContent = `${P.nodes.length} node${P.nodes.length > 1 ? "s" : ""}`;
+    if (lastDirty === true && !dirty) savedAt = Date.now(); lastDirty = dirty;
+    $("sbSave").textContent = dirty ? "● Unsaved changes" : savedAt ? "Saved " + new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Saved"; $("sbSave").classList.toggle("dirty", dirty);
+  };
+
+  /* ---------- 6. transport ---------- */
+  UI8.speed = +(ls("atelier-flipbook-speed") || 1) || 1;
+  const tl = document.querySelector(".timeline"), playB = $("play");
+  const tb = (id, tip, d) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn icon tr"; b.id = id; b.dataset.tip = tip; b.setAttribute("aria-label", tip.split(" (")[0]); b.innerHTML = ICO(d, 14); return b; };
+  const nF = () => P.kind === "mesh" ? P.meshFrames : nFrames();
+  const go = f => { frame = Math.max(0, Math.min(nF() - 1, f)); playing = false; setPlayIcon(); };
+  const bFirst = tb("trFirst", "First frame (Home)", '<path d="M6 5v14M18 6l-8 6 8 6z"/>'), bPrev = tb("trPrev", "Previous frame (←)", '<path d="M15 6l-6 6 6 6"/>');
+  const bNext = tb("trNext", "Next frame (→)", '<path d="M9 6l6 6-6 6"/>'), bLast = tb("trLast", "Last frame (End)", '<path d="M18 5v14M6 6l8 6-8 6z"/>');
+  bFirst.onclick = () => go(0); bPrev.onclick = () => go((frame - 1 + nF()) % nF()); bNext.onclick = () => go((frame + 1) % nF()); bLast.onclick = () => go(nF() - 1);
+  playB.before(bFirst, bPrev); playB.after(bNext, bLast);
+  const fc = $("fcount"); const fin = document.createElement("input"); fin.type = "number"; fin.id = "frameIn"; fin.min = 1; fin.setAttribute("aria-label", "Frame number"); fin.dataset.tip = "Current frame: type a number and press Enter to jump to it.";
+  const of = document.createElement("span"); of.className = "fcount of"; fc.before(fin, of); fc.classList.add("legacy");
+  const brk = document.createElement("span"); brk.className = "tl-break"; tl.appendChild(brk);
+  fin.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { go((parseInt(fin.value, 10) || 1) - 1); fin.blur(); } if (e.key === "Escape") fin.blur(); });
+  fin.addEventListener("change", () => go((parseInt(fin.value, 10) || 1) - 1));
+  const sp = document.createElement("select"); sp.id = "speed"; sp.setAttribute("aria-label", "Playback speed"); sp.dataset.tip = "Playback speed of the preview only (never exported): to watch a fast effect in slow motion.";
+  sp.innerHTML = [0.25, 0.5, 1, 2].map(v => `<option value="${v}">${v}×</option>`).join(""); sp.value = String(UI8.speed);
+  sp.onchange = () => { UI8.speed = +sp.value; ls("atelier-flipbook-speed", sp.value); };
+  $("fps").after(sp);
+  let finKey = "";
+  UI8.transport = () => { const k = frame + "|" + nF() + "|" + $("play").hidden; if (k === finKey || document.activeElement === fin) return; finKey = k; fin.value = frame + 1; fin.max = nF(); of.textContent = "/ " + nF(); const still = $("play").hidden; fin.hidden = of.hidden = sp.hidden = still; [bFirst, bPrev, bNext, bLast].forEach(x => x.hidden = still); };
+  window.addEventListener("keydown", e => {
+    if (topDialog() || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
+    if (e.key === "ArrowLeft" && !sel.size) { e.preventDefault(); bPrev.click(); } else if (e.key === "ArrowRight" && !sel.size) { e.preventDefault(); bNext.click(); }
+    else if (e.key === "End" && !e.shiftKey) { e.preventDefault(); bLast.click(); }
+  });
+
+  /* ---------- 10. splitter between the two right views ---------- */
+  ["texViews", "meshViews"].forEach(id => {
+    const vs = $(id), views = vs.querySelectorAll(":scope > .view"); if (views.length !== 2) return;
+    const s = document.createElement("div"); s.className = "hsplit"; s.setAttribute("role", "separator"); s.setAttribute("aria-orientation", "horizontal"); s.setAttribute("aria-label", "Resize the two views"); s.dataset.tip = "Drag to share the height between the two views. Double-click: half and half.";
+    views[0].after(s);
+    const KEY = "atelier-flipbook-split-" + id, set = k => { if (k == null) { vs.style.removeProperty("--vrows"); vs.dataset.k = ""; } else { k = Math.max(0.15, Math.min(0.85, k)); vs.dataset.k = k.toFixed(3); vs.style.setProperty("--vrows", `minmax(0,${k.toFixed(3)}fr) 10px minmax(0,${(1 - k).toFixed(3)}fr)`); } window.dispatchEvent(new Event("resize")); };
+    const v0 = parseFloat(ls(KEY)); if (v0 > 0) set(v0);
+    s.addEventListener("pointerdown", e => { e.preventDefault(); s.setPointerCapture(e.pointerId); s.classList.add("on"); document.body.classList.add("resizing-v");
+      const r = vs.getBoundingClientRect(), mv = ev => set((ev.clientY - r.top) / r.height);
+      const up = () => { s.removeEventListener("pointermove", mv); s.removeEventListener("pointerup", up); s.classList.remove("on"); document.body.classList.remove("resizing-v"); ls(KEY, vs.dataset.k || null); };
+      s.addEventListener("pointermove", mv); s.addEventListener("pointerup", up); });
+    s.addEventListener("dblclick", () => { set(null); ls(KEY, null); });
+  });
+
+  /* ---------- 7. mini-bar above the selected node ---------- */
+  const mb = document.createElement("div"); mb.className = "nbar"; mb.hidden = true;
+  const mbB = (k, tip, d) => `<button type="button" data-nb="${k}" data-tip="${tip}" aria-label="${tip.split(" (")[0]}">${ICO(d, 15)}</button>`;
+  mb.innerHTML = mbB("pv", "Preview this node in the result view (double-click a node does the same)", '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>') +
+    mbB("byp", "Bypass: the first input goes straight through (B)", '<path d="M4 12h5M15 12h5"/><path d="M9 7.5 15 16.5"/>') +
+    mbB("dup", "Duplicate (Ctrl+D)", '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>') +
+    mbB("help", "What this node does (Nodes guide)", '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>') +
+    `<span class="nb-sep"></span>` + mbB("del", "Delete (Delete)", '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>');
+  gw.appendChild(mb);
+  mb.addEventListener("pointerdown", e => e.stopPropagation());
+  mb.onclick = e => { const b = e.target.closest("[data-nb]"); if (!b) return; const id = [...sel][0];
+    if (b.dataset.nb === "pv") setPreview(previewId === id ? null : id); else if (b.dataset.nb === "byp") bypassSel(); else if (b.dataset.nb === "dup") duplicateSel(); else if (b.dataset.nb === "del") deleteSel(); else if (b.dataset.nb === "help") $("dHelp").click(); };
+  let mbKey = "";
+  UI8.minibar = () => {
+    const id = sel.size === 1 ? [...sel][0] : null, el = id != null ? nodeEls.get(id) : null, n = id != null ? node(id) : null;
+    if (!el || !n || n.type === "reroute" || document.body.classList.contains("dragging")) { if (!mb.hidden) mb.hidden = true; mbKey = ""; return; }
+    const r = el.getBoundingClientRect(), g = gw.getBoundingClientRect();
+    const x = Math.round(r.left - g.left + r.width / 2), y = Math.round(r.top - g.top - 8), k = x + "|" + y + "|" + id + "|" + previewId + "|" + !!n.bypass;
+    if (k === mbKey) return; mbKey = k;
+    const out = y < 40 || x < 0 || x > g.width; mb.hidden = out; if (out) return;
+    mb.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    mb.querySelector('[data-nb="pv"]').classList.toggle("on", previewId === id);
+    const bp = mb.querySelector('[data-nb="byp"]'); bp.classList.toggle("on", !!n.bypass); bp.hidden = P.kind === "mesh" || n.type === "output";
+    mb.querySelector('[data-nb="pv"]').hidden = DEFS[n.type] && DEFS[n.type].isOutput;
+    mb.querySelector('[data-nb="del"]').hidden = DEFS[n.type] && DEFS[n.type].isOutput && P.nodes.filter(m => m.type === n.type).length < 2;
+  };
+
+  /* ---------- 2. Assets panel ---------- */
+  const ap = document.createElement("div"); ap.className = "assets card"; ap.hidden = true; ap.setAttribute("aria-label", "Assets");
+  ap.innerHTML = `<div class="ah"><b>Assets</b><div class="aseg" role="tablist"><button data-as="nodes" aria-selected="true">Nodes</button><button data-as="ex" aria-selected="false">Examples</button></div><button class="btn icon" data-ax aria-label="Close" data-tip="Close (Shift+A)">×</button></div>
+    <input type="search" class="aq" placeholder="Search…" aria-label="Search the assets" autocomplete="off"><div class="al"></div><p class="af hint">Drag a card into the graph${coarse.matches ? "" : ", or double-click it"}.</p>`;
+  gw.appendChild(ap);
+  let atab = "nodes", aq = "";
+  const nodeTypes = () => Object.entries(DEFS).filter(([t, d]) => !d.isOutput && d.domain === P.kind && t !== "reroute");
+  const drawAssets = () => {
+    const words = norm(aq).split(/\s+/).filter(Boolean), L = ap.querySelector(".al");
+    if (atab === "nodes") {
+      const by = new Map(); nodeTypes().forEach(([t, d]) => { if (!words.every(w => norm(d.title + " " + (d.kw || "") + " " + CATS[d.cat].name).includes(w))) return; if (!by.has(d.cat)) by.set(d.cat, []); by.get(d.cat).push([t, d]); });
+      L.innerHTML = [...by].map(([c, list]) => `<div class="acat"><span class="dot" style="background:${CATS[c].color}"></span>${escH(CATS[c].name)}<small>${list.length}</small></div><div class="agrid">` +
+        list.map(([t, d]) => `<div class="anode" draggable="true" data-t="${escH(t)}" data-tip="${escH(d.desc || d.title)}" style="--cat:${CATS[c].color}"><span class="ai">${escH(d.title.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "•")}</span><span>${escH(d.title)}</span></div>`).join("") + `</div>`).join("") || `<p class="hint">No node matches.</p>`;
+    } else {
+      const th = libLoad(), list = libItems().filter(i => words.every(w => norm(i.name + " " + i.key).includes(w)));
+      L.innerHTML = `<div class="agrid ex">` + list.map(i => `<div class="aex" draggable="true" data-k="${escH(i.key)}" data-tip="${escH(i.name)}: drag into the graph or double-click to load it (Ctrl+Z brings your graph back)."><span class="lth">${th[i.key] ? `<img alt="" src="${th[i.key]}" draggable="false">` : ""}</span><span class="an">${escH(i.name)}</span></div>`).join("") + `</div>` || `<p class="hint">Nothing matches.</p>`;
+    }
+  };
+  const addAt = (t, cx, cy) => { const w = cx != null ? toWorld(cx, cy) : toWorld(graph.getBoundingClientRect().left + graph.clientWidth / 2, graph.getBoundingClientRect().top + graph.clientHeight / 2);
+    beginEdit(); const n = addNode(t, w.x - 80, w.y - 30); if (n && n.id != null) { sel = new Set([n.id]); } structChanged(); };
+  ap.addEventListener("dragstart", e => { const a = e.target.closest("[data-t],[data-k]"); if (!a) return; e.dataTransfer.setData("text/x-vfx-asset", a.dataset.t ? "n:" + a.dataset.t : "e:" + a.dataset.k); e.dataTransfer.effectAllowed = "copy"; });
+  ap.addEventListener("dblclick", e => { const a = e.target.closest("[data-t],[data-k]"); if (!a) return; if (a.dataset.t) addAt(a.dataset.t); else libLoadKey(a.dataset.k); });
+  graph.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("text/x-vfx-asset")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
+  graph.addEventListener("drop", e => { const v = e.dataTransfer.getData("text/x-vfx-asset"); if (!v) return; e.preventDefault(); if (v.startsWith("n:")) addAt(v.slice(2), e.clientX, e.clientY); else libLoadKey(v.slice(2)); });
+  ap.querySelector(".aseg").onclick = e => { const b = e.target.closest("[data-as]"); if (!b) return; atab = b.dataset.as; ap.querySelectorAll(".aseg button").forEach(x => x.setAttribute("aria-selected", String(x === b))); drawAssets(); };
+  ap.querySelector(".aq").oninput = e => { aq = e.target.value; drawAssets(); };
+  ap.querySelector(".aq").onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") toggleAssets(false); };
+  ap.querySelector("[data-ax]").onclick = () => toggleAssets(false);
+  const railA = document.createElement("button"); railA.type = "button"; railA.id = "railAssets"; railA.dataset.tip = "Assets: every node and example of this workspace as a card. Drag one into the graph (Shift+A).";
+  railA.innerHTML = ICO('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/>', 22) + "Assets";
+  document.querySelector('.rail [data-rail="libBtn"]').before(railA);
+  function toggleAssets(on) { on = on == null ? ap.hidden : on; ap.hidden = !on; railA.setAttribute("aria-pressed", String(on)); gw.classList.toggle("assets-open", on); if (on) { drawAssets(); ap.querySelector(".aq").focus({ preventScroll: true }); } }
+  railA.onclick = () => toggleAssets();
+  UI8.assets = toggleAssets; UI8.assetsRefresh = () => { if (!ap.hidden) drawAssets(); };
+  document.querySelectorAll(".tabs3 [data-tab]").forEach(t => t.addEventListener("click", () => setTimeout(UI8.assetsRefresh, 50)));
+
+  /* ---------- 3. command palette (Ctrl+K) ---------- */
+  const cp = document.createElement("div"); cp.className = "modal cpal"; cp.hidden = true;
+  cp.innerHTML = `<div class="box" role="dialog" aria-label="Command palette"><div class="cpi">${ICO('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>', 18)}<input type="text" id="cpIn" placeholder="Type a command, a node or an example…" autocomplete="off" spellcheck="false"><kbd class="kb">Esc</kbd></div><ul id="cpList"></ul></div>`;
+  const cmds = () => [
+    ["Export for Unreal Engine", "Export", () => $("xcUE").click(), "Ctrl+E then Enter"],
+    ["Export file only", "Export", () => $("xcFile").click()],
+    ["Export window…", "Export", openX, "Ctrl+E"],
+    ["Save project", "File", () => saveProject(false), "Ctrl+S"], ["Save project as…", "File", () => saveProject(true), "Ctrl+Shift+S"],
+    ["Open project…", "File", () => $("openProj").click()], ["New…", "File", () => showStart(true)],
+    ["Go to Flipbook", "Workspace", () => document.querySelector('.tabs3 [data-tab="flipbook"]').click()], ["Go to Texture", "Workspace", () => document.querySelector('.tabs3 [data-tab="image"]').click()], ["Go to Mesh", "Workspace", () => document.querySelector('.tabs3 [data-tab="mesh"]').click()],
+    ["Library", "Panels", () => $("libBtn").click(), "Shift+L"], ["Assets panel", "Panels", () => toggleAssets(), "Shift+A"], ["Nodes guide", "Panels", () => $("railGuide").click(), "Shift+G"], ["History", "Panels", () => hBtn.click()],
+    ["Frame all", "View", () => $("fitBtn").click(), "Home"], ["Minimap", "View", () => $("mapBtn").click(), "Shift+M"], ["Play / pause", "View", () => $("play").click(), "Space"],
+    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Guided tour", "Help", () => tour(true)]
+  ].map(([l, g, run, k]) => ({ l, g, run, k }));
+  let cpItems = [], cpIdx = 0;
+  const cpDraw = () => {
+    const q = norm($("cpIn").value.trim()), words = q.split(/\s+/).filter(Boolean), hit = s => words.every(w => norm(s).includes(w));
+    const nodes = nodeTypes().map(([t, d]) => ({ l: "Add node: " + d.title, g: CATS[d.cat].name, run: () => addAt(t), dot: CATS[d.cat].color, s: d.title + " " + (d.kw || "") }));
+    let ex = []; try { ex = libItems().map(i => ({ l: "Load example: " + i.name, g: "Example", run: () => libLoadKey(i.key) })); } catch (e) {}
+    cpItems = (q ? cmds().filter(c => hit(c.l + " " + c.g)).concat(nodes.filter(n => hit(n.s + " node")), ex.filter(e => hit(e.l))) : cmds()).slice(0, 60);
+    cpIdx = Math.min(cpIdx, Math.max(0, cpItems.length - 1));
+    $("cpList").innerHTML = cpItems.map((c, i) => `<li data-i="${i}" class="${i === cpIdx ? "on" : ""}">${c.dot ? `<span class="dot" style="background:${c.dot}"></span>` : ""}<span class="cl">${escH(c.l)}</span><small>${escH(c.g)}</small>${c.k ? `<kbd class="kb">${escH(c.k)}</kbd>` : ""}</li>`).join("") || `<li class="none">Nothing matches.</li>`;
+    const on = $("cpList").querySelector("li.on"); if (on) on.scrollIntoView({ block: "nearest" });
+  };
+  const cpClose = () => { cp.hidden = true; cp.remove(); };
+  const cpRun = i => { const c = cpItems[i]; if (!c) return; cpClose(); setTimeout(c.run, 0); };
+  function palette() { if (cp.isConnected) { cpClose(); return; } closeMenus(); document.body.appendChild(cp); cp.hidden = false; $("cpIn").value = ""; cpIdx = 0; cpDraw(); $("cpIn").focus(); setTimeout(() => { if (cp.isConnected) $("cpIn").focus(); }, 0); }
+  cp.addEventListener("pointerdown", e => { if (e.target === cp) cpClose(); });
+  cp.querySelector("#cpList").onclick = e => { const li = e.target.closest("li[data-i]"); if (li) cpRun(+li.dataset.i); };
+  cp.querySelector("#cpIn").oninput = () => { cpIdx = 0; cpDraw(); };
+  cp.addEventListener("keydown", e => { e.stopPropagation();
+    if (e.key === "ArrowDown") { e.preventDefault(); cpIdx = Math.min(cpItems.length - 1, cpIdx + 1); cpDraw(); } else if (e.key === "ArrowUp") { e.preventDefault(); cpIdx = Math.max(0, cpIdx - 1); cpDraw(); }
+    else if (e.key === "Enter") { e.preventDefault(); cpRun(cpIdx); } else if (e.key === "Escape") { e.preventDefault(); cpClose(); } });
+  UI8.palette = palette;
+  window.addEventListener("keydown", e => {
+    const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+    if (ctrl && k === "k") { if (document.querySelector(".start")) return; e.preventDefault(); e.stopImmediatePropagation(); if (cp.isConnected) cpClose(); else if (!topDialog()) palette(); return; }
+    if (ctrl && k === "e" && !e.shiftKey) { if (topDialog() || document.querySelector(".start")) return; e.preventDefault(); e.stopImmediatePropagation(); openX(); return; }
+    if (e.shiftKey && !ctrl && !e.altKey && k === "a") { const tag = (e.target.tagName || "").toLowerCase(); if (topDialog() || tag === "input" || tag === "textarea" || tag === "select") return; e.preventDefault(); e.stopImmediatePropagation(); toggleAssets(); }
+  }, true);
+
+  /* ---------- 12. guided tour (replaces Quick start) ---------- */
+  const TOUR_KEY = "atelier-flipbook-tour-v1";
+  const STEPS = [
+    [".rail .tabs3", "Three workspaces", "<b>Flipbook</b> for animated sheets, <b>Texture</b> for still images and masks, <b>Mesh</b> for meshes and VAT. Each has its own graph."],
+    ["#graph", "The graph", "Right-click empty space to <b>search and add a node</b>. Drag from a pin to another pin to connect them. Wheel to zoom, right-drag to pan."],
+    ["#railAssets", "Assets", "Every node and example as a card. <b>Drag one into the graph</b> to add it."],
+    ["#drawer", "Inspector", "The settings of the selected node. <b>Double-click a setting's name</b> to reset it; a gold dot means it was changed."],
+    ["#viewcol .viewset:not([hidden])", "Result", "What Unreal will get, played back live. Drag the line between the two views to resize them, the corner button enlarges a view."],
+    [".xcard", "Export", "<b>Unreal Engine</b>: the files plus a script that sets the textures up and builds the material. Or just the file."],
+    [".statusbar .sb-k", "Everything by name", "<kbd class=\"kb\">Ctrl</kbd> <kbd class=\"kb\">K</kbd> finds any action, node or example. That's it, have fun!"]
+  ];
+  function tour(force) {
+    if (!force) { if (ls(TOUR_KEY) || ls("atelier-flipbook-coach-v1")) return; }
+    ls(TOUR_KEY, "1"); if (document.querySelector(".tour")) return;
+    const t = document.createElement("div"); t.className = "tour"; t.innerHTML = `<div class="tring"></div><div class="tbub card" role="dialog" aria-label="Guided tour"><span class="tn"></span><b></b><p></p><div class="tbt"><button class="btn ghost" data-t="skip">Skip</button><span class="grow"></span><button class="btn" data-t="back">Back</button><button class="btn primary" data-t="next">Next</button></div></div>`;
+    document.body.appendChild(t); let i = 0;
+    const ring = t.querySelector(".tring"), bub = t.querySelector(".tbub");
+    const show = () => {
+      const [s, h, p] = STEPS[i], el = document.querySelector(s); if (!el) { i++; if (i < STEPS.length) return show(); return end(); }
+      const r = el.getBoundingClientRect(), pad = 6, R = { l: r.left - pad, t: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 };
+      Object.assign(ring.style, { left: R.l + "px", top: R.t + "px", width: R.w + "px", height: R.h + "px" });
+      t.querySelector(".tn").textContent = `${i + 1} / ${STEPS.length}`; bub.querySelector("b").textContent = h; bub.querySelector("p").innerHTML = p;
+      t.querySelector('[data-t="back"]').hidden = i === 0; t.querySelector('[data-t="next"]').textContent = i === STEPS.length - 1 ? "Done" : "Next";
+      const bw = 320, bh = bub.offsetHeight || 150; let x = R.l + R.w + 14, y = R.t;
+      if (x + bw > innerWidth - 10) x = R.l - bw - 14; if (x < 10) { x = Math.min(Math.max(10, R.l), innerWidth - bw - 10); y = R.t + R.h + 14 > innerHeight - bh - 10 ? R.t - bh - 14 : R.t + R.h + 14; }
+      bub.style.left = x + "px"; bub.style.top = Math.max(10, Math.min(innerHeight - bh - 10, y)) + "px";
+      setTimeout(() => t.querySelector('[data-t="next"]').focus(), 0);
+    };
+    const end = () => { t.remove(); removeEventListener("resize", show); };
+    t.onclick = e => { const b = e.target.closest("[data-t]"); if (!b) return; if (b.dataset.t === "skip") end(); else if (b.dataset.t === "back") { i = Math.max(0, i - 1); show(); } else { i++; if (i >= STEPS.length) end(); else show(); } };
+    t.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape") end(); if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); t.querySelector('[data-t="next"]').click(); } if (e.key === "ArrowLeft") t.querySelector('[data-t="back"]').click(); });
+    addEventListener("resize", show); show();
+  }
+  UI8.tour = tour;
+
+  /* one light loop for the mini-bar, the transport and the status bar */
+  const loop = () => { try { UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
 })();
 })();
 </script>

@@ -8,7 +8,7 @@ const OUT = process.env.OUT || '/tmp/packed-test'; fs.mkdirSync(OUT, { recursive
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await b.newPage({ viewport: { width: 1400, height: 900 } }); const errs = [];
   pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-  await pg.addInitScript(() => { try { localStorage.setItem('atelier-flipbook-tabgraph', 'keep'); } catch (e) {} });
+  await pg.addInitScript(() => { try { localStorage.setItem('atelier-flipbook-tabgraph', 'keep'); localStorage.setItem('atelier-flipbook-tour-v1', '1'); } catch (e) {} });
   await pg.goto('http://localhost:8765/index.html'); await pg.waitForTimeout(2500);
   await pg.click('.start [data-go=flip]').catch(() => {}); await pg.waitForTimeout(300);
   await pg.evaluate(() => document.querySelector('.tabs3 [data-tab="image"]').click()); await pg.waitForTimeout(800);
