@@ -1806,11 +1806,17 @@ const TH = 160;   // mesh previews and the canvas made with the node
 const TIERS = [128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1536, 2048];
 const tc = document.createElement("canvas"); tc.width = 2048; tc.height = 1024;
 const T = makeGL(tc);
+/* v105d: if Windows resets the GPU (driver timeout, sleep, driver update), the node previews get their context back instead of staying empty */
+if (T) {
+  tc.addEventListener("webglcontextlost", e => { e.preventDefault(); thumbReads.length = 0; thumbPbos.length = 0; });
+  tc.addEventListener("webglcontextrestored", () => { Object.assign(T, makeGL(tc)); thumbSrc.clear(); markDown(null); });
+}
+const thumbMiss = new Map();   // id -> previews that came back empty in a row (a render the GPU dropped): drawn again, the last image stays meanwhile
 const thumbReads = [];   // { pbo, fence, copies, rows, ts }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
 const thumbPbos = [];
 const thumbScratch = document.createElement("canvas"); thumbScratch.width = thumbScratch.height = TH;
 function thumbTier(n) {
-  const dpr = Math.min(window.devicePixelRatio || 1, 3), want = (NODE_W(n) - 16) * view.z * dpr, cap = Math.max(128, Math.min(P.cell || 512, 2048));
+  const dpr = Math.min(window.devicePixelRatio || 1, 3), want = (NODE_W(n) - 16) * view.z * dpr, cap = Math.max(128, Math.min(P.cell || 512, tc.height));   // v105d: at most the atlas height (a 1536 / 2048 tile did not fit: every preview froze)
   for (const t of TIERS) if (t >= want || t >= cap) return Math.min(t, cap);
   return cap;
 }
@@ -1822,12 +1828,18 @@ function finishThumbRead() {
 function putThumbRead(R) {
   const gl = T.gl, TS = R.ts; gl.deleteSync(R.fence); thumbPbos.push(R.pbo);
   const W = tc.width, Hr = R.rows * TS, px = new Uint8Array(W * Hr * 4);
+  if (gl.isContextLost()) { R.copies.forEach(c => dirtyThumbs.add(c[4])); return; }
   gl.bindBuffer(gl.PIXEL_PACK_BUFFER, R.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
   if (thumbScratch.width !== TS) thumbScratch.width = thumbScratch.height = TS;
   const sctx = thumbScratch.getContext("2d");
-  for (const [ctx, tx, ty, isOut] of R.copies) {
+  for (const [ctx, tx, ty, isOut, id, opaque] of R.copies) {
     const im = new ImageData(TS, TS), d = im.data, y0 = Hr - ty - TS;
     for (let r = 0; r < TS; r++) { const o = ((y0 + TS - 1 - r) * W + tx) * 4; d.set(px.subarray(o, o + TS * 4), r * TS * 4); }   // GL rows go up, image rows go down
+    if (opaque) {   // a value preview is always opaque: an image with no alpha at all is a render the GPU dropped, not the node's result
+      let any = false; for (let i = 3; i < d.length; i += 4 * 61) if (d[i]) { any = true; break; }
+      if (!any) { const m = (thumbMiss.get(id) || 0) + 1; thumbMiss.set(id, m); if (m <= 4) { dirtyThumbs.add(id); continue; } }
+      else thumbMiss.delete(id);
+    }
     if (ctx.canvas.width !== TS) ctx.canvas.width = ctx.canvas.height = TS;
     if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TS, TS, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
   }
@@ -1857,7 +1869,7 @@ function thumbSource(n) {
   return e.built;
 }
 function pumpThumbs(ts) {
-  if (!T) return;
+  if (!T || T.gl.isContextLost()) return;
   computeAnim();
   if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
   if (!finishThumbRead()) return;   // the previous previews are still on the GPU
@@ -1900,7 +1912,7 @@ function pumpThumbs(ts) {
     tg.drawArrays(tg.TRIANGLES, 0, 3);
     fxDone(T, built, phys);
     if (phys) budget -= (built.plan.passes.length >> 2) * Math.max(1, ((P.cell || 160) / 512) ** 2);   // les filtres coûtent plus cher
-    copies.push([ctx, tx, ty, n.type === "output"]);
+    copies.push([ctx, tx, ty, n.type === "output", id, n.type !== "output" && DEFS[n.type].outputs[0].t !== "c4"]);
     el.classList.remove("err"); dirtyThumbs.delete(id); budget -= Math.max(1, (TS / 160) ** 2); drawn++;
   }
   if (copies.length) {
@@ -2046,7 +2058,7 @@ function renderNodes() {
       const nel = buildNodeEl(n);
       if (el) el.replaceWith(nel); else nodesEl.appendChild(nel);
       el = nel; nodeEls.set(n.id, el);
-      const cv = el.querySelector(".nprev"); if (cv) thumbCtx.set(n.id, cv.getContext("2d")); else thumbCtx.delete(n.id);
+      const cv = el.querySelector(".nprev"); if (cv) { thumbCtx.set(n.id, cv.getContext("2d")); const id = n.id; cv.addEventListener("contextrestored", () => dirtyThumbs.add(id)); } else thumbCtx.delete(n.id);   // v105d: Chrome can drop a 2D canvas (GPU reset): draw it again
       dirtyThumbs.add(n.id);
     }
     el.style.left = n.x + "px"; el.style.top = n.y + "px"; el.classList.toggle("sel", sel.has(n.id));
@@ -3840,7 +3852,7 @@ clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
 requestAnimationFrame(() => fitAll(false));
 AF.app = {
   get P() { return P; }, get version() { return version; }, get frame() { return frame; }, get playing() { return playing; },
-  frameT, toast, offer, beginEdit, paramChanged, structChanged, node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
+  frameT, toast, offer, beginEdit, paramChanged, structChanged, undo, redo: () => redoFn(), node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
   outputSuffix: () => texOutputs().length > 1 && outputNode() ? outSuffix(outputNode()) : "",
   thumbCtx, nodeEls, TH, viewportEl: $("meshViewport"), uvEl: $("uvViewport"), infoEl: $("meshInfo"), fileBase,
   /* dernière planche de texture rendue (pour l'aperçu de la texture sur le mesh) */
