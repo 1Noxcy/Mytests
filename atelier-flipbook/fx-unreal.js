@@ -192,7 +192,8 @@
                 particleLifetimeSeconds: +dur.toFixed(4) } });
     }
     const add = alphaMode() === "black", t = TEX[kind] || TEX.color;
-    const mat = kind === "packed" || kind === "gray" ? [
+    const pkMat = kind === "packed" ? safe(() => AF.pack && AF.pack.materialRecipe ? AF.pack.materialRecipe({ isImg: c.isImg, base: c.name, texName: (c.files.find(f => f.kind === "packed") || {}).name }) : null) : null;
+    const mat = pkMat ? pkMat : kind === "packed" || kind === "gray" ? [
         `Material: Surface, Blend Mode ${add ? "Additive" : "Translucent"}, Shading Model Unlit, tick Usage > Used with Niagara Sprites.`,
         `${c.isImg ? "Texture Sample" : "Particle SubUV"} node: Texture = ${c.name}, Sampler Type = ${t.sampler}${c.isImg ? "" : ", Blend ticked"}.`,
         `Color: Particle Color.RGB x your tint (Vector Parameter) -> Emissive Color.`,
@@ -387,7 +388,7 @@
           const meta = [];
           for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
           const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
-          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta) });
+          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta, ctx) });
         }
         setLast(st.prof.id);
         const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
@@ -398,7 +399,9 @@
   }
 
   /* Editor Python script: imports every PNG of the zip and applies its texture settings (compression, sRGB, Effects group, clamp for ramps) */
-  function pyScript(meta) {
+  function pyScript(meta, ctx) {
+    const pf = meta.find(f => f.kind === "packed" && /\.png$/i.test(f.name));
+    const matPy = pf && ctx ? safe(() => AF.pack && AF.pack.materialPy ? AF.pack.materialPy({ isImg: ctx.isImg, base: ctx.name, texName: pf.name }) : []) || [] : [];
     const PYC = { color: "TC_DEFAULT", gray: "TC_GRAYSCALE", packed: "TC_MASKS", mv: "TC_VECTOR_DISPLACEMENTMAP", normal: "TC_NORMALMAP" };
     const rows = meta.filter(f => /\.png$/i.test(f.name)).map(f => { const k = TEX[f.kind] ? f.kind : "color", t = TEX[k];
       return `    (${JSON.stringify(f.name)}, "${PYC[k]}", ${t.srgb ? "True" : "False"}, ${/_Ramp\.png$/i.test(f.name) ? "True" : "False"}),`; });
@@ -406,7 +409,7 @@
       "# VFX All-in-One - Unreal import script (Editor Python).",
       "# 1. Unzip this folder.  2. In Unreal: Edit > Plugins > enable \"Python Editor Script Plugin\" (restart once).",
       "# 3. Tools > Execute Python Script... (or File > Execute Python Script) and pick this file.",
-      "# It imports the PNGs next to this file into DEST and sets their texture settings. Names of the Python API to verify on your UE version.",
+      "# It imports the PNGs next to this file into DEST and sets their texture settings (and, for a packed mask, builds its material). Names of the Python API to verify on your UE version.",
       "import os",
       "import unreal",
       "",
@@ -416,6 +419,7 @@
       "# file, compression, sRGB, clamp (ramps)",
       "FILES = [", ...rows, "]",
       "",
+      "IMPORTED = {}   # file name -> imported texture",
       "tasks = []",
       "for name, comp, srgb, clamp in FILES:",
       "    t = unreal.AssetImportTask()",
@@ -439,7 +443,9 @@
       "            tex.set_editor_property(\"address_x\", unreal.TextureAddress.TA_CLAMP)",
       "            tex.set_editor_property(\"address_y\", unreal.TextureAddress.TA_CLAMP)",
       "        unreal.EditorAssetLibrary.save_asset(path)",
+      "        IMPORTED[name] = tex",
       "        unreal.log(\"VFX All-in-One: imported \" + path)",
+      ...matPy,
       ""].join("\r\n");
   }
 

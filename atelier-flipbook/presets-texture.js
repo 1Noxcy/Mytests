@@ -220,7 +220,7 @@
     const eroL = add("remap", 2, 1.3, { lo: 0.18, hi: 0.82 });
     const core = add("ax_remap", 2, 2.6, { i0: 0.55, i1: 1, curve: "in", pow: 2 });
     const dist = add("noise", 1, 3.9, { kind: "fbm", freq: 3, oct: 3, evolve: 0, seed: 9 });
-    const pack = add("chanpack", 3, 1.6, { lR: "Shape", lG: "Erosion", lB: "Hot core", lA: "Distortion" });
+    const pack = add("chanpack", 3, 1.6, { lR: "Shape", uR: "opacity", lG: "Erosion", uG: "erosion", lB: "Hot core", uB: "emissive", lA: "Distortion", uA: "distortion" });
     const out = add("output", 4, 1.6, MASK({ edge: 0 }));
     link(g, shape, "x"); link(g, core, "x"); link(uv, ero, "uv"); link(ero, eroL, "x"); link(uv, dist, "uv");
     link(shape, pack, "r"); link(eroL, pack, "g"); link(core, pack, "b"); link(dist, pack, "a"); link(pack, out, "rgba");
