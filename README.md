@@ -4,7 +4,12 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 108** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 109** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v109 : nouvelle icône « Étincelle » (21 décembre 2026)
+
+- Julien a choisi l'icône **E. Étincelle** parmi les propositions : une étoile or à quatre branches dans un anneau fin, sur fond noir. Elle remplace le cube dans la barre du haut, sur l'écran d'accueil (l'étoile tourne en apparaissant, l'anneau s'agrandit) et comme icône de l'exe (`desktop/build/icon.png` et `icon.ico`, de 16 à 256 px). Au survol du logo, l'étoile tourne d'un huitième de tour.
+- Vérifié : `scripts/check.sh` et captures dans Chromium. Pas encore vu dans l'exe 1.21.0 (icône de la fenêtre et de la barre des tâches Windows).
 
 ## Nouveautés v108 : export en deux boutons et interface complète (21 décembre 2026)
 
