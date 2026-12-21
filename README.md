@@ -4,7 +4,34 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 103** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 106** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v106 : exemple « Glowing arcs atlas 2×2 » (21 décembre 2026)
+
+- Nouvel exemple Flipbook **Glowing arcs atlas 2×2 (Random atlas, Path Stroke)**, d'après les références de Julien (cadre gothique, traits blancs avec glow) : quatre variantes d'arcs pour Niagara (Sub UV Random), en Random atlas 2×2, cases de 512 px (planche de 1024 px), sortie Grayscale (mask) à colorer dans le matériau ou par la couleur de particule.
+- Le graphe : **Path Stroke** (une arche gothique en miroir, une arche intérieure et un losange) → **Multiply** par un **Noise** lu le long du trait (Along → Append → Noise → Levels : le trait se coupe par endroits) → **Distort by Map** avec un second **Noise** fin (le trait devient électrique) → **Glow (Bloom)** réglable (Radius, Intensity) → **Output**.
+- Chaque case est différente : avec le bouton ± du Random atlas, la hauteur de la pointe, la largeur des arches, la place du losange, l'épaisseur du trait et la force de la distorsion sont tirées au hasard ; les deux Noise changent de seed à chaque case. Distorsion faible = rune propre, forte = arc électrique. Le menu Shape du Path Stroke ou ses points permettent de partir d'un autre dessin en gardant toute la chaîne.
+- Vérifié : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds, tous compilent ; minimum flipbook relevé à 52) et rendu de la planche 1024 px dans Chromium (quatre arches différentes, traits brisés et électriques, glow). Pas encore vérifié dans l'exe 1.18.0 ni dans Unreal (import de la planche et Sub UV Random dans Niagara).
+
+## Nouveautés v105 : aperçus nets, Splash en groupes, guide des nœuds (18 décembre 2026)
+
+- Aperçus des nœuds aussi nets que l'écran : ils suivent la taille du nœud affiché (zoom) jusqu'à la taille de frame (Frame 1024 px → jusqu'à 1024 px dans le nœud). Les filtres d'un nœud (flous…) sont calculés à la taille de frame, comme l'aperçu principal.
+- **Splash** : réglages en groupes repliables (General form, Spikes, Tip orbs, Droplets, Animation), un wobble par groupe, épaisseur de la pointe et variation de longueur des spikes, orbes au bout des spikes réglables (part, largeur, longueur, distance, wobble), gouttes (variation de taille, longueur, wobble). Les anciens projets gardent le même rendu.
+- **Path Stroke** : clic molette dans l'éditeur = ajoute un point (bouton gardé enfoncé pour le placer), comme le Curve Editor d'Unreal.
+- **Guide des nœuds** : bouton « Nodes » sous Library (Maj+G, ou « ? » dans le panneau d'un nœud) : chaque nœud avec ce qu'il fait, un cas pratique, ses entrées/sorties, ses réglages et les exemples qui l'utilisent (clic = charger), plus « Add to my graph ».
+- 12 nouveaux exemples pour les nœuds de la v104 (barre d'énergie, anneaux qui pulsent, nuage et fumée toon, ornement en miroir, glace profonde, feuilles sans répétition, splat et burst d'encre, barre qui se remplit, atlas de feuilles, débris avec une case d'atlas par morceau).
+- Doublons retirés : Ice floor normal (déjà une 2e sortie de Ice floor layers) ; les normal maps des pavés, de la glace rayée et des gouttes de pluie deviennent une 2e sortie de leur exemple ; caustiques et cercle magique en Texture retirés (ils existent en Flipbook).
+- Vérifié : `scripts/check.sh` (tous les presets compilent), guide, clic molette et groupes du Splash dans Chromium. Pas encore vérifié dans l'exe ni dans Unreal.
+- Retours de Julien (18 décembre, exe 1.17.1) : dans l'éditeur du **Path Stroke**, Ctrl+Z / Ctrl+Y annulent et refont l'ajout d'un point (avant, le Ctrl+Z était avalé par l'éditeur), aussi dans le grand éditeur ⤢ ; bouton **Delete point** (ou touche Suppr) pour retirer le point sélectionné. Shader du Path Stroke allégé (longueurs calculées avec moins d'échantillons, segments éloignés sautés aussi pour les tracés fermés), rendu identique. Vérifié dans Chromium (ajout, Ctrl+Z, Ctrl+Y, Delete point, grand éditeur) ; le gain de vitesse sur une vraie carte graphique n'a pas été mesuré.
+- Retours de Julien (21 décembre, exe 1.17.2) : un aperçu de nœud qui restait parfois vide se redessine tout seul. Trois causes corrigées : un rendu que la carte graphique a laissé tomber (image entièrement vide) est refait au lieu d'effacer l'aperçu, l'ancienne image restant affichée en attendant ; si Windows réinitialise la carte graphique, les aperçus récupèrent leur contexte au lieu de rester vides ; avec Frame 2048, un nœud très zoomé demandait une vignette plus grande que l'atlas et bloquait tous les aperçus (maintenant 1024 px au plus dans un nœud). Vérifié dans Chromium (check.sh : 51 flipbook, 48 texture, 36 mesh, 165 nœuds ; perte puis retour du contexte simulés : les aperçus reviennent). Le bug exact vu par Julien n'a pas pu être reproduit ici (pas de vraie carte graphique) : à confirmer sur son PC.
+
+## Nouveautés v104 : recherche façon Unreal, Path Stroke, sauvegarde à la fermeture (17 décembre 2026)
+
+- Recherche de nœuds comme dans Unreal : `*` Multiply, `/` Divide, `-` Subtract, `+` Add, `^` Power, `1-` One Minus, `%` Fmod… Taper un nombre pose une Constant à cette valeur.
+- **Path Stroke (Spline)** : trait dessiné à la main (glisser, double-clic, coin vif, miroir, glow, Draw on / Travelling dash), formes prêtes (flèche, cadre gothique, rune…) ; **Outline (Stroke)** autour d'un masque.
+- Nœuds Math (Fmod, Sine, If, Step, Round, Sqrt, Distance), UV (Arc Bend, UV Wrap Mode, Bump Offset, Random Tile) et Mesh (UV Atlas per Piece).
+- Fermer avec des changements non enregistrés propose de les enregistrer ; Ctrl+S réenregistre le même fichier dans l'exe.
+- Passer de Flipbook à Texture demande : garder le même graphe, le copier ou partir d'un graphe vide (bouton chaîne pour relier / séparer).
 
 ## Nouveautés v103 : listes déroulantes lisibles (17 décembre 2026)
 

@@ -16,6 +16,7 @@
 /* ---- fx-path.js ---- */
 #define PK_N ${NP}
 #define PK_SUB ${SUB}
+#define PK_LSUB 6
 float pk_fl(float f, float b){ return mod(floor(f/b+1e-3),2.); }
 vec2 pk_h(vec2 p0, vec2 p1, vec2 m0, vec2 m1, float t){ float t2=t*t, t3=t2*t; return (2.*t3-3.*t2+1.)*p0+(t3-2.*t2+t)*m0+(-2.*t3+3.*t2)*p1+(t3-t2)*m1; }
 /* distance from uv to the part [a,b] (in path length units) of the segment q->p that spans [g0,g1]; 1e3 when outside */
@@ -37,7 +38,7 @@ vec4 pk_eval(vec2 uv, vec3 P[PK_N], float F[PK_N], vec4 A, vec4 B, vec4 C){
   float tot=0., sub=0.;
   for(int i=0;i<PK_N;i++){ if(i>=n) break; if(i==st[i]) sub=0.;
     bool cl=pk_fl(F[en[i]],4.)>0.5; int j=i==en[i]?(cl?st[i]:-1):i+1; LC[i]=tot; LS[i]=sub;
-    if(j>=0){ vec2 q=P[i].xy; float l=0.; for(int k=1;k<=PK_SUB;k++){ vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],float(k)/float(PK_SUB)); l+=length(p-q); q=p; } SL[i]=l; tot+=l; sub+=l; }
+    if(j>=0){ vec2 q=P[i].xy; float l=0.; for(int k=1;k<=PK_LSUB;k++){ vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],float(k)/float(PK_LSUB)); l+=length(p-q); q=p; } SL[i]=l; tot+=l; sub+=l; }   /* lengths: 6 chords are plenty for "along" */
     if(i==en[i]) for(int k=0;k<PK_N;k++){ if(k>=n) break; if(st[k]==st[i]) SS[k]=sub; } }
   tot=max(tot,1e-6);
   /* drawn window [wa, wb] on the global length, mode 0 static (Draw), 1 draw on, 2 draw then erase, 3 travelling dash (loops) */
@@ -48,18 +49,20 @@ vec4 pk_eval(vec2 uv, vec3 P[PK_N], float F[PK_N], vec4 A, vec4 B, vec4 C){
   float best=1e3, al=0., inside=0.;
   for(int i=0;i<PK_N;i++){ if(i>=n) break;
     bool cl=pk_fl(F[en[i]],4.)>0.5; int j=i==en[i]?(cl?st[i]:-1):i+1; if(j<0) continue;
-    vec2 q=P[i].xy; float g=LC[i], ls=LS[i], ss=max(SS[i],1e-6);
-    if(!cl){   /* skip the segment when its Bezier hull is farther than the best distance so far (the curve stays inside its hull) */
-      vec2 b1=P[i].xy+M[i]/3., b2=P[j].xy-M[j]/3., lo=min(min(P[i].xy,P[j].xy),min(b1,b2)), hi=max(max(P[i].xy,P[j].xy),max(b1,b2));
-      vec2 dd=max(max(lo-uv,uv-hi),0.); if(length(dd)-A.y*2.>best) continue; }
-    for(int k=1;k<=PK_SUB;k++){ float t=float(k)/float(PK_SUB); vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],t); float l=length(p-q);
+    vec2 q=P[i].xy; float sl=SL[i], ss=max(SS[i],1e-6);
+    /* v105: skip the segment when its Bezier hull is farther than the best distance so far (the curve stays inside its hull).
+       A closed stroke also counts crossings for the fill: only a segment whose hull spans uv.y on the right of uv can cross. */
+    { vec2 b1=P[i].xy+M[i]/3., b2=P[j].xy-M[j]/3., lo=min(min(P[i].xy,P[j].xy),min(b1,b2)), hi=max(max(P[i].xy,P[j].xy),max(b1,b2));
+      vec2 dd=max(max(lo-uv,uv-hi),0.); bool far=length(dd)-A.y*4.>best;
+      if(far && (!cl || uv.y<lo.y || uv.y>hi.y || uv.x>hi.x)) continue; }
+    for(int k=1;k<=PK_SUB;k++){ float t=float(k)/float(PK_SUB), t0=float(k-1)/float(PK_SUB); vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],t);
       if(cl && (q.y>uv.y)!=(p.y>uv.y) && uv.x<q.x+(uv.y-q.y)*(p.x-q.x)/(p.y-q.y)) inside=1.-inside;
-      float s0=ls/ss, s1=(ls+l)/ss, t0=float(k-1)/float(PK_SUB);
+      float g0=LC[i]+sl*t0, g1=LC[i]+sl*t, s0=(LS[i]+sl*t0)/ss, s1=(LS[i]+sl*t)/ss;   /* along: by parameter inside a segment (no length per piece) */
       float w0=A.y*mix(P[i].z,P[j].z,smoothstep(0.,1.,t0))*pk_tp(s0,B,cl), w1=A.y*mix(P[i].z,P[j].z,smoothstep(0.,1.,t))*pk_tp(s1,B,cl);
-      vec2 r=pk_clip(uv,q,p,g,g+l,wa,wb,w0,w1);
-      if(wrap){ vec2 r2=pk_clip(uv,q,p,g,g+l,wa+tot,wb+tot,w0,w1); if(r2.x<r.x) r=r2; r2=pk_clip(uv,q,p,g,g+l,wa-tot,wb-tot,w0,w1); if(r2.x<r.x) r=r2; }
+      vec2 r=pk_clip(uv,q,p,g0,g1,wa,wb,w0,w1);
+      if(wrap){ vec2 r2=pk_clip(uv,q,p,g0,g1,wa+tot,wb+tot,w0,w1); if(r2.x<r.x) r=r2; r2=pk_clip(uv,q,p,g0,g1,wa-tot,wb-tot,w0,w1); if(r2.x<r.x) r=r2; }
       if(r.x<best){ best=r.x; al=r.y/tot; }
-      g+=l; ls+=l; q=p; } }
+      q=p; } }
   return vec4(best, al, inside, 0.); }
 vec4 sk_path(vec2 uv, vec3 P[PK_N], float F[PK_N], vec4 A, vec4 B, vec4 C, vec4 D){
   vec4 r=pk_eval(uv,P,F,A,B,C);
@@ -148,7 +151,12 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
         if (q[3] & BRK) { g.strokeStyle = "rgba(255,120,120,.9)"; g.beginPath(); g.arc(x, y, r + 5, 0, Math.PI * 2); g.stroke(); }
         if (i === 0 || sk.st[i] === i) { g.fillStyle = "rgba(255,255,255,.7)"; g.font = `${Math.round(W / 26)}px Inter, sans-serif`; g.fillText(String(i + 1), x + r + 4, y - r - 2); } });
     }
-    const all = []; const redraw = () => { all.forEach(render); bars.forEach(f => f()); };
+    /* v105: Ctrl+Z / Ctrl+Y replace the node's settings object: always work on the live one */
+    const live = () => { const n = AF.app && AF.app.node && AF.app.node(node.id); if (n && n.p && n.p !== p) { p = n.p; selI = Math.min(selI, getPts(p).length - 1); dragI = -1; } };
+    const delSel = () => { live(); const pts = getPts(p); if (selI < 0 || selI >= pts.length) return;
+      if (pts.length <= 2) { (AF.app && AF.app.toast || (() => {}))("A Path Stroke needs at least 2 points."); return; }
+      beginEdit(); const was = pts[selI][3]; pts.splice(selI, 1); if (was & BRK && selI > 0) pts[selI - 1][3] |= BRK; selI = Math.min(selI, pts.length - 1); setPts(p, pts); redraw(); onChange(false); };
+    const all = []; const redraw = () => { live(); all.forEach(render); bars.forEach(f => f()); };
     function attach(cv) {
       all.push(cv);
       const pos = e => { const r = cv.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width, y = 1 - (e.clientY - r.top) / r.height; if (e.shiftKey) { x = Math.round(x * 40) / 40; y = Math.round(y * 40) / 40; } return [Math.max(-0.2, Math.min(1.2, x)), Math.max(-0.2, Math.min(1.2, y))]; };
@@ -179,19 +187,25 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
         pts[i][2] = Math.max(0, Math.min(4, pts[i][2] * (e.deltaY < 0 ? 1.1 : 1 / 1.1))); if (pts[i][2] < 0.02 && e.deltaY > 0) pts[i][2] = 0; setPts(p, pts); redraw(); onChange(false); }, { passive: false });
       cv.addEventListener("contextmenu", e => { const i = near(e); if (i < 0) return; e.preventDefault(); e.stopPropagation(); beginEdit(); const pts = getPts(p); pts[i][3] ^= S_; selI = i; setPts(p, pts); redraw(); onChange(false); });
       cv.tabIndex = 0;
-      cv.addEventListener("keydown", e => { if (selI < 0) return; const pts = getPts(p); const k = e.key.toLowerCase(); let done = true; beginEdit();
-        if (k === "delete" || k === "backspace") { if (pts.length > 2) { pts.splice(selI, 1); selI = -1; } }
-        else if (k === "s") pts[selI][3] ^= S_; else if (k === "b") pts[selI][3] ^= BRK; else if (k === "c") { const e2 = strokes(pts, 1).en[selI]; pts[e2][3] ^= CLS; }
-        else if (e.key.startsWith("Arrow")) { const st = e.shiftKey ? 0.025 : 0.004; if (k === "arrowleft") pts[selI][0] -= st; if (k === "arrowright") pts[selI][0] += st; if (k === "arrowup") pts[selI][1] += st; if (k === "arrowdown") pts[selI][1] -= st; }
-        else done = false;
-        if (done) { e.preventDefault(); e.stopPropagation(); setPts(p, pts); redraw(); onChange(false); } });
+      cv.addEventListener("keydown", e => {   // v105: Ctrl / Cmd shortcuts (Ctrl+Z…) go to the app untouched, and only a key that changes a point makes an undo step
+        if (selI < 0 || e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase();
+        if (!(k === "delete" || k === "backspace" || k === "s" || k === "b" || k === "c" || e.key.startsWith("Arrow"))) return;
+        e.preventDefault(); e.stopPropagation();
+        if (k === "delete" || k === "backspace") { delSel(); return; }
+        const pts = getPts(p); if (selI >= pts.length) return; beginEdit();
+        if (k === "s") pts[selI][3] ^= S_; else if (k === "b") pts[selI][3] ^= BRK; else if (k === "c") { const e2 = strokes(pts, 1).en[selI]; pts[e2][3] ^= CLS; }
+        else { const st = e.shiftKey ? 0.025 : 0.004; if (k === "arrowleft") pts[selI][0] -= st; if (k === "arrowright") pts[selI][0] += st; if (k === "arrowup") pts[selI][1] += st; if (k === "arrowdown") pts[selI][1] -= st; }
+        setPts(p, pts); redraw(); onChange(false); });
+      ["pointerdown", "pointermove", "dblclick", "wheel", "contextmenu", "keydown"].forEach(t => cv.addEventListener(t, live, true));   // after Ctrl+Z the node has new settings: edit those
     }
     const cv = mk(244); attach(cv); wrap.appendChild(cv);
-    const btn = (txt, tip, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.style.cssText = "padding:3px 8px;font-size:11.5px"; b.textContent = txt; b.dataset.tip = tip; b.onclick = fn; return b; };
+    const btn = (txt, tip, fn) => { const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.style.cssText = "padding:3px 8px;font-size:11.5px"; b.textContent = txt; b.dataset.tip = tip; b.onclick = e => { live(); fn(e); }; return b; };
     const flagBtn = (txt, tip, bit) => { const b = btn(txt, tip, () => { if (selI < 0) return; beginEdit(); const pts = getPts(p); if (bit === CLS) { const e2 = strokes(pts, 1).en[selI]; pts[e2][3] ^= CLS; } else pts[selI][3] ^= bit; setPts(p, pts); redraw(); onChange(false); });
       bars.push(() => { const pts = getPts(p); b.disabled = selI < 0 || selI >= pts.length; const on = selI >= 0 && selI < pts.length && (bit === CLS ? !!(pts[strokes(pts, 1).en[selI]][3] & CLS) : !!(pts[selI][3] & bit)); b.classList.toggle("primary", on); }); return b; };
     const row = document.createElement("div"); row.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;align-items:center";
-    row.append(flagBtn("Sharp", "Selected point: sharp corner (S). Right-click a point does the same.", S_), flagBtn("End stroke", "Selected point: the stroke stops here, the next point starts a new stroke (B). Lets one node draw several separate lines.", BRK), flagBtn("Close", "Closes the stroke of the selected point into a loop (C). A closed stroke can also be filled.", CLS));
+    const delB = btn("Delete point", "Removes the selected point (Del key, or double-click the point). Ctrl+Z brings it back.", () => delSel());
+    bars.push(() => { const n = getPts(p).length; delB.disabled = selI < 0 || selI >= n || n <= 2; });
+    row.append(flagBtn("Sharp", "Selected point: sharp corner (S). Right-click a point does the same.", S_), flagBtn("End stroke", "Selected point: the stroke stops here, the next point starts a new stroke (B). Lets one node draw several separate lines.", BRK), flagBtn("Close", "Closes the stroke of the selected point into a loop (C). A closed stroke can also be filled.", CLS), delB);
     const shp = document.createElement("select"); shp.setAttribute("aria-label", "Shape"); shp.dataset.tip = "Starts from a ready-made shape (replaces the points).";
     shp.innerHTML = `<option value="">Shape…</option>` + Object.keys(SHAPES).map(k => `<option>${k}</option>`).join(""); shp.style.cssText = "font-size:11.5px;padding:3px 6px";
     shp.onchange = () => { const s = SHAPES[shp.value]; shp.value = ""; if (!s) return; beginEdit(); setPts(p, s.pts); p.mirror = !!s.mirror; p.width = s.w;
@@ -201,7 +215,7 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
     const big = btn("⤢", "Bigger editor.", () => openBig());
     row.append(shp, btn("Trace…", "Shows one of your images under the points, to trace over a drawing (this session only, never saved or exported). Click again with Shift to remove it.", e => { if (e.shiftKey) { traceImg.delete(node.id); redraw(); } else fileIn.click(); }), big, fileIn);
     const help = document.createElement("div"); help.className = "hint"; help.style.cssText = "font-size:11px;color:var(--dim);line-height:1.4";
-    help.textContent = "Drag a point · Middle click (wheel button): add a point, keep it down to place it · Double-click: add (on the line = insert) or remove · Wheel on a point: its width · Right-click: sharp corner · Shift: snap · Keys: S sharp, B end stroke, C close, arrows nudge, Del remove.";
+    help.textContent = "Drag a point · Middle click (wheel button): add a point, keep it down to place it · Click a point then Delete point (or Del) to remove it · Double-click: add (on the line = insert) or remove · Ctrl+Z undoes the last change · Wheel on a point: its width · Right-click: sharp corner · Shift: snap · Keys: S sharp, B end stroke, C close, arrows nudge.";
     wrap.append(row, help);
     function openBig() {
       const m = document.createElement("div"); m.className = "modal"; m.style.zIndex = 60;
@@ -210,6 +224,10 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
       const size = Math.max(320, Math.min(window.innerHeight - 200, window.innerWidth - 120, 680)); const c2 = mk(size); attach(c2);
       const close = btn("Done", "Close the big editor.", () => { all.splice(all.indexOf(c2), 1); m.remove(); });
       box.append(t, c2, close); m.appendChild(box); m.addEventListener("pointerdown", e => { if (e.target === m) close.click(); }); document.body.appendChild(m); redraw(); c2.focus();
+      m.addEventListener("keydown", e => { const k = e.key.toLowerCase(); if (!(e.ctrlKey || e.metaKey) || !AF.app) return;   // the app ignores shortcuts while a window is open: undo / redo here
+        if (k === "z" && !e.shiftKey && AF.app.undo) { e.preventDefault(); e.stopPropagation(); AF.app.undo(); }
+        else if ((k === "y" || (k === "z" && e.shiftKey)) && AF.app.redo) { e.preventDefault(); e.stopPropagation(); AF.app.redo(); } });
+      let seen = AF.app && AF.app.version; const follow = () => { if (!m.isConnected) return; const v = AF.app && AF.app.version; if (v !== seen) { seen = v; redraw(); } requestAnimationFrame(follow); }; requestAnimationFrame(follow);   // Ctrl+Z while the big editor is open
     }
     redraw();
     return wrap;
@@ -283,4 +301,24 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
     nodes: [pathNode(1, 0, 0, "Rune", { glowA: 0.25 }), pathNode(2, 0, 300, "Rune", { mode: "3", dash: 0.2, speed: 1, glowA: 0.8, width: 0.022 }),
       { id: 3, type: "max", x: 300, y: 120, preview: true, p: {} }, outNode(4, 520, [[0, "#000000"], [0.4, "#3b1fa8"], [0.75, "#b98bff"], [1, "#ffffff"]])],
     links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
+  /* v106: glowing arcs, random atlas 2×2 (electricity or runes for Niagara), after Julien's references: white strokes with a glow, gothic arch.
+     Every cell is its own variation: the arch points move (per-setting ranges), the noises get a new seed. */
+  const ARCS = [[0.8, 0.1, 0.3, 0], [0.82, 0.4, 1, 0], [0.74, 0.68, 1, 0], [0.5, 0.93, 0.6, S_ | BRK],
+    [0.66, 0.16, 0.2, 0], [0.66, 0.46, 0.8, 0], [0.58, 0.64, 0.8, 0], [0.5, 0.74, 0.4, S_ | BRK],
+    [0.5, 0.58, 1, S_], [0.56, 0.45, 1, S_], [0.5, 0.32, 1, S_ | BRK]];
+  FP.pathArcsAtlas = () => { const arc = pathNode(1, 0, 0, "Gothic frame", { width: 0.011, taperS: 0.3, taperE: 0, glowA: 0 }); setPts(arc.p, ARCS);
+    arc.vary = { y3: [0.84, 0.97, 0], x1: [0.7, 0.9, 0], x2: [0.6, 0.84, 0], y2: [0.58, 0.78, 0], x5: [0.58, 0.72, 0], y7: [0.66, 0.84, 0], y8: [0.5, 0.64, 0], x9: [0.53, 0.62, 0], width: [0.008, 0.014, 0] };
+    return { name: "Glowing arcs atlas 2×2 (Random atlas, Path Stroke)", cols: 2, rows: 2, cell: 512, mode: "loop", vary: true, stillT: 0.5, varyMoment: 0.3, varyTurn: false, fps: 12, quality: 2,
+      nodes: [arc,
+        { id: 2, type: "append", x: 260, y: 300, preview: false, p: {} },
+        { id: 3, type: "noise", x: 480, y: 300, preview: true, p: { kind: "fbm", freq: 8, oct: 2, evolve: 2, seed: 7 } },
+        { id: 4, type: "remap", x: 700, y: 300, preview: true, p: { lo: 0.25, hi: 0.6 } },
+        { id: 5, type: "mul", x: 920, y: 0, preview: true, p: {} },
+        { id: 6, type: "noise", x: 920, y: 300, preview: true, p: { kind: "fbm", freq: 16, oct: 4, evolve: 2, seed: 3 } },
+        { id: 7, type: "distort", x: 1160, y: 0, preview: true, p: { strength: 0.015, mode: "center", angle: 90 }, vary: { strength: [0.004, 0.03, 0] } },
+        { id: 8, type: "st_glow", x: 1400, y: 0, preview: true, p: { thr: 0.15, radius: 20, amt: 2.2, core: 1 } },
+        Object.assign(outNode(9, 1640), { y: 0 }, { p: Object.assign(outNode(9, 0).p, { alphaMode: "gray", edge: 0.03 }) })],
+      links: [{ from: 1, fo: "along", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" },
+        { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
+        { from: 5, fo: "out", to: 7, ti: "src" }, { from: 6, fo: "out", to: 7, ti: "map" }, { from: 7, fo: "out", to: 8, ti: "x" }, { from: 8, fo: "out", to: 9, ti: "value" }] }; };
 })();
