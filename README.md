@@ -4,7 +4,14 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 105** (18 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 106** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v106 : exemple « Glowing arcs atlas 2×2 » (21 décembre 2026)
+
+- Nouvel exemple Flipbook **Glowing arcs atlas 2×2 (Random atlas, Path Stroke)**, d'après les références de Julien (cadre gothique, traits blancs avec glow) : quatre variantes d'arcs pour Niagara (Sub UV Random), en Random atlas 2×2, cases de 512 px (planche de 1024 px), sortie Grayscale (mask) à colorer dans le matériau ou par la couleur de particule.
+- Le graphe : **Path Stroke** (une arche gothique en miroir, une arche intérieure et un losange) → **Multiply** par un **Noise** lu le long du trait (Along → Append → Noise → Levels : le trait se coupe par endroits) → **Distort by Map** avec un second **Noise** fin (le trait devient électrique) → **Glow (Bloom)** réglable (Radius, Intensity) → **Output**.
+- Chaque case est différente : avec le bouton ± du Random atlas, la hauteur de la pointe, la largeur des arches, la place du losange, l'épaisseur du trait et la force de la distorsion sont tirées au hasard ; les deux Noise changent de seed à chaque case. Distorsion faible = rune propre, forte = arc électrique. Le menu Shape du Path Stroke ou ses points permettent de partir d'un autre dessin en gardant toute la chaîne.
+- Vérifié : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds, tous compilent ; minimum flipbook relevé à 52) et rendu de la planche 1024 px dans Chromium (quatre arches différentes, traits brisés et électriques, glow). Pas encore vérifié dans l'exe 1.18.0 ni dans Unreal (import de la planche et Sub UV Random dans Niagara).
 
 ## Nouveautés v105 : aperçus nets, Splash en groupes, guide des nœuds (18 décembre 2026)
 
