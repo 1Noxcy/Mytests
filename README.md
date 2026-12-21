@@ -4,7 +4,18 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 109** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 110** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v110 : panneaux déplaçables façon Substance Designer (21 décembre 2026)
+
+- **Toute l'interface est modulable.** Chaque panneau a un onglet : Graph, Inspector, Output settings, Result, Sheet, 3D view, UV layout, Timeline, Export. On prend un onglet et on le lâche :
+  - au milieu d'un autre panneau ou sur sa barre d'onglets : les deux panneaux s'empilent en onglets ;
+  - sur un bord d'un panneau (gauche, droite, haut, bas) : il se place à côté, la zone dorée montre où ;
+  - sur le bord gauche, droit ou bas de toute la zone : il prend une colonne ou une rangée entière.
+- On tire les espaces entre les panneaux pour les redimensionner (double-clic = parts égales). La disposition est gardée d'une session à l'autre. Pour revenir à celle par défaut : clic droit sur un onglet, ou Ctrl+K « Reset panel layout ».
+- Les panneaux qui n'ont rien à montrer se replient et laissent la place aux autres : l'**Inspector disparaît quand aucun nœud n'est sélectionné** et revient au clic sur un nœud ; Result et Sheet en Mesh, 3D view et UV layout en Flipbook / Texture. Par défaut, Result et 3D view partagent un emplacement, comme Sheet et UV layout.
+- Exe : l'écran d'accueil a une bande en haut pour les boutons Windows (réduire, agrandir, fermer). Ils ne passent plus par-dessus « Open a project file… », et on déplace la fenêtre en tirant cette bande.
+- Vérifié dans Chromium : `scripts/check.sh` et `tests/ui-v108.js` (26 contrôles, dont : pas d'Inspector sans sélection, redimensionner Result / Sheet, Sheet tiré à gauche du Graph, Result empilé sur Sheet, Reset layout). Pas encore vu dans l'exe 1.22.0 (bande de l'accueil sous Windows).
 
 ## Nouveautés v109 : nouvelle icône « Étincelle » (21 décembre 2026)
 

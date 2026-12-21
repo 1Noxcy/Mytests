@@ -615,19 +615,12 @@ select option:checked { background-color: #3a311f; color: #f3dfae; }
 /* layout: status bar as a last row */
 .app { grid-template-rows: auto minmax(0,1fr) auto; }
 .app > .statusbar { grid-column: 1 / -1; }
-/* 1. docked inspector */
-.dock .graph { right: 340px; }
-.dock .drawer { top: 0; bottom: 0; right: 0; width: 332px; border-radius: 0 var(--r-lg) var(--r-lg) 0; box-shadow: none; border-width: 0 0 0 1px; background: rgba(10,10,11,.96); backdrop-filter: none; }
-.dock .drawer[hidden] { transform: none; opacity: 1; pointer-events: auto; }
-.dock .drawer[hidden] > :not(.dempty) { display: none !important; }
-.dempty { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; color: var(--muted); padding: 24px; font-size: 12.5px; line-height: 1.5; }
-.dempty svg { color: rgba(214,179,112,.6); margin-bottom: 4px; } .dempty b { color: var(--fg); font-weight: 600; font-size: 13.5px; }
-.drawer[hidden] > .dempty { display: flex; }
-.dock #dClose { display: none; }
+/* 1. inspector tabs */
+.dempty { display: none !important; }
 .dtabs { display: flex; gap: 2px; margin: 0 12px 6px; padding: 3px; border-radius: 10px; background: rgba(255,255,255,.04); }
 .dtabs button { flex: 1; border: 0; background: none; color: var(--muted); font: 600 12px var(--ui); padding: 6px 0; border-radius: 8px; cursor: pointer; transition: background-color .2s, color .2s; }
 .dtabs button[aria-selected=true] { background: rgba(255,255,255,.09); color: var(--fg); }
-.dock .ddesc { display: block !important; margin: 0 0 12px; }
+.drawer .ddesc { display: block !important; margin: 0 0 12px; }
 .dinfo { padding: 4px 14px 14px; } .dinfo dl { display: grid; grid-template-columns: 82px 1fr; gap: 8px 10px; margin: 0 0 14px; font-size: 12.5px; }
 .dinfo dt { color: var(--muted); } .dinfo dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .dinfo .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
@@ -716,7 +709,38 @@ body.resizing-v, body.resizing-v * { cursor: row-resize !important; user-select:
 .tbub .tn { font-size: 10.5px; letter-spacing: .12em; color: var(--gold); font-weight: 700; } .tbub b { font-size: 15px; font-weight: 600; } .tbub p { margin: 0 0 6px; font-size: 12.5px; color: var(--muted); line-height: 1.5; } .tbub p b { font-size: inherit; color: var(--fg); }
 .tbub .tbt { display: flex; gap: 6px; align-items: center; } .tbub .grow { flex: 1; }
 .coach { display: none !important; }
-@media (max-width: 900px) { .dock .graph { right: 0; } .dock .drawer { position: absolute; } .viewcol > .xcard { grid-row: auto; } .statusbar { display: none; } }
+/* v110: dockable panels */
+.app.docked { grid-template-columns: 68px minmax(0,1fr); } .app.docked > .viewcol { display: none; }
+.dockarea { grid-column: 2 / -1; grid-row: 2; display: flex; min-width: 0; min-height: 0; }
+.dsplit { display: flex; min-width: 0; min-height: 0; } .dsplit.drow { flex-direction: row; } .dsplit.dcol { flex-direction: column; }
+.dgut { flex: 0 0 8px; position: relative; } .dsplit.drow > .dgut { cursor: col-resize; } .dsplit.dcol > .dgut { cursor: row-resize; }
+.dgut::after { content: ""; position: absolute; border-radius: 3px; background: rgba(255,255,255,0); transition: background-color .2s; }
+.dsplit.drow > .dgut::after { left: 3px; width: 2px; top: 30%; bottom: 30%; } .dsplit.dcol > .dgut::after { top: 3px; height: 2px; left: 30%; right: 30%; }
+.dgut:hover::after, .dgut.on::after { background: var(--gold); }
+.dsplit.dcol > .dstack.compact + .dgut, .dsplit.dcol > .dgut:has(+ .dstack.compact) { cursor: default; } .dsplit.dcol > .dstack.compact + .dgut::after, .dsplit.dcol > .dgut:has(+ .dstack.compact)::after { display: none; }
+.dstack { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--r-lg); background: #0b0b0c; border: 1px solid rgba(255,255,255,.07); overflow: hidden; }
+.dtabbar { flex: none; display: flex; gap: 2px; padding: 4px 6px 0; height: 30px; align-items: stretch; border-bottom: 1px solid rgba(255,255,255,.05); overflow: hidden; }
+.dtab { border: 0; background: none; color: var(--dim); font: 600 11.5px var(--ui); padding: 0 11px; border-radius: 8px 8px 0 0; cursor: grab; white-space: nowrap; position: relative; transition: color .2s, background-color .2s; }
+.dtab:hover { color: var(--fg); } .dtab.on { color: var(--fg); background: rgba(255,255,255,.05); }
+.dtab.on::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px; background: var(--gold); }
+.dbody { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.dstack.compact .dbody { flex: none; }
+.dbody > * { flex: 1; min-height: 0; min-width: 0; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; backdrop-filter: none !important; }
+.dstack.compact .dbody > * { flex: none; }
+.dbody > .graphwrap { background: #070708 !important; }
+.dbody > .drawer { position: static; width: auto; transform: none; opacity: 1; pointer-events: auto; }
+.dbody > .drawer .dh { padding-top: 8px; }
+.dbody > .view > .vh > b:not(#shTitle) { display: none; }
+.dbody > .view.maxed { position: fixed; inset: 12px; background: #0b0b0c !important; border: 1px solid rgba(255,255,255,.1) !important; border-radius: 16px !important; }
+.dbody > .timeline { padding: 8px 12px; } .dbody > .xcard { padding: 8px 8px 8px 14px; } .dbody > .docbar { padding: 8px; }
+.dock-hl { position: fixed; z-index: 95; border-radius: 12px; background: rgba(214,179,112,.14); border: 2px solid rgba(214,179,112,.85); pointer-events: none; transition: all .12s ease; }
+.dock-ghost { position: fixed; left: 0; top: 0; z-index: 96; pointer-events: none; padding: 6px 12px; border-radius: 9px; font: 600 12px var(--ui); color: #1a1206; background: linear-gradient(180deg, #f3dfae, #c9a25e); box-shadow: 0 10px 30px -10px #000; }
+body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
+/* start screen in the exe: a strip on top for Windows' minimize / maximize / close buttons, the window is dragged from it */
+.st-wbar { display: none; }
+.wco .st-wbar { display: block; position: relative; z-index: 2; height: 38px; flex: none; -webkit-app-region: drag; border-bottom: 1px solid rgba(255,255,255,.05); }
+.wco .st-top { padding-top: 14px; }
+@media (max-width: 900px) { .statusbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -3082,7 +3106,7 @@ function section(title, open, rows) {
   rows.forEach(r => body.appendChild(r)); d.appendChild(body); return d;
 }
 function hintEl(html) { const h = document.createElement("div"); h.className = "hint"; h.innerHTML = html; return h; }
-function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", document.querySelector(".app.dock") ? true : !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
+function renderDrawer() { renderDrawerBody(); queueQuick(); $("drawer").parentElement.classList.toggle("drawer-open", !$("drawer").hidden); }   // class, not :has(): cheaper style invalidation while dragging
 function renderDrawerBody() {
   const dr = $("drawer"); animRows = []; animRowsKey = "";
   if (sel.size !== 1) { dr.hidden = true; return; }
@@ -3886,7 +3910,7 @@ function showStart(fromUser) {
     { go: "mesh", k: "03", name: "Mesh", d: "Slashes, trails, shockwaves and debris built from curves, with UV control and VAT export." }
   ];
   const m = document.createElement("div"); m.className = "start"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "What do you want to make?");
-  m.innerHTML = `<div class="st-top"><div class="st-brand">${MARK}<div>VFX All-in-One</div></div><span class="sp"></span>
+  m.innerHTML = `<div class="st-wbar" aria-hidden="true"></div><div class="st-top"><div class="st-brand">${MARK}<div>VFX All-in-One</div></div><span class="sp"></span>
     ${fromUser ? `<button class="st-link main" data-go="continue" title="Esc">← Back to my project</button>` : hadSaved ? `<button class="st-link main" data-go="continue">Continue last project</button>` : ""}
     <label class="st-link" for="startOpen" tabindex="0">Open a project file…</label><input type="file" id="startOpen" accept=".json,application/json" hidden></div>
   <div class="st-head"><span class="st-eyebrow">Built for Unreal Engine</span><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the bar on the left.</p></div>
@@ -4104,7 +4128,6 @@ const UI8 = {};
   if (window.vfxDesktop && window.vfxDesktop.customTitleBar) document.documentElement.classList.add("wco");
 
   /* ---------- 1. docked inspector ---------- */
-  app.classList.add("dock");
   const dr = $("drawer");
   const tabs = document.createElement("div"); tabs.className = "dtabs"; tabs.setAttribute("role", "tablist");
   tabs.innerHTML = `<button role="tab" data-dt="set" aria-selected="true">Settings</button><button role="tab" data-dt="info" aria-selected="false">Info</button>`;
@@ -4299,7 +4322,7 @@ const UI8 = {};
     ["Go to Flipbook", "Workspace", () => document.querySelector('.tabs3 [data-tab="flipbook"]').click()], ["Go to Texture", "Workspace", () => document.querySelector('.tabs3 [data-tab="image"]').click()], ["Go to Mesh", "Workspace", () => document.querySelector('.tabs3 [data-tab="mesh"]').click()],
     ["Library", "Panels", () => $("libBtn").click(), "Shift+L"], ["Assets panel", "Panels", () => toggleAssets(), "Shift+A"], ["Nodes guide", "Panels", () => $("railGuide").click(), "Shift+G"], ["History", "Panels", () => hBtn.click()],
     ["Frame all", "View", () => $("fitBtn").click(), "Home"], ["Minimap", "View", () => $("mapBtn").click(), "Shift+M"], ["Play / pause", "View", () => $("play").click(), "Space"],
-    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Guided tour", "Help", () => tour(true)]
+    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Reset panel layout", "View", () => DOCK.reset()], ["Guided tour", "Help", () => tour(true)]
   ].map(([l, g, run, k]) => ({ l, g, run, k }));
   let cpItems = [], cpIdx = 0;
   const cpDraw = () => {
@@ -4334,8 +4357,8 @@ const UI8 = {};
     [".rail .tabs3", "Three workspaces", "<b>Flipbook</b> for animated sheets, <b>Texture</b> for still images and masks, <b>Mesh</b> for meshes and VAT. Each has its own graph."],
     ["#graph", "The graph", "Right-click empty space to <b>search and add a node</b>. Drag from a pin to another pin to connect them. Wheel to zoom, right-drag to pan."],
     ["#railAssets", "Assets", "Every node and example as a card. <b>Drag one into the graph</b> to add it."],
-    ["#drawer", "Inspector", "The settings of the selected node. <b>Double-click a setting's name</b> to reset it; a gold dot means it was changed."],
-    ["#viewcol .viewset:not([hidden])", "Result", "What Unreal will get, played back live. Drag the line between the two views to resize them, the corner button enlarges a view."],
+    [".dtab[data-p=graph]", "Inspector", "Click a node: its settings open in the <b>Inspector</b> panel (it folds away when nothing is selected). <b>Double-click a setting's name</b> to reset it; a gold dot means it was changed."],
+    [".dstack .view", "Panels", "What Unreal will get, played back live. <b>Drag a panel's tab</b> to put it anywhere: on another panel to stack it, on its edge to place it beside. Drag the gaps to resize."],
     [".xcard", "Export", "<b>Unreal Engine</b>: the files plus a script that sets the textures up and builds the material. Or just the file."],
     [".statusbar .sb-k", "Everything by name", "<kbd class=\"kb\">Ctrl</kbd> <kbd class=\"kb\">K</kbd> finds any action, node or example. That's it, have fun!"]
   ];
@@ -4346,7 +4369,7 @@ const UI8 = {};
     document.body.appendChild(t); let i = 0;
     const ring = t.querySelector(".tring"), bub = t.querySelector(".tbub");
     const show = () => {
-      const [s, h, p] = STEPS[i], el = document.querySelector(s); if (!el) { i++; if (i < STEPS.length) return show(); return end(); }
+      const [s, h, p] = STEPS[i], el = [...document.querySelectorAll(s)].find(x => x.getBoundingClientRect().width > 0); if (!el) { i++; if (i < STEPS.length) return show(); return end(); }
       const r = el.getBoundingClientRect(), pad = 6, R = { l: r.left - pad, t: r.top - pad, w: r.width + pad * 2, h: r.height + pad * 2 };
       Object.assign(ring.style, { left: R.l + "px", top: R.t + "px", width: R.w + "px", height: R.h + "px" });
       t.querySelector(".tn").textContent = `${i + 1} / ${STEPS.length}`; bub.querySelector("b").textContent = h; bub.querySelector("p").innerHTML = p;
@@ -4364,8 +4387,155 @@ const UI8 = {};
   UI8.tour = tour;
 
   /* one light loop for the mini-bar, the transport and the status bar */
-  const loop = () => { try { UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
+  const loop = () => { try { if (typeof DOCK !== "undefined" && DOCK.refresh) DOCK.refresh(); UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
+})();
+/* ======================= v110: dockable panels (Julien: « comme dans Photoshop / Substance Designer ») =======================
+   Every panel has a tab. Drag a tab onto another panel: its middle = stack as a tab, its edges = put it to the left / right /
+   above / below; the edges of the whole area = a full column or row. Panels with nothing to show (Inspector without a
+   selected node, 3D view in Flipbook…) fold away and the others take the room. Layout saved in localStorage; Ctrl+K "Reset layout". */
+const DOCK = {};
+(() => {
+  const app = document.querySelector(".app"), KEY = "atelier-flipbook-dock-v1";
+  const q = s => document.querySelector(s);
+  const PANELS = {
+    graph:  { t: "Graph", el: () => q(".graphwrap"), on: () => true },
+    insp:   { t: "Inspector", el: () => $("drawer"), on: () => !$("drawer").hidden },
+    out:    { t: "Output settings", el: () => $("docbar"), on: () => [...$("docbar").children].some(c => !c.hidden), compact: true },
+    result: { t: "Result", el: () => q('.view[aria-label="Combined result"]'), on: () => P.kind !== "mesh" },
+    sheet:  { t: "Sheet", el: () => q('.view[aria-label="Flipbook sheet"]'), on: () => P.kind !== "mesh" },
+    v3d:    { t: "3D view", el: () => q('.view[aria-label="3D viewport"]'), on: () => P.kind === "mesh" },
+    uv:     { t: "UV layout", el: () => q('.view[aria-label="UV layout"]'), on: () => P.kind === "mesh" },
+    time:   { t: "Timeline", el: () => q(".timeline"), on: () => true, compact: true },
+    export: { t: "Export", el: () => q(".xcard"), on: () => true, compact: true }
+  };
+  const DEF = () => ({ d: "row", c: [
+    { s: ["graph"], w: 52 }, { s: ["insp"], w: 22 },
+    { d: "col", w: 26, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d"], w: 50 }, { s: ["sheet", "uv"], w: 50 }, { s: ["time"], w: 1 }, { s: ["export"], w: 1 }] }] });
+  /* ---- tree helpers ---- */
+  const ids = t => t.s ? t.s.slice() : t.c.flatMap(ids);
+  const valid = t => { try { const a = ids(t).sort(), b = Object.keys(PANELS).sort(); return a.length === b.length && a.every((x, i) => x === b[i]); } catch (e) { return false; } };
+  let tree = null; try { tree = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!tree || !valid(tree)) tree = DEF();
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tree)); } catch (e) {} };
+  function clean(t) {   // drop empty stacks, merge single-child splits and same-direction nesting
+    if (t.s) return t.s.length ? t : null;
+    t.c = t.c.map(clean).filter(Boolean);
+    if (!t.c.length) return null;
+    if (t.c.length === 1) { const k = t.c[0]; k.w = t.w; return k; }
+    const out = []; t.c.forEach(k => { if (k.d === t.d) { const sum = k.c.reduce((a, b) => a + (b.w || 1), 0); k.c.forEach(g => out.push(Object.assign(g, { w: (g.w || 1) / sum * (k.w || 1) }))); } else out.push(k); });
+    t.c = out; return t;
+  }
+  const findStack = (t, id, par) => { if (t.s) return t.s.includes(id) ? { st: t, par } : null; for (const k of t.c) { const r = findStack(k, id, t); if (r) return r; } return null; };
+  const parentOf = (t, x) => { if (t.s) return null; for (const k of t.c) { if (k === x) return t; const r = parentOf(k, x); if (r) return r; } return null; };
+  /* ---- DOM ---- */
+  const root = document.createElement("div"); root.className = "dockarea"; root.id = "dock";
+  app.appendChild(root); app.classList.add("docked");
+  const home = document.createElement("div"); home.hidden = true; home.id = "dockHome"; document.body.appendChild(home);   // panels not on screen wait here
+  const hl = document.createElement("div"); hl.className = "dock-hl"; hl.hidden = true; document.body.appendChild(hl);
+  const ghost = document.createElement("div"); ghost.className = "dock-ghost"; ghost.hidden = true; document.body.appendChild(ghost);
+  const gw = q(".graphwrap"); gw.classList.remove("drawer-open");
+  let sig = "";
+  const avail = id => { try { return PANELS[id].on(); } catch (e) { return true; } };
+  function render() {
+    Object.keys(PANELS).forEach(id => { const el = PANELS[id].el(); if (el && el.parentElement !== home) home.appendChild(el); });
+    root.innerHTML = "";
+    const build = (t, dir) => {
+      if (t.s) {
+        const vis = t.s.filter(avail); if (!vis.length) return null;
+        if (!t.a || !vis.includes(t.a)) t.a = vis[0];
+        const st = document.createElement("div"); st.className = "dstack" + (vis.every(id => PANELS[id].compact) ? " compact" : ""); st._t = t;
+        const bar = document.createElement("div"); bar.className = "dtabbar";
+        vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t;
+          b.dataset.tip = "Drag this tab to move the panel: onto another panel's middle to stack it there, onto its edge to put it beside it. Right-click: reset the layout."; bar.appendChild(b); });
+        const body = document.createElement("div"); body.className = "dbody";
+        const el = PANELS[t.a].el(); if (el) body.appendChild(el);
+        st.append(bar, body); return st;
+      }
+      const parts = t.c.map(k => ({ k, el: build(k, t.d) })).filter(x => x.el);
+      if (!parts.length) return null; if (parts.length === 1) return parts[0].el;
+      const sp = document.createElement("div"); sp.className = "dsplit d" + t.d; sp._t = t;
+      parts.forEach((x, i) => { if (i) { const g = document.createElement("div"); g.className = "dgut"; g._a = parts[i - 1]; g._b = x; sp.appendChild(g); }
+        const compact = x.el.classList.contains("compact") && t.d === "col";
+        x.el.style.flex = compact ? "0 0 auto" : `${x.k.w || 1} 1 0`; x.el.dataset.compact = compact ? "1" : ""; sp.appendChild(x.el); });
+      return sp;
+    };
+    const top = build(tree, null); if (top) { top.style.flex = "1 1 0"; root.appendChild(top); }
+    requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize")); });   // canvases moved: draw them again
+  }
+  DOCK.refresh = () => { const s = Object.keys(PANELS).map(avail).join(""); if (s !== sig) { sig = s; render(); } };
+  DOCK.reset = () => { tree = DEF(); save(); sig = ""; DOCK.refresh(); toast("Layout reset"); };
+  /* ---- gutters: resize two neighbours ---- */
+  root.addEventListener("pointerdown", e => {
+    const g = e.target.closest(".dgut"); if (!g) return; e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");
+    const sp = g.parentElement, col = sp.classList.contains("dcol"), A = g._a, B = g._b;
+    if (A.el.dataset.compact || B.el.dataset.compact) { g.classList.remove("on"); return; }
+    const ra = A.el.getBoundingClientRect(), rb = B.el.getBoundingClientRect(), tot = (A.k.w || 1) + (B.k.w || 1), len = col ? ra.height + rb.height : ra.width + rb.width, st = col ? ra.top : ra.left;
+    document.body.classList.add(col ? "resizing-v" : "resizing");
+    const mv = ev => { const f = Math.max(0.08, Math.min(0.92, ((col ? ev.clientY : ev.clientX) - st) / len)); A.k.w = tot * f; B.k.w = tot * (1 - f); A.el.style.flex = `${A.k.w} 1 0`; B.el.style.flex = `${B.k.w} 1 0`; window.dispatchEvent(new Event("resize")); };
+    const up = () => { g.removeEventListener("pointermove", mv); g.removeEventListener("pointerup", up); g.classList.remove("on"); document.body.classList.remove("resizing", "resizing-v"); save(); };
+    g.addEventListener("pointermove", mv); g.addEventListener("pointerup", up);
+  });
+  root.addEventListener("dblclick", e => { const g = e.target.closest(".dgut"); if (!g || g._a.el.dataset.compact || g._b.el.dataset.compact) return; const s = ((g._a.k.w || 1) + (g._b.k.w || 1)) / 2; g._a.k.w = g._b.k.w = s; save(); sig = ""; DOCK.refresh(); });
+  /* ---- tabs: click = show, drag = move ---- */
+  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (confirm("Reset the panel layout to the default one?")) DOCK.reset(); });
+  root.addEventListener("pointerdown", e => {
+    const tab = e.target.closest(".dtab"); if (!tab || e.button !== 0) return;
+    const id = tab.dataset.p, x0 = e.clientX, y0 = e.clientY; let drag = false, drop = null;
+    const zone = (cx, cy) => {
+      const rr = root.getBoundingClientRect(), E = 28;
+      if (cx < rr.left + E) return { side: "left", r: { l: rr.left, t: rr.top, w: rr.width * .25, h: rr.height } };
+      if (cx > rr.right - E) return { side: "right", r: { l: rr.right - rr.width * .25, t: rr.top, w: rr.width * .25, h: rr.height } };
+      if (cy > rr.bottom - E && cy <= rr.bottom + 4) return { side: "bottom", r: { l: rr.left, t: rr.bottom - rr.height * .3, w: rr.width, h: rr.height * .3 } };
+      const stEl = document.elementsFromPoint(cx, cy).map(x => x.closest && x.closest(".dstack")).find(Boolean); if (!stEl || !root.contains(stEl)) return null;
+      const r = stEl.getBoundingClientRect(), fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height, onBar = cy - r.top < 34;
+      const m = onBar ? "center" : fx < .25 ? "left" : fx > .75 ? "right" : fy < .3 ? "top" : fy > .7 ? "bottom" : "center";
+      const R = { l: r.left, t: r.top, w: r.width, h: r.height };
+      if (m === "left") R.w /= 2; if (m === "right") { R.l += R.w / 2; R.w /= 2; } if (m === "top") R.h /= 2; if (m === "bottom") { R.t += R.h / 2; R.h /= 2; }
+      return { st: stEl._t, side: m, r: R };
+    };
+    const mv = ev => {
+      if (!drag && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      if (!drag) { drag = true; ghost.textContent = PANELS[id].t; ghost.hidden = false; document.body.classList.add("docking"); }
+      ghost.style.transform = `translate(${ev.clientX + 12}px, ${ev.clientY + 10}px)`;
+      drop = zone(ev.clientX, ev.clientY);
+      if (drop && drop.st && drop.st.s.length === 1 && drop.st.s[0] === id) drop = null;   // onto itself
+      hl.hidden = !drop; if (drop) Object.assign(hl.style, { left: drop.r.l + "px", top: drop.r.t + "px", width: drop.r.w + "px", height: drop.r.h + "px" });
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up);
+      ghost.hidden = hl.hidden = true; document.body.classList.remove("docking");
+      if (!drag) { const f = findStack(tree, id); if (f) { f.st.a = id; sig = ""; DOCK.refresh(); } return; }
+      if (!drop) return;
+      move(id, drop.st || null, drop.side);
+    };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+  });
+  function move(id, target, side) {
+    const f = findStack(tree, id); if (!f) return;
+    if (target === f.st && side === "center") return;
+    f.st.s = f.st.s.filter(x => x !== id); if (f.st.a === id) f.st.a = null;
+    const ns = { s: [id], a: id, w: 1 };
+    if (!target) {   // edge of the whole area
+      const d = side === "bottom" ? "col" : "row";
+      if (tree.d !== d) tree = { d, c: [tree], w: 1 };
+      const sum = tree.c.reduce((a, b) => a + (b.w || 1), 0); ns.w = sum * (side === "bottom" ? .35 : .3);
+      if (side === "left") tree.c.unshift(ns); else tree.c.push(ns);
+    } else if (side === "center") { target.s.push(id); target.a = id; }
+    else {
+      const d = side === "left" || side === "right" ? "row" : "col", before = side === "left" || side === "top";
+      const par = parentOf(tree, target);
+      if (par && par.d === d) { const i = par.c.indexOf(target), w = (target.w || 1) / 2; target.w = w; ns.w = w; par.c.splice(before ? i : i + 1, 0, ns); }
+      else { const box = { d, w: target.w || 1, c: [] }; target.w = 1; ns.w = 1; box.c = before ? [ns, target] : [target, ns];
+        if (par) par.c[par.c.indexOf(target)] = box; else tree = box; }
+    }
+    tree = clean(tree) || DEF(); if (!valid(tree)) tree = DEF();
+    save(); sig = ""; DOCK.refresh();
+  }
+  DOCK.move = (id, targetId, side) => { const t = targetId ? (findStack(tree, targetId) || {}).st : null; move(id, t, side); };
+  DOCK.tree = () => JSON.parse(JSON.stringify(tree));
+  AF.dock = DOCK;
+  DOCK.refresh();
 })();
 })();
 </script>
