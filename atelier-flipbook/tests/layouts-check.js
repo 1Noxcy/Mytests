@@ -1,0 +1,18 @@
+/* v116: panel layouts. Serve atelier-flipbook on :8765, then node tests/layouts-check.js */
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), c = await b.newContext({ viewport: { width: 1600, height: 900 } }), p = await c.newPage(); let bad = 0;
+  const ok = (v, t) => { if (!v) bad++; console.log((v ? "ok   " : "FAIL ") + t); }; p.on("pageerror", e => ok(false, "page error " + e.message));
+  await p.addInitScript(() => { localStorage.setItem("atelier-flipbook-tour-v1", "1"); localStorage.setItem("atelier-flipbook-tabgraph", "keep"); });
+  const open = async () => { await p.goto("http://127.0.0.1:8765/index.html"); await p.click(".start [data-go=flip]"); await p.waitForTimeout(900); }, box = s => p.evaluate(s => { const e = document.querySelector(s), r = e && e.getBoundingClientRect(); return r ? { w: r.width, h: r.height, b: r.bottom, r: r.right } : null; }, s);
+  await open(); const pv = await box("#pv"), sh = await box("#sh"); ok(pv.w > 280, `result ${Math.round(pv.w)} px wide`); ok(sh.w > 120, `sheet ${Math.round(sh.w)} px wide`);
+  for (const l of ["Big preview", "Big graph", "Classic", "Standard"]) { await p.click("#layBtn"); await p.click(`.laym .lb:has-text("${l}")`); await p.waitForTimeout(400); await p.click(".node >> nth=1", { position: { x: 30, y: 8 } }); await p.waitForTimeout(400);
+    const out = await p.evaluate(() => [...document.querySelectorAll(".dstack")].filter(e => { const r = e.getBoundingClientRect(), k = e.querySelector(".dbody").firstElementChild; return r.right > innerWidth + 1 || r.bottom > innerHeight + 1 || r.width < 60 || (k && !k.classList.contains("drawer") && k.scrollWidth > k.clientWidth + 2 && !k.classList.contains("graphwrap")); }).map(e => e.textContent.trim().slice(0, 30)));
+    ok(!out.length, l + ": every panel fits " + out.join(" | ")); ok(await p.evaluate(() => { const n = document.querySelector(".nbar"), t = document.querySelector(".gtools"), a = n.getBoundingClientRect(), b = t.getBoundingClientRect(); return n.hidden || a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right; }), l + ": the node's bar does not cover the tool bar"); }
+  await p.evaluate(() => AF.dock.move("export", "graph", "bottom")); const mine = await p.evaluate(() => JSON.stringify(AF.dock.tree())); await p.click("#layBtn"); await p.fill(".laym input", "Mine <b>"); await p.click(".laym form .btn"); await p.click('.laym .lb:has-text("Big graph")');
+  await open(); await p.click("#layBtn"); ok(await p.evaluate(() => !document.querySelector(".laym b")), "a name is only text"); await p.click('.laym .lb:has-text("Mine")'); const strip = s => s.replace(/"a":("\w+"|null),?/g, "").replace(/,}/g, "}"); ok(strip(await p.evaluate(() => JSON.stringify(AF.dock.tree()))) === strip(mine), "own layout found again after a restart");
+  await p.click("#layBtn"); await p.click(".laym .lx"); ok(await p.evaluate(() => AF.dock.layouts().length) === 4, "own layout deleted"); await p.keyboard.press("Escape"); ok(await p.evaluate(() => document.querySelector(".laym").hidden), "Escape closes the menu");
+  await p.click(".dtab[data-p=graph]", { button: "right" }); ok(await p.evaluate(() => !document.querySelector(".laym").hidden), "right-click on a tab opens it"); await p.keyboard.press("Escape");
+  await p.setViewportSize({ width: 1200, height: 720 }); await p.evaluate(() => AF.dock.reset()); await p.waitForTimeout(500); ok((await box("#pv")).w > 280, "low window: the result stays big");
+  console.log(bad ? bad + " problem(s)" : "all good"); await b.close(); process.exit(bad ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -2040,7 +2040,7 @@ let fxT = 0;   // time of the plan being run (read by c.val for animated pass co
    was drawn again for each node after it). Memory is limited, the least recently used goes first. */
 const fxFree = e => { if (e && !e.kept) e.busy = false; };
 const PASSES = {
-  stats: { hit: 0, miss: 0 }, off: false, uid: 0, max: () => (AF.phone() ? 64 : 256) * 1048576,
+  stats: { hit: 0, miss: 0 }, off: false, uid: 0, max: () => (AF.phone() ? 32 : 256) * 1048576,
   store(G) { return G.passes || (G.passes = { map: new Map(), ids: new Map(), bytes: 0, t: null }); },
   still(id) { const n = eNode(id); if (!n || AF.anim.has(n)) return false; const z = STILL_IF[n.type]; return z ? z.every(k => +n.p[k] === 0) : false; },
   keys(G, built, progs, t, data, R, nested) {
@@ -2299,7 +2299,7 @@ const T = makeGL(tc);
 /* v105d: if Windows resets the GPU (driver timeout, sleep, driver update), the node previews get their context back instead of staying empty */
 if (T) {
   tc.addEventListener("webglcontextlost", e => { e.preventDefault(); thumbReads.length = 0; thumbPbos.length = 0; });
-  tc.addEventListener("webglcontextrestored", () => { Object.assign(T, makeGL(tc)); thumbSrc.clear(); markDown(null); });
+  tc.addEventListener("webglcontextrestored", () => { Object.assign(T, makeGL(tc), { fxPool: null, fxFmt: null, passes: null, fbMemo: null }); thumbSrc.clear(); markDown(null); });
 }
 const thumbMiss = new Map();   // id -> previews that came back empty in a row (a render the GPU dropped): drawn again, the last image stays meanwhile
 const thumbReads = [];   // { pbo, fence, copies, rows, ts }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
@@ -2338,7 +2338,7 @@ function putThumbRead(R) {
 }
 /* v116: once the sheet is finished, the previews of a frame are kept: from the second turn of the playback on, nothing is drawn on the GPU or
    read back any more, the pictures are only shown again. Any change (version) forgets them all. */
-const REPLAY = { map: new Map(), bytes: 0, ver: -1, hits: 0, max: () => (AF.phone() ? 40 : 192) * 1048576,
+const REPLAY = { map: new Map(), bytes: 0, ver: -1, hits: 0, max: () => (AF.phone() ? 32 : 192) * 1048576,
   sync() { if (REPLAY.ver !== version) { REPLAY.map.forEach(e => e.bm && e.bm.close()); REPLAY.map.clear(); REPLAY.bytes = 0; REPLAY.ver = version; } },
   keep(id, f, ver, im, opaque) { if (ver !== version || typeof createImageBitmap !== "function") return; REPLAY.sync(); const k = id + ":" + f, b = im.width * im.height * 4, old = REPLAY.map.get(k);
     if (old) { if (old.ts === im.width) return; if (old.bm) old.bm.close(); REPLAY.map.delete(k); REPLAY.bytes -= old.b; }
