@@ -4,7 +4,8 @@
  *            mirror, width per point, tapers, glow, draw-on / erase / travelling dash over the animation).
  *            Made for glyphs and ability line art (arrow, gothic frame, runes) like the ones painted by hand in Krita.
  *   sk_outline "Outline (Stroke)": turns any mask into its contour line (outside, inside or centered), with a glow.
- * Points are stored as hidden range params (x0..x15, y0..y15, w0..w15, f0..f15, np) so editing never recompiles the shader.
+ * Points are stored as hidden range params (x0..x15, y0..y15, w0..w15, f0..f15, np) so editing never recompiles the shader;
+ * bake() turns them into the small table the shader reads (v115).
  * Point flags f: +1 sharp corner, +2 the stroke ends here (the next point starts a new one), +4 close this stroke. */
 (function () {
   "use strict";
@@ -14,63 +15,38 @@
 
   AF.registerTextureGlsl(`
 /* ---- fx-path.js ---- */
-#define PK_N ${NP}
-#define PK_SUB ${SUB}
-#define PK_LSUB 6
-float pk_fl(float f, float b){ return mod(floor(f/b+1e-3),2.); }
-vec2 pk_h(vec2 p0, vec2 p1, vec2 m0, vec2 m1, float t){ float t2=t*t, t3=t2*t; return (2.*t3-3.*t2+1.)*p0+(t3-2.*t2+t)*m0+(-2.*t3+3.*t2)*p1+(t3-t2)*m1; }
-/* distance from uv to the part [a,b] (in path length units) of the segment q->p that spans [g0,g1]; 1e3 when outside */
-vec2 pk_clip(vec2 uv, vec2 q, vec2 p, float g0, float g1, float a, float b, float wq, float wp){
-  float lo=max(g0,a), hi=min(g1,b); if(hi<=lo) return vec2(1e3,0.);
-  float L=max(g1-g0,1e-6), t0=(lo-g0)/L, t1=(hi-g0)/L; vec2 A=mix(q,p,t0), B=mix(q,p,t1), d=B-A;
-  float h=clamp(dot(uv-A,d)/max(dot(d,d),1e-12),0.,1.); float t=mix(t0,t1,h);
-  return vec2(length(uv-A-d*h)-0.5*mix(wq,wp,t), g0+(g1-g0)*t); }
-float pk_tp(float s, vec4 B, bool cl){ if(cl) return 1.; return (B.x>1e-4?smoothstep(0.,B.x,s):1.)*(B.y>1e-4?smoothstep(0.,B.y,1.-s):1.); }
-/* returns (stroke signed distance, global along 0..1, inside a closed stroke 0/1, 0). A = n, width, tension, softness ; B = taper start, taper end, mode, draw ; C = dash, speed, 0, 0 */
-vec4 pk_eval(vec2 uv, vec3 P[PK_N], float F[PK_N], vec4 A, vec4 B, vec4 C){
-  int n=int(clamp(A.x,2.,float(PK_N))+0.5); int st[PK_N]; int en[PK_N]; float SL[PK_N]; float SS[PK_N]; float LC[PK_N]; float LS[PK_N];
-  int s0=0; for(int i=0;i<PK_N;i++){ st[i]=0; en[i]=0; SL[i]=0.; SS[i]=0.; LC[i]=0.; LS[i]=0.; if(i>=n) continue; st[i]=s0; if(pk_fl(F[i],2.)>0.5||i==n-1) s0=i+1; }
-  int e0=n-1; for(int i=PK_N-1;i>=0;i--){ if(i>=n) continue; if(pk_fl(F[i],2.)>0.5) e0=i; en[i]=e0; }
-  vec2 M[PK_N];
-  for(int i=0;i<PK_N;i++){ M[i]=vec2(0.); if(i>=n) continue; if(pk_fl(F[i],1.)>0.5) continue;
-    bool cl=pk_fl(F[en[i]],4.)>0.5; int a=i==st[i]?(cl?en[i]:i):i-1; int b=i==en[i]?(cl?st[i]:i):i+1; M[i]=(P[b].xy-P[a].xy)*0.5*A.z; }
-  /* pass 1: lengths (global running length LC at each segment start, subpath running length LS, subpath total SS) */
-  float tot=0., sub=0.;
-  for(int i=0;i<PK_N;i++){ if(i>=n) break; if(i==st[i]) sub=0.;
-    bool cl=pk_fl(F[en[i]],4.)>0.5; int j=i==en[i]?(cl?st[i]:-1):i+1; LC[i]=tot; LS[i]=sub;
-    if(j>=0){ vec2 q=P[i].xy; float l=0.; for(int k=1;k<=PK_LSUB;k++){ vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],float(k)/float(PK_LSUB)); l+=length(p-q); q=p; } SL[i]=l; tot+=l; sub+=l; }   /* lengths: 6 chords are plenty for "along" */
-    if(i==en[i]) for(int k=0;k<PK_N;k++){ if(k>=n) break; if(st[k]==st[i]) SS[k]=sub; } }
-  tot=max(tot,1e-6);
+/* v115: the curve is worked out once in JavaScript (bake below) and arrives as a small table, one row per segment of the path:
+   texel 0 = box (lo, hi), 1 = half of the widest width, closed 0/1, then per piece: (from, to), (width from, width to, along from, along to).
+   Row ${NP}: texel 0 = segments, total length. Before, every pixel rebuilt the curve from arrays of points, in a shader so heavy
+   to compile that it could take the whole app down on a phone. */
+vec2 pk_clip(vec2 uv, vec2 q, vec2 p, vec4 k, float a, float b){
+  float lo=max(k.z,a), hi=min(k.w,b); if(hi<=lo) return vec2(1e3,0.);
+  float L=max(k.w-k.z,1e-6), t0=(lo-k.z)/L, t1=(hi-k.z)/L; vec2 A=mix(q,p,t0), d=mix(q,p,t1)-A;
+  float h=clamp(dot(uv-A,d)/max(dot(d,d),1e-12),0.,1.), t=mix(t0,t1,h);
+  return vec2(length(uv-A-d*h)-0.5*mix(k.x,k.y,t), k.z+(k.w-k.z)*t); }
+/* A = mode, draw, speed, dash ; B = mirror, softness ; D = glow size, glow amount, fill. Returns stroke, along, fill, core */
+vec4 sk_path(highp sampler2D S, vec2 uv0, vec4 A, vec4 B, vec4 D){
+  vec4 H=texelFetch(S,ivec2(0,${NP}),0); int n=int(H.x+0.5); float tot=max(H.y,1e-6);
   /* drawn window [wa, wb] on the global length, mode 0 static (Draw), 1 draw on, 2 draw then erase, 3 travelling dash (loops) */
-  float u=clamp(uT*max(C.y,0.),0.,1.), wa=0., wb=B.w*tot; float mode=B.z; bool wrap=false;
+  float u=clamp(uT*max(A.z,0.),0.,1.), wa=0., wb=A.y*tot, mode=A.x; bool wrap=false;
   if(mode>0.5&&mode<1.5){ wb=u*tot; }
   else if(mode>1.5&&mode<2.5){ float k=uT*2.; wb=min(k,1.)*tot; wa=max(k-1.,0.)*tot; }
-  else if(mode>2.5){ float c=fract(uT*max(floor(C.y+0.5),1.)); wa=(c-C.x*0.5)*tot; wb=(c+C.x*0.5)*tot; wrap=true; }
-  float best=1e3, al=0., inside=0.;
-  for(int i=0;i<PK_N;i++){ if(i>=n) break;
-    bool cl=pk_fl(F[en[i]],4.)>0.5; int j=i==en[i]?(cl?st[i]:-1):i+1; if(j<0) continue;
-    vec2 q=P[i].xy; float sl=SL[i], ss=max(SS[i],1e-6);
-    /* v105: skip the segment when its Bezier hull is farther than the best distance so far (the curve stays inside its hull).
-       A closed stroke also counts crossings for the fill: only a segment whose hull spans uv.y on the right of uv can cross. */
-    { vec2 b1=P[i].xy+M[i]/3., b2=P[j].xy-M[j]/3., lo=min(min(P[i].xy,P[j].xy),min(b1,b2)), hi=max(max(P[i].xy,P[j].xy),max(b1,b2));
-      vec2 dd=max(max(lo-uv,uv-hi),0.); bool far=length(dd)-A.y*4.>best;
-      if(far && (!cl || uv.y<lo.y || uv.y>hi.y || uv.x>hi.x)) continue; }
-    for(int k=1;k<=PK_SUB;k++){ float t=float(k)/float(PK_SUB), t0=float(k-1)/float(PK_SUB); vec2 p=pk_h(P[i].xy,P[j].xy,M[i],M[j],t);
-      if(cl && (q.y>uv.y)!=(p.y>uv.y) && uv.x<q.x+(uv.y-q.y)*(p.x-q.x)/(p.y-q.y)) inside=1.-inside;
-      float g0=LC[i]+sl*t0, g1=LC[i]+sl*t, s0=(LS[i]+sl*t0)/ss, s1=(LS[i]+sl*t)/ss;   /* along: by parameter inside a segment (no length per piece) */
-      float w0=A.y*mix(P[i].z,P[j].z,smoothstep(0.,1.,t0))*pk_tp(s0,B,cl), w1=A.y*mix(P[i].z,P[j].z,smoothstep(0.,1.,t))*pk_tp(s1,B,cl);
-      vec2 r=pk_clip(uv,q,p,g0,g1,wa,wb,w0,w1);
-      if(wrap){ vec2 r2=pk_clip(uv,q,p,g0,g1,wa+tot,wb+tot,w0,w1); if(r2.x<r.x) r=r2; r2=pk_clip(uv,q,p,g0,g1,wa-tot,wb-tot,w0,w1); if(r2.x<r.x) r=r2; }
-      if(r.x<best){ best=r.x; al=r.y/tot; }
-      q=p; } }
-  return vec4(best, al, inside, 0.); }
-vec4 sk_path(vec2 uv, vec3 P[PK_N], float F[PK_N], vec4 A, vec4 B, vec4 C, vec4 D){
-  vec4 r=pk_eval(uv,P,F,A,B,C);
-  if(D.x>0.5){ vec4 m=pk_eval(vec2(1.-uv.x,uv.y),P,F,A,B,C); if(m.x<r.x){ r.x=m.x; r.y=m.y; } r.z=max(r.z,m.z); }
-  float aa=max(fwidth(r.x),1e-4), soft=A.w;
-  float core=1.-smoothstep(-aa,aa+soft,r.x), glow=D.z*exp(-max(r.x,0.)/max(D.y,1e-4))*(r.x<1e2?1.:0.);
-  float fill=r.z*D.w; float v=clamp(max(max(core,glow),fill),0.,1.);
-  return vec4(v, r.x<1e2?r.y:0., r.z, core); }
+  else if(mode>2.5){ float c=fract(uT*max(floor(A.z+0.5),1.)); wa=(c-A.w*0.5)*tot; wb=(c+A.w*0.5)*tot; wrap=true; }
+  float best=1e3, al=0., fil=0.; int sides=B.x>0.5?2:1;
+  for(int s=0;s<sides;s++){ vec2 uv=s==0?uv0:vec2(1.-uv0.x,uv0.y); float inside=0.;
+    for(int i=0;i<n;i++){ vec4 bx=texelFetch(S,ivec2(0,i),0), hd=texelFetch(S,ivec2(1,i),0); bool cl=hd.y>0.5;
+      /* skip a segment whose box is farther than the best distance so far ; a closed stroke also counts crossings for the fill */
+      vec2 dd=max(max(bx.xy-uv,uv-bx.zw),0.);
+      if(length(dd)-hd.x>best && (!cl || uv.y<bx.y || uv.y>bx.w || uv.x>bx.z)) continue;
+      for(int k=0;k<${SUB};k++){ vec4 g=texelFetch(S,ivec2(2+k*2,i),0), w=texelFetch(S,ivec2(3+k*2,i),0);
+        if(cl && (g.y>uv.y)!=(g.w>uv.y) && uv.x<g.x+(uv.y-g.y)*(g.z-g.x)/(g.w-g.y)) inside=1.-inside;
+        vec2 r=pk_clip(uv,g.xy,g.zw,w,wa,wb);
+        if(wrap){ vec2 r2=pk_clip(uv,g.xy,g.zw,w,wa+tot,wb+tot); if(r2.x<r.x) r=r2; r2=pk_clip(uv,g.xy,g.zw,w,wa-tot,wb-tot); if(r2.x<r.x) r=r2; }
+        if(r.x<best){ best=r.x; al=r.y/tot; } } }
+    fil=max(fil,inside); }
+  float aa=max(fwidth(best),1e-4), soft=B.y;
+  float core=1.-smoothstep(-aa,aa+soft,best), glow=D.y*exp(-max(best,0.)/max(D.x,1e-4))*(best<1e2?1.:0.);
+  return vec4(clamp(max(max(core,glow),fil*D.z),0.,1.), best<1e2?al:0., fil, core); }
 /* Outline from the jump-flood seeds: A = width (px of 512), side (0 outside, 1 inside, 2 centered), softness px, glow px ; B = glow amount */
 float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=textureSize(s,0); vec4 e=texelFetch(s,clamp(ivec2(uv*vec2(sz)),ivec2(0),sz-1),0);
   vec2 d; float dIn=1e3, dOut=1e3, h=0.5/float(sz.x);
@@ -81,6 +57,31 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
   float core=1.-smoothstep(-aa,aa+A.z,x), glow=B.x*exp(-max(x,0.)/max(A.w,0.01));
   return clamp(max(core,glow*(A.w>0.01?1.:0.)),0.,1.); }
 `);
+
+  /* ---------- the table read by sk_path ---------- */
+  const TW = 2 + SUB * 2, LSUB = 6, fl = (f, b) => Math.floor(f / b + 1e-3) % 2 > 0.5, sst = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* v(k) = value of a setting for the image being rendered (animated and random-atlas values included) */
+  function bake(v) {
+    const n = Math.floor(Math.max(2, Math.min(NP, v("np"))) + 0.5), out = new Float32Array(TW * (NP + 1) * 4), W = v("width"), ten = v("tension"), tS = v("taperS"), tE = v("taperE");
+    const X = [], Y = [], Z = [], F = []; for (let i = 0; i < n; i++) { X.push(v("x" + i)); Y.push(v("y" + i)); Z.push(v("w" + i)); F.push(v("f" + i)); }
+    const st = [], en = []; for (let i = 0, s = 0; i < n; i++) { st[i] = s; if (fl(F[i], 2) || i === n - 1) { for (let k = s; k <= i; k++) en[k] = i; s = i + 1; } }
+    const closed = i => fl(F[en[i]], 4), next = i => i === en[i] ? (closed(i) ? st[i] : -1) : i + 1;
+    const MX = [], MY = []; for (let i = 0; i < n; i++) { MX[i] = MY[i] = 0; if (fl(F[i], 1)) continue; const c = closed(i), a = i === st[i] ? (c ? en[i] : i) : i - 1, b = i === en[i] ? (c ? st[i] : i) : i + 1; MX[i] = (X[b] - X[a]) * 0.5 * ten; MY[i] = (Y[b] - Y[a]) * 0.5 * ten; }
+    const her = (i, j, t) => { const t2 = t * t, t3 = t2 * t, a = 2 * t3 - 3 * t2 + 1, b = t3 - 2 * t2 + t, c = 3 * t2 - 2 * t3, d = t3 - t2; return [a * X[i] + b * MX[i] + c * X[j] + d * MX[j], a * Y[i] + b * MY[i] + c * Y[j] + d * MY[j]]; };
+    const SL = [], LC = [], LS = [], SS = []; let tot = 0, sub = 0;   // lengths: 6 chords are plenty for "along"
+    for (let i = 0; i < n; i++) { if (i === st[i]) sub = 0; const j = next(i); LC[i] = tot; LS[i] = sub; SL[i] = 0;
+      if (j >= 0) { let q = [X[i], Y[i]], l = 0; for (let k = 1; k <= LSUB; k++) { const p = her(i, j, k / LSUB); l += Math.hypot(p[0] - q[0], p[1] - q[1]); q = p; } SL[i] = l; tot += l; sub += l; }
+      if (i === en[i]) for (let k = st[i]; k <= i; k++) SS[k] = sub; }
+    let row = 0;
+    for (let i = 0; i < n; i++) { const j = next(i); if (j < 0) continue; const c = closed(i), ss = Math.max(SS[i], 1e-6), o = row++ * TW * 4;
+      const wAt = t => { const s = (LS[i] + SL[i] * t) / ss, tp = c ? 1 : (tS > 1e-4 ? sst(0, tS, s) : 1) * (tE > 1e-4 ? sst(0, tE, 1 - s) : 1); return W * (Z[i] + (Z[j] - Z[i]) * sst(0, 1, t)) * tp; };
+      let q = [X[i], Y[i]], wq = wAt(0), x0 = q[0], x1 = q[0], y0 = q[1], y1 = q[1], wm = wq;
+      for (let k = 0; k < SUB; k++) { const t = (k + 1) / SUB, p = her(i, j, t), wp = wAt(t); out.set([q[0], q[1], p[0], p[1], wq, wp, LC[i] + SL[i] * k / SUB, LC[i] + SL[i] * t], o + 8 + k * 8);
+        x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); wm = Math.max(wm, wp); q = p; wq = wp; }
+      out.set([x0, y0, x1, y1, wm * 0.5, c ? 1 : 0], o); }
+    out[NP * TW * 4] = row; out[NP * TW * 4 + 1] = tot; return out;
+  }
+  const BAKED = ["np", "width", "tension", "taperS", "taperE"]; for (let i = 0; i < NP; i++) BAKED.push("x" + i, "y" + i, "w" + i, "f" + i);
 
   /* ---------- shapes for the editor's Shape menu (x, y, width, flags) ---------- */
   const S_ = 1, BRK = 2, CLS = 4;
@@ -239,9 +240,8 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
     const def = SHAPES["S curve"].pts;
     for (let i = 0; i < NP; i++) { const q = def[i] || [0.5, 0.5, 1, 0];
       hidden.push(R("x" + i, "x" + i, -0.5, 1.5, 0.0001, q[0], "", HIDE), R("y" + i, "y" + i, -0.5, 1.5, 0.0001, q[1], "", HIDE), R("w" + i, "w" + i, 0, 4, 0.001, q[2], "", HIDE), R("f" + i, "f" + i, 0, 7, 1, q[3], "", HIDE)); }
-    const arr = (c, f) => Array.from({ length: NP }, (_, i) => f(i)).join(",");
     return {
-      sk_path: { title: "Path Stroke (Spline)", cat: "gen", anim: true, kw: "path spline stroke line curve bezier draw vector glyph rune arrow frame outline line art pen calligraphy trace chemin trait courbe flèche dessin",
+      sk_path: { title: "Path Stroke (Spline)", cat: "gen", anim: true, dataTex: { w: TW, h: NP + 1, keys: BAKED, bake }, kw: "path spline stroke line curve bezier draw vector glyph rune arrow frame outline line art pen calligraphy trace chemin trait courbe flèche dessin",
         desc: "Draws lines through points you place: smooth curves or sharp corners, several separate strokes in one node, closed shapes, a width per point, tapered ends, a glow, and Mirror for symmetric designs. Over the animation it can draw itself, draw then erase, or send a dash travelling along the line. Made for glyphs, arrows, frames, runes and the line art of abilities. Along = 0 at the start of the line, 1 at its end (plug it into a gradient). Fill = inside the closed strokes.",
         inputs: [UVIN], outputs: [{ n: "out", t: "f", label: "Stroke" }, { n: "along", t: "f", label: "Along" }, { n: "fill", t: "f", label: "Fill" }, { n: "core", t: "f", label: "Core" }],
         params: [{ t: "custom", label: "Points", tip: "Place the points of the line. Hover the hint below the editor for every gesture.", render: pathEditor },
@@ -260,9 +260,9 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
           R("dash", "Dash length", 0.02, 1, 0.01, 0.25, "Travelling dash: length of the moving piece, as a part of the whole line.", { when: p => p.mode === "3" }),
           ...hidden],
         code: c => {
-          const P = `vec3[${NP}](${arr(c, i => `vec3(${c.p("x" + i)},${c.p("y" + i)},${c.p("w" + i)})`)})`, F = `float[${NP}](${arr(c, i => c.p("f" + i))})`;
-          const e = `sk_path(${c.in("uv")}, ${P}, ${F}, vec4(${c.p("np")},${c.p("width")},${c.p("tension")},${c.p("soft")}), vec4(${c.p("taperS")},${c.p("taperE")},${c.p("mode")},${c.p("draw")}), vec4(${c.p("dash")},${c.p("speed")},0.,0.), vec4(${c.p("mirror")},${c.p("glowW")},${c.p("glowA")},${c.p("fillA")}))`;
-          return { out: `(${e}).x`, along: `(${e}).y`, fill: `(${e}).z`, core: `(${e}).w` };
+          const v = `pk${c.id}`;   // one call for the four outputs
+          return { pre: `vec4 ${v} = sk_path(uImg${c.id}, ${c.in("uv")}, vec4(${c.p("mode")},${c.p("draw")},${c.p("speed")},${c.p("dash")}), vec4(${c.p("mirror")},${c.p("soft")},0.,0.), vec4(${c.p("glowW")},${c.p("glowA")},${c.p("fillA")},0.));`,
+            out: `${v}.x`, along: `${v}.y`, fill: `${v}.z`, core: `${v}.w` };
         } },
       sk_outline: { title: "Outline (Stroke)", cat: "fx", kw: "outline stroke contour border edge line glow neon silhouette contour trait bordure néon",
         desc: "Turns any shape into its contour line: around it (Outside), inside its edge (Inside) or right on it (Centered), with an optional glow. Neon signs, glyph outlines, the white border of an arrow head.",

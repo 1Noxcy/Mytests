@@ -565,6 +565,8 @@ input[type=checkbox]:checked::after { transform: translateX(12px); background: #
 .st-top .sp { flex: 1; }
 .st-link { background: none; border: 0; color: var(--muted); font: 500 13px var(--ui); padding: 8px 14px; border-radius: 999px; cursor: pointer; transition: color .2s, background-color .2s; }
 .st-link:hover, .st-link:focus-visible { color: var(--fg); background: rgba(255,255,255,.07); outline: none; }
+.st-link[hidden] { display: none; }
+.as-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); } .as-row > span { flex: 1 1 100%; display: grid; gap: 2px; overflow-wrap: anywhere; } .as-row small { color: var(--muted); }
 .st-link.main { color: #1a1206; background: linear-gradient(180deg, #f3dfae, #c9a25e); font-weight: 600; }
 .st-link.main:hover { background: linear-gradient(180deg, #f8e8c2, #d4ad69); color: #1a1206; }
 .st-head { position: relative; z-index: 1; text-align: center; padding: 3vh 20px 4.5vh; }
@@ -1634,7 +1636,7 @@ function genSource(targetId, mode) {
   const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map() });
   const useTex = (u, idx) => { if (!u.reads.has(idx)) { u.reads.add(idx); uses[idx] = (uses[idx] || 0) + 1; } };
   const finish = (u, body, light) => {
-    const samp = [...u.samplers].map(id => `uniform sampler2D uImg${id};`).concat([...u.reads].map(i => `uniform sampler2D uFx${i};`)).join("\n");
+    const samp = [...u.samplers].map(id => `uniform ${DEFS[node(id).type].dataTex ? "highp " : ""}sampler2D uImg${id};`).concat([...u.reads].map(i => `uniform sampler2D uFx${i};`)).join("\n");
     return { src: `${light ? FX_PRELUDE : PRELUDE}\nuniform vec4 uV[${uvLen()}];\n${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, samplers: [...u.samplers], reads: [...u.reads] };
   };
   function inExpr(u, id, name, to) {
@@ -1685,11 +1687,11 @@ function genSource(targetId, mode) {
     }
     else if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
     else {
-      if (n.type === "image" || d.usesImage) u.samplers.add(id);   // usesImage: a module node that reads its own uploaded image (uImg<id>)
+      if (n.type === "image" || d.usesImage || d.dataTex) u.samplers.add(id);   // usesImage: a module node that reads its own uploaded image (uImg<id>)
       if (d.decl) u.decls.set(n.type + id, d.decl(n, id));   // v113: a GLSL function of its own (Custom Code)
       res = d.code({ id, node: n, hasImg: !!n.img || !!d.autoImg, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
-    const vars = {};
+    const vars = {}; if (res.pre) u.lines.push(res.pre);   // v115: a line shared by all the outputs of the node
     d.outputs.forEach(o => {
       const expr = typeof res === "string" ? res : res[o.n];
       const vn = `n${id}_${o.n}`; u.lines.push(`${o.t === "v" ? "vec2" : o.t === "c4" ? "vec4" : "float"} ${vn} = ${expr};`); vars[o.n] = vn;
@@ -1765,10 +1767,63 @@ void main(){ ivec2 base=ivec2(gl_FragCoord.xy-uOrigin)*uSS; vec4 acc=vec4(0.);
   for(int j=0;j<4;j++){ if(j>=uSS) break; for(int i=0;i<4;i++){ if(i>=uSS) break; vec4 c=fetchS(dih(base+ivec2(i,j))); acc+= uStr==1 ? c : vec4(c.rgb*c.a,c.a); } }
   float n=float(uSS*uSS); outC = uStr==1 ? acc/n : (acc.a>1e-5 ? vec4(acc.rgb/acc.a, acc.a/n) : vec4(0.)); }`;   // uStr: packed masks, every channel is data
 
+/* v115: start-up guard. On a phone the GPU driver runs inside the app: a project too heavy for it closes the whole app, and as the last
+   project opens by itself, the tool could never be opened again. So "busy" is written before new shaders are sent to the GPU, and "ok" once
+   everything is drawn (or when the page is left normally). Found "busy" at start-up = the last session died while drawing: the project is
+   set aside (moved, never deleted) and the tool starts on the default flame. */
+const GUARD = (() => {
+  const BOOT = "atelier-flipbook-boot", ASIDE = "atelier-flipbook-aside-", get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  let booted = false, busy = false, calm = 0, opened = null, fresh = false;
+  const mark = v => { try { localStorage.setItem(BOOT, v); } catch (e) {} };
+  const list = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(ASIDE)) out.push(k); } } catch (e) {}
+    return out.sort().reverse().map(key => { let d = null; try { d = JSON.parse(get(key)); } catch (e) {} return { key, d, name: String(d && d.name || "Project"), when: new Date(+key.slice(ASIDE.length)) }; }).filter(x => x.d && x.d.nodes); };
+  function boot() {
+    const last = get(BOOT), raw = get(KEY); let ok = false; try { ok = !!JSON.parse(raw).nodes; } catch (e) {}
+    /* "busy": it died last time. Nothing written yet on a phone: the project comes from a version without this guard, which may be the one that keeps closing the app */
+    if (ok && (last === "busy" || (last === null && AF.phone()))) {
+      if (!list().some(x => get(x.key) === raw)) { const k = ASIDE + Date.now();
+        try { localStorage.setItem(k, raw); } catch (e) { try { localStorage.removeItem(KEY); localStorage.setItem(k, raw); } catch (e2) { try { localStorage.setItem(KEY, raw); } catch (e3) {} } } }   // storage full: move instead of copy
+      if (list().some(x => get(x.key) === raw)) { fresh = true; try { localStorage.removeItem(KEY); localStorage.removeItem(PATHKEY); } catch (e) {} projPath = null; setDirty(false); }
+    }
+    booted = true; arm();
+  }
+  function arm() { calm = 0; if (booted && !busy) { busy = true; mark("busy"); } }
+  function rest() { if (busy) { busy = false; mark("ok"); } }
+  /* called on every tick: safe = the sheet is drawn, no shader still compiling, and 1.5 s later the GPU has really finished what it was given then */
+  const pending = G => { if (!G) return false; const now = performance.now(); for (const e of G.cache.values()) if (!e.ready && !e.err && now - e.used < 3000) return true; return false; };   // not polled for 3 s = abandoned
+  let fences = [];
+  const drop = () => { fences.forEach(([gl, f]) => gl.deleteSync(f)); fences = []; calm = 0; };
+  function watch(ts, idle) { if (!busy) return;
+    if (!idle || (M && M.gl.isContextLost()) || pending(M) || pending(T)) { if (calm) drop(); return; }
+    if (!calm) { drop(); calm = ts || 1; for (const G of [M, T]) if (G) { fences.push([G.gl, G.gl.fenceSync(G.gl.SYNC_GPU_COMMANDS_COMPLETE, 0)]); G.gl.flush(); } return; }
+    if (ts - calm < 1500 || fences.some(([gl, f]) => gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED)) return;
+    drop(); rest();
+    if (opened) { try { localStorage.removeItem(opened); } catch (e) {} opened = null; persist(); } }   // the project opened from the list is drawn and saved again as the current one
+  window.addEventListener("pagehide", rest);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) rest(); else arm(); });
+  function dialog() {
+    const m = document.createElement("div"); m.className = "modal aside"; m.style.zIndex = 80;
+    const draw = () => { const L = list(); if (!L.length) { done(); return; }
+      m.innerHTML = `<div class="box" role="dialog" aria-label="Projects set aside" style="max-width:460px"><b>${fresh ? "Your last project was set aside" : "Projects set aside"}</b>
+        <p class="hint">${fresh ? "The app may have closed while drawing it, so it was not opened again. Nothing is lost." : "They were not opened at start-up because the app may have closed while drawing them."}</p>
+        ${L.map((x, i) => `<div class="as-row"><span><b>${escH(x.name)}</b><small>${escH(x.when.toLocaleString())}</small></span><button class="btn primary" data-a="open" data-i="${i}">Open</button><button class="btn" data-a="save" data-i="${i}">Save a file</button><button class="btn" data-a="del" data-i="${i}">Delete</button></div>`).join("")}
+        <div style="display:flex;justify-content:flex-end"><button class="btn" data-a="later">Later</button></div></div>`;
+      m.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => { const x = L[+b.dataset.i];
+        if (b.dataset.a === "later") done();
+        else if (b.dataset.a === "save") { m.hidden = true; try { await offer(x.name.replace(/[^\w-]+/g, "_") + ".json", new Blob([JSON.stringify(x.d)], { type: "application/json" })); } finally { m.hidden = false; } }
+        else if (b.dataset.a === "del") { if (b.dataset.sure) { try { localStorage.removeItem(x.key); } catch (e) {} if (opened === x.key) opened = null; draw(); } else { b.dataset.sure = 1; b.textContent = "Delete for good?"; } }
+        else { done(); if (closeStart) closeStart(); arm(); opened = x.key; loadProject(x.d, "Project opened: " + x.name.slice(0, 60)); setDirty(true); } }); };
+    const key = e => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); done(); } };
+    const done = () => { m.remove(); document.removeEventListener("keydown", key, true); fresh = false; document.querySelectorAll("[data-aside]").forEach(b => { b.hidden = !list().length; }); };
+    document.addEventListener("keydown", key, true); document.body.appendChild(m); draw();
+  }
+  return { boot, arm, watch, list, dialog, get fresh() { return fresh; } };
+})();
+
 function makeGL(canvas) {
   const gl = canvas.getContext("webgl2", { preserveDrawingBuffer: true, premultipliedAlpha: false, alpha: true, antialias: false });
   if (!gl) return null;
-  const G = { gl, cache: new Map(), imgs: new Map(), ramp: gl.createTexture(), blank: gl.createTexture(), ext: gl.getExtension("KHR_parallel_shader_compile"), rampVer: -1, q: [], tick: 0, lag: 0, cap: 4 };
+  const G = { gl, cache: new Map(), imgs: new Map(), tabs: new Map(), ramp: gl.createTexture(), blank: gl.createTexture(), ext: gl.getExtension("KHR_parallel_shader_compile"), rampVer: -1, q: [], tick: 0, lag: 0, cap: 4 };
   const vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vbo); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   G.vao = gl.createVertexArray(); gl.bindVertexArray(G.vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
@@ -1777,6 +1832,7 @@ function makeGL(canvas) {
 function getProg(G, fs, sync) {
   const gl = G.gl; let e = G.cache.get(fs);
   if (!e) {
+    GUARD.arm();
     const mk = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
     const p = gl.createProgram(), vs = mk(gl.VERTEX_SHADER, VS), f = mk(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, vs); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, "aPos"); gl.linkProgram(p);
@@ -1837,6 +1893,15 @@ function imgTex(G, n) {
     e.ready = true; version++; markDown(typeof n.id === "number" && !inSub() ? n.id : null); };
   im.src = n.img; return null;
 }
+/* v115: a table of numbers computed by the node itself from its settings (Path Stroke), sent again only when one of them changed */
+function dataTex(G, n, data) {
+  const D = DEFS[n.type].dataTex, gl = G.gl, v = k => { const s = slotOf(n.id, k); return s === undefined || s >= data.length ? 0 : data[s]; };
+  const sig = n.type + D.keys.map(v).join(); let e = G.tabs.get(n.id); if (e && e.sig === sig) return e.tex;
+  if (!e) { e = { tex: gl.createTexture() }; G.tabs.set(n.id, e); }
+  e.sig = sig; gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, D.w, D.h, 0, gl.RGBA, gl.FLOAT, D.bake(v));
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return e.tex;
+}
 function bindCommon(G, prog, t, data, samplers) {
   const gl = G.gl, L = prog.locs;
   gl.useProgram(prog.p);
@@ -1844,7 +1909,7 @@ function bindCommon(G, prog, t, data, samplers) {
   if (L.uLoop) gl.uniform1f(L.uLoop, P.mode === "loop" ? 1 : 0);
   if (L.uV) gl.uniform4fv(L.uV, data);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); if (L.uRamp) gl.uniform1i(L.uRamp, 0);
-  samplers.forEach((id, i) => { const tex = imgTex(G, eNode(id)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
+  samplers.forEach((id, i) => { gl.activeTexture(gl.TEXTURE1 + i); const nd = eNode(id), tex = (nd && DEFS[nd.type].dataTex ? dataTex(G, nd, data) : imgTex(G, nd)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
 }
 
 /* ---- Multi-pass : pool de textures intermédiaires (réutilisées), exécution du plan d'un genSource ---- */
@@ -2486,6 +2551,7 @@ function connect(from, fo, to, ti) {
 }
 function structChanged(touched) {
   if (SUBG) SUBG.dirty();
+  for (const G of [M, T]) if (G) for (const [id, e] of [...G.tabs]) if (!eNode(id)) { G.gl.deleteTexture(e.tex); G.tabs.delete(id); }
   for (const G of [M, T]) if (G) for (const [id, e] of [...G.imgs]) if (!eNode(id) || (!e.auto && eNode(id).img !== e.src)) { G.gl.deleteTexture(e.tex); G.imgs.delete(id); }
   allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint(); if (SUBG) SUBG.bar();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
@@ -3400,14 +3466,14 @@ function tick(ts) {
   if (playing && ts - lastTick >= 1000 / Math.max(0.25, P.fps * (UI8.speed || 1))) { lastTick = ts; const nf = nFrames();
     if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
     else frame = V111.next(frame, nf); }
-  if (swapped || (AF.effect && AF.effect.on)) { requestAnimationFrame(tick); return; }   // v111: the Effect workspace covers the graph and the views
+  if (swapped || (AF.effect && AF.effect.on)) { GUARD.watch(ts, !swapped); requestAnimationFrame(tick); return; }   // v111: the Effect workspace covers the graph and the views
   syncAnimRows(false);
   if (P.kind === "mesh") {
     if (infoVer !== version) { infoVer = version; updateInfo(); }
     if (frame >= P.meshFrames) frame = 0;
     if (meshTlKey !== frame + "|" + P.meshFrames) { meshTlKey = frame + "|" + P.meshFrames; const fr = $("frame"); $("fcount").textContent = `${frame + 1} / ${P.meshFrames}`; if (+fr.max !== P.meshFrames - 1) fr.max = P.meshFrames - 1; if (+fr.value !== frame) fr.value = frame; paintRange(fr); }
     try { AF.meshView && AF.meshView.pump && AF.meshView.pump(ts); } catch (e) { console.error(e); }
-    $("busy").classList.remove("on");
+    $("busy").classList.remove("on"); GUARD.watch(ts, true);
     requestAnimationFrame(tick); return;
   }
   if (exporting) { requestAnimationFrame(tick); return; }   // an export owns the sheet canvas and the GPU: views and thumbnails wait (they keep their last image)
@@ -3419,6 +3485,7 @@ function tick(ts) {
   if (infoVer !== version) { infoVer = version; updateInfo(); }
   $("busy").classList.toggle("on", !sheetDone);
   try { pumpThumbs(ts); } catch (e) { console.error(e); }
+  GUARD.watch(ts, (sheetDone || !!outErr) && !mainPending);
   drawViews();
   requestAnimationFrame(tick);
 }
@@ -4067,7 +4134,7 @@ $("openProj").onchange = e => { const f = e.target.files[0]; if (!f) return; con
 let toastT; function toast(msg) { let t = document.querySelector(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.appendChild(t); } t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2600); }
 
 /* ======================= Écran d'accueil ======================= */
-let hadSaved = false;
+let hadSaved = false, closeStart = null;
 function loadProject(d, msg) { if (AF.effect && AF.effect.on) AF.effect.close(); beginEdit(); P = normalize(d); sel.clear(); previewId = null; if (AF.meshView && AF.meshView.setPreview) try { AF.meshView.setPreview(null); } catch (e) {} if (AF.meshView && AF.meshView.resetUVView) try { AF.meshView.resetUVView(); } catch (e) {} clampSheet(); syncTop(); frame = 0; structChanged(); requestAnimationFrame(() => fitAll(false)); if (msg) toast(msg); projPath = null; try { localStorage.removeItem(PATHKEY); } catch (e) {} setDirty(false); }
 function showStart(fromUser) {
   if (document.querySelector(".start")) return;
@@ -4082,6 +4149,7 @@ function showStart(fromUser) {
   const m = document.createElement("div"); m.className = "start"; m.setAttribute("role", "dialog"); m.setAttribute("aria-label", "What do you want to make?");
   m.innerHTML = `<div class="st-wbar" aria-hidden="true"></div><div class="st-top"><div class="st-brand">${MARK}<div>VFX All-in-One</div></div><span class="sp"></span>
     ${fromUser ? `<button class="st-link main" data-go="continue" title="Esc">← Back to my project</button>` : hadSaved ? `<button class="st-link main" data-go="continue">Continue last project</button>` : ""}
+    <button class="st-link" data-aside${GUARD.list().length ? "" : " hidden"}>Projects set aside</button>
     <label class="st-link" for="startOpen" tabindex="0">Open a project file…</label><input type="file" id="startOpen" accept=".json,application/json" hidden></div>
   <div class="st-head"><span class="st-eyebrow">Built for Unreal Engine</span><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the bar ${AF.phone() === "port" ? "at the bottom" : "on the left"}.</p></div>
   <div class="st-cards">${CARDS.map((c, i) => `<button class="st-card" data-go="${c.go}" ${c.go === "mesh" && !AF.meshView ? "disabled" : ""}><canvas aria-hidden="true"></canvas>
@@ -4181,7 +4249,7 @@ void main(){
   };
   raf = requestAnimationFrame(loop);
 
-  const close = (fn) => { if (!alive) return; alive = false; cancelAnimationFrame(raf); if (texGL) texGL.free(); document.removeEventListener("keydown", keys, true);
+  const close = closeStart = (fn) => { if (!alive) return; alive = false; closeStart = null; cancelAnimationFrame(raf); if (texGL) texGL.free(); document.removeEventListener("keydown", keys, true);
     if (fn) fn(); m.classList.add("leaving"); setTimeout(() => { m.remove(); showCoach(); }, 420); };
   const pick = (b) => {
     const g = b.dataset.go;
@@ -4196,6 +4264,7 @@ void main(){
     if (i >= 0) { const b = m.querySelectorAll(".st-card")[i]; if (b && !b.disabled) { e.preventDefault(); e.stopImmediatePropagation(); pick(b); } }
     else if (e.key === "Escape" && (fromUser || hadSaved)) { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
   document.addEventListener("keydown", keys, true);
+  m.querySelector("[data-aside]").onclick = () => GUARD.dialog();
   m.querySelector("label.st-link").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); m.querySelector("#startOpen").click(); } });
   m.querySelector("#startOpen").onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
     rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d.nodes) throw 0; close(() => { loadProject(d, "Project opened: " + (d.name || "")); projPath = window.vfxDesktop && window.vfxDesktop.pathOf ? (window.vfxDesktop.pathOf(f) || null) : null; try { if (projPath) localStorage.setItem(PATHKEY, projPath); } catch (e) {} setDirty(false); }); } catch (err) { toast("This file is not a VFX All-in-One node project."); } };
@@ -4219,6 +4288,7 @@ function showCoach() {
 $("pvMode").onclick = () => setPreview(null);
 
 /* ======================= Démarrage ======================= */
+GUARD.boot();
 try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw); if (d && d.nodes) { P = normalize(d); hadSaved = true; } } } catch (e) {}
 if (!P) P = normalize(PRESETS.flame());
 clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
@@ -4300,7 +4370,7 @@ const FXHOST = {
 try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e) { console.error("mesh view", e); }
 try { AF.effect && AF.effect.mount(AF.app, FXHOST); } catch (e) { console.error("effect", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
-showStart();
+showStart(); if (GUARD.fresh) GUARD.dialog();
 window.__atelier = { get P() { return P; }, get view() { return view; }, applyView: () => applyView(), sheetPNG, exportAt, flushSheet, genSource, fitAll, get version() { return version; }, cellStatus: () => cellVer.filter(v => v === version).length, progCount: () => M.cache.size, thumbProgCount: () => T ? T.cache.size : 0 };
 requestAnimationFrame(tick);
 
