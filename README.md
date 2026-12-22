@@ -4,7 +4,18 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 121** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 122** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v122 : rotations des meshs justes dans les notices Niagara (22 décembre 2026)
+
+Seule la notice `_Niagara.txt` d'un effet change. Les unités ont été mesurées dans UE 5.8.4.
+
+- **Mesh orienté** (la lame de `Sword slash`) : l'angle se saisit maintenant dans **Mesh Renderer > Meshes > Rotation**, en degrés. Avant, la notice le mettait dans **Initial Mesh Orientation**, qui compte en tours : la lame partait de travers.
+- **Mesh au hasard** (`Rocks`, `Crystals`) : **Initial Mesh Orientation** avec **Use Rotation Vector** coché, et des valeurs en tours.
+- **Update Mesh Orientation** : **Rotation Rate** est donné en tours par seconde (420 °/s = 1.167).
+
+- Vérifié dans Unreal par saisie directe : l'angle de la lame et l'unité de **Rotation Rate**. Vérifié ici : les notices des 9 effets prêts.
+- **Pas encore testé** : le tirage au hasard de l'orientation, et l'unité de **Rotate Around Point** (la notice donne les degrés et les tours). L'exe Windows 1.33.0 est construit mais n'a pas été lancé ici.
 
 ## Nouveautés v121 : effets plus proches de l'app dans Unreal, encre sans liseré (22 décembre 2026)
 
