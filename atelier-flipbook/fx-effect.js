@@ -18,6 +18,7 @@
   const COL = (k, label, def, tip, when) => ({ k, t: "color", label, def, tip, when });
   const G = label => ({ t: "group", label });
   const spr = L => !isMeshLayer(L), msh = L => isMeshLayer(L);
+  const glo = L => msh(L) && L.blend !== "lit", dis = L => glo(L) && !!L.dis;
   const FIELDS = [
     G("Spawn"),
     S("spawn", "Spawn", [["burst", "Burst (all at once)"], ["rate", "Rate (for a while)"], ["loop", "Rate (continuous)"]], "burst", "Burst: Spawn Burst Instantaneous. Rate: Spawn Rate during Emit time. Continuous: Spawn Rate that never stops (fire, aura)."),
@@ -72,8 +73,23 @@
     R("panU", "Scroll U /life", -4, 4, 0.05, 0, "The texture slides along the mesh by this many tiles during the life.", L => msh(L) && L.blend !== "lit"),
     C("sweep", "Sweep once along U", false, "The texture crosses the mesh once, from one end to the other: the classic slash.", L => msh(L) && L.blend !== "lit"),
     R("tileU", "Tiling U", 0.1, 10, 0.05, 1, "Repeats the texture along the mesh.", L => msh(L) && L.blend !== "lit"),
-    C("swap", "Swap U and V", false, "Turns the texture a quarter on the mesh.", L => msh(L) && L.blend !== "lit")
+    C("swap", "Swap U and V", false, "Turns the texture a quarter on the mesh.", L => msh(L) && L.blend !== "lit"),
+    G("Colors and dissolve"),
+    C("duo", "Two colors (Lerp)", false, "The brightness of the texture goes from the dark color to the Particle Color, like a Lerp in the material: a deep color in the thin parts, a bright one in the core.", glo),
+    COL("c2", "Dark color", "#1b3cff", "A of the Lerp: the color of the dark parts of the texture. Multiplied by Brightness.", L => glo(L) && L.duo),
+    R("cmix", "Bright part", 0.2, 6, 0.05, 1.5, "How soon the bright color comes. Low = the dark color wins, high = the bright one.", L => glo(L) && L.duo),
+    R("d0", "Dissolve at birth", 0, 1, 0.01, 0, "Needs a Dissolve texture (above). 0 = whole, 1 = eaten away.", dis),
+    R("d1", "Dissolve at death", 0, 1, 0.01, 1, "Needs a Dissolve texture (above). 1 = all eaten away at the end of the life.", dis),
+    R("dfrom", "Dissolve from", 0, 0.95, 0.01, 0.2, "Part of the life after which it starts to be eaten away.", dis),
+    R("dsoft", "Dissolve softness", 0.01, 1, 0.01, 0.15, "Low = a sharp, stylized cut. High = a soft fade.", dis),
+    R("dtail", "Dissolve from the tail", 0, 1, 0.01, 0.4, "0 = eaten everywhere at once. 1 = eaten from the start of the mesh (U = 0) to its end, like a slash that vanishes behind the blade.", dis),
+    R("dtu", "Dissolve tiling U", 0.1, 10, 0.05, 1, "Repeats the dissolve texture along the mesh.", dis),
+    R("dtv", "Dissolve tiling V", 0.1, 10, 0.05, 1, "Repeats the dissolve texture across the mesh.", dis),
+    R("edge", "Edge glow", 0, 30, 0.1, 0, "Lights the border that is being eaten.", dis),
+    COL("ce", "Edge color", "#bfe4ff", "Color of the glowing border.", L => dis(L) && L.edge > 0)
   ];
+  /* v125: threshold of the dissolve at u. The mask is saturate((noise - threshold) / softness), as in the exported material */
+  const dissAt = (L, u) => { const k = u <= L.dfrom ? 0 : (u - L.dfrom) / (1 - L.dfrom); return (L.d0 + (L.d1 - L.d0) * k) * (1 + L.dsoft) - L.dsoft; };
   const BYK = {}; FIELDS.forEach(f => { if (f.k) BYK[f.k] = f; });
 
   function cleanSrc(s, mesh) {
@@ -87,7 +103,7 @@
   const texSrc = L => L.tex;
   function cleanLayer(o, i) {
     const L = { id: Number.isFinite(+o.id) ? +o.id : i + 1, name: String(o.name || "Layer").slice(0, 40), on: o.on !== false };
-    L.mesh = cleanSrc(o.mesh, true); L.tex = cleanSrc(o.tex, false) || (L.mesh ? null : { key: "tex:softGlow" });
+    L.mesh = cleanSrc(o.mesh, true); L.tex = cleanSrc(o.tex, false) || (L.mesh ? null : { key: "tex:softGlow" }); L.dis = L.mesh ? cleanSrc(o.dis, false) : null;
     FIELDS.forEach(f => { if (!f.k) return; const v = o[f.k];
       if (f.t === "range") L[f.k] = v !== undefined && Number.isFinite(+v) ? clamp(+v, -1e5, 1e5) : f.def;
       else if (f.t === "select") L[f.k] = f.opts.some(x => x[0] === v) ? v : f.def;
@@ -100,7 +116,7 @@
     if (!e || typeof e !== "object" || !Array.isArray(e.layers)) return undefined;
     const out = { name: String(e.name || "Effect").slice(0, 60), dur: clamp(+e.dur || 2, 0.1, 20), loop: !!e.loop, layers: e.layers.slice(0, 24).filter(l => l && typeof l === "object").map(cleanLayer) };
     const seen = new Set(); out.layers.forEach(l => { while (seen.has(l.id)) l.id++; seen.add(l.id); });
-    if (e.edit && typeof e.edit === "object" && Number.isFinite(+e.edit.id) && e.edit.main && Array.isArray(e.edit.main.nodes)) out.edit = { id: +e.edit.id, what: e.edit.what === "mesh" ? "mesh" : "tex", main: e.edit.main };
+    if (e.edit && typeof e.edit === "object" && Number.isFinite(+e.edit.id) && e.edit.main && Array.isArray(e.edit.main.nodes)) out.edit = { id: +e.edit.id, what: e.edit.what === "mesh" || e.edit.what === "dis" ? e.edit.what : "tex", main: e.edit.main };
     return out;
   }
 
@@ -156,8 +172,9 @@
       { name: "Frost on the ground", tex: "frostSpread", life: 1.7, size: 460, pz: 1, align: "ground", blend: "alpha", bright: 1.3, sub: "life", fout: 0.35 } ] }
   };
   Object.assign(READY, AF.inkEffects || {});   // v117: ex-ink.js
-  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg);   // black ink needs a light background, light needs a dark one
-    r.layers.forEach((l, i) => { l.id = i + 1; if (typeof l.tex === "string") l.tex = { key: l.tex }; if (typeof l.mesh === "string") l.mesh = { key: l.mesh }; }); return clean(r); }
+  const CAM0 = { yaw: 20, pitch: -12, dist: 640, tx: 0, ty: 0, tz: 90 };   // every ready effect says how it is best seen
+  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg); Object.assign(cam, CAM0, r.cam || {});   // black ink needs a light background, light needs a dark one
+    r.layers.forEach((l, i) => { l.id = i + 1; if (typeof l.tex === "string") l.tex = { key: l.tex }; if (typeof l.dis === "string") l.dis = { key: l.dis }; if (typeof l.mesh === "string") l.mesh = { key: l.mesh }; }); return clean(r); }
 
   /* ======================= motion: position, size, color of every particle at time t ======================= */
   const rnd = (a, b, c) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177); h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -218,7 +235,7 @@
   function srcName(s) { if (!s) return "none"; if (s.cur) return "Graph being edited"; if (s.key) return host.presetName(s.key); return s.name || "My graph"; }
   let queue = [], baking = false; const again = new Set();
   function want(s) { if (!s) return; const k = keyOf(s); if (cache.has(k) || queue.some(q => q.k === k)) return; queue.push({ k, s }); if (!baking) { baking = true; setTimeout(bakeNext, 0); } }
-  const used = k => { const e = fx(); return !!e && e.layers.some(l => (l.tex && keyOf(l.tex) === k) || (l.mesh && keyOf(l.mesh) === k)); };
+  const used = k => { const e = fx(); return !!e && e.layers.some(l => (l.tex && keyOf(l.tex) === k) || (l.mesh && keyOf(l.mesh) === k) || (l.dis && keyOf(l.dis) === k)); };
   function bakeNext() {
     let q = queue.shift(); while (q && !used(q.k)) q = queue.shift();   // the effect was changed meanwhile: its old sources are not needed any more
     if (!q) { baking = false; ui.busy(); return; }
@@ -248,8 +265,8 @@
   let cv = null, gl = null, G2 = null, W = 0, H = 0, FBO = null, fmtHDR = null;
   const VS_SPR = `#version 300 es
 layout(location=0) in vec2 q; layout(location=1) in vec3 c; layout(location=2) in vec3 r; layout(location=3) in vec3 u; layout(location=4) in vec4 col; layout(location=5) in vec3 f;
-uniform mat4 VP; out vec2 v; out vec4 k; flat out vec3 fr;
-void main(){ v = q; k = col; fr = f; gl_Position = VP * vec4(c + r * (q.x - .5) + u * (q.y - .5), 1.); }`;
+uniform mat4 VP; out vec2 v; out vec4 k; out vec4 w; flat out vec3 fr;
+void main(){ v = q; k = col; fr = f; vec3 p = c + r * (q.x - .5) + u * (q.y - .5); gl_Position = VP * vec4(p, 1.); w = vec4(p, gl_Position.w); }`;
   /* same sums as the exported materials: color = texture x Particle Color, opacity = texture alpha (or the mask) x Particle Color.A */
   const LOOK = `uniform sampler2D T; uniform vec3 grid; uniform int gray, add, over; out vec4 o;
 vec4 cell(vec2 p, float i){ float n = grid.x * grid.y; i = mod(i, n); vec2 g = vec2(mod(i, grid.x), floor(i / grid.x)); vec2 e = grid.xy / vec2(textureSize(T, 0)) * .5; p = clamp(p, e, 1. - e); return textureLod(T, vec2((g.x + p.x) / grid.x, (g.y + 1. - p.y) / grid.y), 0.); }
@@ -257,23 +274,36 @@ void shade(vec4 t, vec4 k){ if (over == 1) { o = vec4(.055, .018, .004, 0.); ret
   vec3 c; float a; if (gray == 1) { c = t.rrr; a = add == 1 ? 1. : t.r; } else { c = pow(max(t.rgb, 0.), vec3(2.2)); a = t.a; }
   a *= k.a; o = vec4(c * k.rgb * a, add == 1 ? 0. : a); }`;
   const FS_SPR = `#version 300 es
-precision highp float; in vec2 v; in vec4 k; flat in vec3 fr; ${LOOK}
-void main(){ vec4 a = cell(v, fr.x); if (fr.z > 0.) a = mix(a, cell(v, fr.y), fr.z); shade(a, k); }`;
+precision highp float; in vec2 v; in vec4 k; in vec4 w; flat in vec3 fr; uniform vec2 soft; ${LOOK}
+/* soft: height of the camera, fade distance. Depth Fade of Unreal: how far the floor is behind this pixel, along the view */
+void main(){ float d = 1.; if (soft.y > 0.) { if (w.z <= 0.) discard; d = clamp(w.w * w.z / max(soft.x - w.z, 1e-3) / soft.y, 0., 1.); if (w.z >= soft.x) d = 1.; }
+  vec4 a = cell(v, fr.x); if (fr.z > 0.) a = mix(a, cell(v, fr.y), fr.z); shade(a, vec4(k.rgb, k.a * d)); }`;
   const VS_MSH = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in vec4 vc;
 uniform mat4 VP; uniform mat3 M; uniform vec3 P0; uniform float sc; out vec2 v; out vec3 N, w; out vec4 vcol;
 void main(){ v = t; vcol = vc; N = M * n; w = M * (p * sc) + P0; gl_Position = VP * vec4(w, 1.); }`;
   const FS_MSH = `#version 300 es
-precision highp float; in vec2 v; in vec3 N, w; in vec4 vcol; uniform vec4 k, uv; uniform vec3 fr, eye; uniform int lit, sweep, swp, wrap; ${LOOK}
+precision highp float; in vec2 v; in vec3 N, w; in vec4 vcol; uniform vec4 k, uv; uniform vec3 fr, eye; uniform int lit, sweep, swp, wrap; uniform sampler2D Q; uniform vec4 ds, dq; uniform vec3 c2, ce; ${LOOK}
 void main(){
   if (lit == 1) { vec3 n = normalize(N); if (dot(n, eye - w) < 0.) n = -n; vec3 L = normalize(vec3(-.45, -.5, .8)); float d = max(dot(n, L), 0.), h = .5 + .5 * n.z;
     o = over == 1 ? vec4(.055, .018, .004, 0.) : vec4(k.rgb * (.95 * d + .16 * h + .05), 1.); return; }
   vec2 p = swp == 1 ? v.yx : v; p.x = p.x * uv.x + uv.y; if (sweep == 1 && (p.x < 0. || p.x > 1.)) discard; if (wrap == 1) p.x = fract(p.x);
-  vec4 a = cell(p, fr.x); if (fr.z > 0.) a = mix(a, cell(p, fr.y), fr.z); shade(a, k * vcol); }`;
+  vec4 a = cell(p, fr.x); if (fr.z > 0.) a = mix(a, cell(p, fr.y), fr.z);
+  /* ds = threshold, softness, from the tail, on ; dq = tiling, Lerp on, bright part. Same nodes as meshMatPy */
+  vec3 pc = k.rgb; float b = gray == 1 ? a.r : pow(max(a.r, 0.), 2.2), m = 1.; if (dq.z > .5) pc = mix(c2, pc, clamp(b * dq.w, 0., 1.));
+  if (ds.w > .5) { float n = textureLod(Q, fract(v * dq.xy), 0.).r; m = clamp((mix(n, v.x, ds.z) - ds.x) / ds.y, 0., 1.); pc += ce * 4. * m * (1. - m); }
+  shade(a, vec4(pc, k.a * m) * vcol); }`;
   const VS_LIN = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 c; uniform mat4 VP; out vec4 k; void main(){ k = c; gl_Position = VP * vec4(p, 1.); }`;
   const FS_LIN = `#version 300 es
 precision mediump float; in vec4 k; uniform float ink; out vec4 o; void main(){ float a = min(k.a * (1. + ink), 1.); o = vec4(mix(k.rgb, vec3(.12), ink) * a, a); }`;
+  /* v125: a real floor. It hides what is under it and the sprites melt into it, like on the floor of a level */
+  const VS_FLR = `#version 300 es
+layout(location=0) in vec2 q; uniform mat4 VP; out vec2 p; void main(){ p = (q * 2. - 1.) * 2600.; gl_Position = VP * vec4(p, 0., 1.); }`;
+  const FS_FLR = `#version 300 es
+precision highp float; in vec2 p; uniform vec3 bg, col; out vec4 o;
+void main(){ float r = length(p) / 1000.; vec2 t = floor(p / 100.); float c = mod(t.x + t.y, 2.); vec2 f = fwidth(p / 100.); c = mix(.5, c, clamp(1.4 - 2. * max(f.x, f.y), 0., 1.));
+  o = vec4(mix(bg, col * (.93 + .14 * c), exp(-r * r * 1.9)), 1.); }`;
   const VS_FS = `#version 300 es
 layout(location=0) in vec2 q; out vec2 v; void main(){ v = q; gl_Position = vec4(q * 2. - 1., 0., 1.); }`;
   const FS_DOWN = `#version 300 es
@@ -296,7 +326,7 @@ void main(){ vec3 c = texture(T, v).rgb;
     gl = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false, preserveDrawingBuffer: true }); if (!gl) return false;
     const ok = gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"); gl.getExtension("OES_texture_float_linear");
     fmtHDR = ok ? [gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT] : [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE];
-    G2 = { spr: prog(VS_SPR, FS_SPR), msh: prog(VS_MSH, FS_MSH), lin: prog(VS_LIN, FS_LIN), down: prog(VS_FS, FS_DOWN), up: prog(VS_FS, FS_UP), out: prog(VS_FS, FS_OUT) };
+    G2 = { spr: prog(VS_SPR, FS_SPR), msh: prog(VS_MSH, FS_MSH), lin: prog(VS_LIN, FS_LIN), flr: prog(VS_FLR, FS_FLR), down: prog(VS_FS, FS_DOWN), up: prog(VS_FS, FS_UP), out: prog(VS_FS, FS_OUT) };
     G2.none = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, G2.none); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255])); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     G2.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G2.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     G2.ib = gl.createBuffer(); G2.vao = gl.createVertexArray(); gl.bindVertexArray(G2.vao); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -305,7 +335,7 @@ void main(){ vec3 c = texture(T, v).rgb;
     // floor (1 m squares, X red, Y green) and the 180 cm character
     const L = [], ln = (a, b, c, fa) => { L.push(...a, ...c, a[3] === undefined ? fa : fa, ...b, ...c, fa); };
     const seg = (a, b, c, al) => { const N = 10; for (let i = 0; i < N; i++) { const p = i / N, q = (i + 1) / N, m = t => a.map((v, j) => v + (b[j] - v) * t), P = m(p), Q = m(q), fd = V => Math.max(0, 1 - Math.hypot(V[0], V[1]) / 1000); L.push(...P, ...c, al * fd(P), ...Q, ...c, al * fd(Q)); } };
-    for (let i = -10; i <= 10; i++) { seg([i * 100, -1000, 0], [i * 100, 1000, 0], i ? [.36, .38, .44] : [.16, .7, .22], i ? .2 : .55); seg([-1000, i * 100, 0], [1000, i * 100, 0], i ? [.36, .38, .44] : [.85, .16, .16], i ? .2 : .55); }
+    for (let i = -10; i <= 10; i++) { seg([i * 100, -1000, 0], [i * 100, 1000, 0], i ? [.36, .38, .44] : [.16, .7, .22], i ? .09 : .34); seg([-1000, i * 100, 0], [1000, i * 100, 0], i ? [.36, .38, .44] : [.85, .16, .16], i ? .09 : .34); }
     G2.nGrid = L.length / 7;
     const c = [.62, .66, .75], ring = (z, r, h) => { for (let i = 0; i < 24; i++) { const a = i / 12 * Math.PI, b = (i + 1) / 12 * Math.PI; L.push(Math.cos(a) * r, Math.sin(a) * (h || r), z, ...c, .5, Math.cos(b) * r, Math.sin(b) * (h || r), z, ...c, .5); } };
     const prof = [[0, 9], [8, 10], [45, 11], [80, 16], [100, 17], [125, 21], [143, 20], [150, 7], [156, 8], [166, 11], [176, 8], [180, 1]];
@@ -340,7 +370,7 @@ void main(){ vec3 c = texture(T, v).rgb;
       return { vao, bufs, n: m.indices.length }; });
   }
   /* camera, Unreal axes (left-handed: right = up x forward) */
-  const cam = { yaw: 20, pitch: -12, dist: 780, tx: 0, ty: 0, tz: 90 };
+  const cam = Object.assign({}, CAM0);
   function camera(asp) {
     const cy = Math.cos(cam.yaw * D2R), sy = Math.sin(cam.yaw * D2R), cp = Math.cos(cam.pitch * D2R), sp = Math.sin(cam.pitch * D2R);
     const F = [cp * cy, cp * sy, sp], Rr = [-sy, cy, 0], U = [-sp * cy, -sp * sy, cp], E = [cam.tx - F[0] * cam.dist, cam.ty - F[1] * cam.dist, cam.tz - F[2] * cam.dist];
@@ -349,13 +379,16 @@ void main(){ vec3 c = texture(T, v).rgb;
     const VP = new Float32Array([Rr[0] * sx, U[0] * s2, F[0] * q, F[0], Rr[1] * sx, U[1] * s2, F[1] * q, F[1], Rr[2] * sx, U[2] * s2, F[2] * q, F[2], -d(Rr, E) * sx, -d(U, E) * s2, -d(F, E) * q + w, -d(F, E)]);
     return { VP, R: Rr, U, F, E };
   }
-  const V = { grid: true, char: true, bloom: 0.55, over: false, bg: "dark" }; const BGS = { dark: [.0065, .007, .009], black: [0, 0, 0], mid: [.045, .05, .06], day: [.24, .3, .38], paper: [.8, .77, .7] };
+  const V = { grid: true, char: true, bloom: 0.55, over: false, bg: "dark" }; const BGS = { dark: [.0065, .007, .009], black: [0, 0, 0], mid: [.045, .05, .06], day: [.24, .3, .38], paper: [.8, .77, .7] }, FLOORS = { dark: [.021, .022, .026], black: [.010, .010, .011], mid: [.085, .09, .1], day: [.33, .33, .32], paper: [.62, .59, .53] };
+  const softOf = L => L.mesh || L.align === "ground" ? 0 : Math.round(Math.min(80, Math.max(2, L.size * .2)));   // DepthFadeDistance of the exported material
   const stats = { n: 0, layers: {} };
   function draw(t, w, h, fx, o) {
     o = o || {}; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } targets(w, h);
     const C0 = camera(w / h), bg = V.over && !o.clean ? [0, 0, 0] : BGS[V.bg] || BGS.dark, over = V.over && !o.clean ? 1 : 0; stats.n = 0; stats.layers = {};
     gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.main.fb); gl.viewport(0, 0, w, h); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.clearColor(...bg, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const floor = V.grid && !over && !o.clean && C0.E[2] > 1;
+    if (floor) { gl.useProgram(G2.flr.p); gl.uniformMatrix4fv(G2.flr.u.VP, false, C0.VP); gl.uniform3f(G2.flr.u.bg, ...bg); gl.uniform3f(G2.flr.u.col, ...(FLOORS[V.bg] || FLOORS.dark)); gl.bindVertexArray(G2.fs); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
     if (!over && !o.clean) { gl.depthMask(false); gl.useProgram(G2.lin.p); gl.uniformMatrix4fv(G2.lin.u.VP, false, C0.VP); gl.uniform1f(G2.lin.u.ink, V.bg === "paper" ? 1 : 0); gl.bindVertexArray(G2.lv); if (V.grid) gl.drawArrays(gl.LINES, 0, G2.nGrid);
       if (V.char) { const M = C0.VP.slice(), ox = -60, oy = -190; for (let i = 0; i < 4; i++) M[12 + i] += C0.VP[i] * ox + C0.VP[4 + i] * oy; gl.uniformMatrix4fv(G2.lin.u.VP, false, M); gl.drawArrays(gl.LINES, G2.nGrid, G2.nChar); } }
     const solo = o.clean ? null : soloId, L0 = fx.layers.filter(l => (solo != null ? l.id === solo : l.on));
@@ -372,12 +405,15 @@ void main(){ vec3 c = texture(T, v).rgb;
       const colOf = p => [0, 1, 2].map(j => (c0[j] + (c1[j] - c0[j]) * p.u) * L.bright);
       if (L.mesh) {
         const g = gpuMesh(me); gl.uniform1i(G.u.lit, lit ? 1 : 0); gl.uniform3fv(G.u.eye, C0.E); gl.uniform1i(G.u.sweep, L.sweep ? 1 : 0); gl.uniform1i(G.u.swp, L.swap ? 1 : 0); gl.uniform1i(G.u.wrap, L.sweep ? 0 : 1);
+        const qe = !lit && L.dis ? baked(L.dis) : null, k2 = lin(L.c2).map(v => v * L.bright), ke = lin(L.ce).map(v => v * L.edge); gl.uniform1i(G.u.Q, 1); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, qe ? gpuTex(qe) : G2.none); gl.activeTexture(gl.TEXTURE0);
+        gl.uniform4f(G.u.dq, L.dtu, L.dtv, L.duo ? 1 : 0, L.cmix); gl.uniform3f(G.u.c2, ...k2); gl.uniform3f(G.u.ce, ...ke);
         for (const p of P) { const m = g[Math.min(g.length - 1, Math.floor(p.u * g.length))], sp = p.spin * p.age, q = L.rotRand ? ueRot(p.rx * 360 + sp, p.ry * 360 + sp * .7, p.r0 + sp * .4) : ueRot(L.roll, L.pitch, L.yaw + sp);
-          gl.uniformMatrix3fv(G.u.M, false, q); gl.uniform3f(G.u.P0, p.x, p.y, p.z); gl.uniform1f(G.u.sc, L.mscale * p.sc); const c = colOf(p); gl.uniform4f(G.u.k, c[0], c[1], c[2], p.a);
+          gl.uniformMatrix3fv(G.u.M, false, q); gl.uniform3f(G.u.P0, p.x, p.y, p.z); gl.uniform1f(G.u.sc, L.mscale * p.sc); gl.uniform4f(G.u.ds, dissAt(L, p.u), L.dsoft, L.dtail, qe ? 1 : 0); const c = colOf(p); gl.uniform4f(G.u.k, c[0], c[1], c[2], p.a);
           const f = frameOf(p); gl.uniform3f(G.u.fr, f[0], f[1], f[2]); gl.uniform4f(G.u.uv, L.tileU, L.sweep ? L.tileU - (L.tileU + 1) * easeS("out", p.u) * 1 - 0 : L.panU * p.u, 0, 0);
           gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
         continue;
       }
+      gl.uniform2f(G.u.soft, C0.E[2], floor ? softOf(L) : 0);
       if (L.blend === "alpha") P.sort((a, b) => (b.x - a.x) * C0.F[0] + (b.y - a.y) * C0.F[1] + (b.z - a.z) * C0.F[2]);   // Sort Mode: View Depth
       if (inst.length < P.length * FL) inst = new Float32Array(P.length * FL * 2);
       P.forEach((p, i) => { const k = i * FL, sz = L.size * p.sc, hgt = sz * L.stretch; let r, u;
@@ -404,7 +440,7 @@ void main(){ vec3 c = texture(T, v).rgb;
   const edit = () => app.beginEdit(), changed = () => { dirty = true; host.persist(); };
   const nextId = e => Math.max(0, ...e.layers.map(l => l.id)) + 1;
   function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) bs.value = V.bg; if (msg) app.toast(msg); }
-  function request() { const e = fx(); if (!e) return; e.layers.forEach(l => { want(l.tex); want(l.mesh); }); }
+  function request() { const e = fx(); if (!e) return; e.layers.forEach(l => { want(l.tex); want(l.mesh); want(l.dis); }); }
 
   /* ======================= screen ======================= */
   let root = null; const q = s => root.querySelector(s);
@@ -492,7 +528,7 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
   const ui = {
     busy(n) { if (!root) return; const b = q("#fxBusy"); b.hidden = !n; if (n) b.textContent = "Rendering “" + n + "”…"; },
     play() { q("#fxPlay").innerHTML = playing ? '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor"/></svg>' : '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2.500 1l8 5-8 5z" fill="currentColor"/></svg>'; },
-    thumb(c, L, what) { const g = c.getContext("2d"), s = what === "mesh" ? L.mesh : what === "tex" ? L.tex : L.mesh || L.tex, e = baked(s); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); if (!s) return;
+    thumb(c, L, what) { const g = c.getContext("2d"), s = what ? L[what] : L.mesh || L.tex, e = baked(s); g.fillStyle = "#000"; g.fillRect(0, 0, c.width, c.height); if (!s) return;
       const src = s.key && (AF.libThumbsBuiltin || {})[s.key]; if (src) { const im = new Image(); im.onload = () => g.drawImage(im, 0, 0, c.width, c.height); im.src = src; return; }
       if (e && e.canvas) { const f = Math.floor(e.frames * .4), w = e.canvas.width / e.cols, h = e.canvas.height / e.rows; g.drawImage(e.canvas, (f % e.cols) * w, Math.floor(f / e.cols) * h, w, h, 0, 0, c.width, c.height); } else { g.fillStyle = "#d6b370"; g.font = `600 ${c.width * .3}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(L.mesh ? "3D" : "FX", c.width / 2, c.height / 2); } },
     layers() {
@@ -511,9 +547,10 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
       const box = root && q("#fxI"), L = layer(); if (!box) return; const top = box.scrollTop; box.innerHTML = ""; if (!L) { box.innerHTML = `<p class="hint" style="padding:14px 6px">Select a layer to edit it.</p>`; return; }
       if (tab === "nia") { box.innerHTML = `<div class="fxn"><p class="hint">Type these values in a Niagara emitter. Module names are those of Unreal 5; not generated by Unreal, so check them against your version.</p>${niagara(L).map(([h, rows]) => `<h4>${esc(h)}</h4><dl>${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join("")}</dl>`).join("")}<p><button class="btn" id="fxCopy">Copy as text</button></p></div>`; q("#fxCopy").onclick = async () => { try { await navigator.clipboard.writeText(niagaraText(L)); app.toast("Copied"); } catch (e) { app.toast("Copy blocked by the browser: the same text is in the export"); } }; return; }
       const nm = document.createElement("input"); nm.type = "text"; nm.className = "fxname"; nm.value = L.name; nm.maxLength = 40; nm.setAttribute("aria-label", "Layer name"); nm.style.marginTop = "8px"; nm.onchange = () => { edit(); L.name = nm.value.trim() || "Layer"; changed(); ui.layers(); }; box.appendChild(nm);
-      const src = what => { const s = L[what], d = document.createElement("div"); d.className = "fxsrc"; d.innerHTML = `<div><canvas width="92" height="92"></canvas><div class="fxt"><small>${what === "mesh" ? "Mesh" : L.mesh ? "Texture on the mesh" : "Flipbook / texture"}</small><b>${esc(srcName(s))}</b></div></div><div class="bt"><button class="btn" data-c>Change…</button><button class="btn" data-e data-tip="Opens the graph of this layer in its workspace. A button brings you back here and updates the layer.">Edit its graph</button></div>`; ui.thumb(d.querySelector("canvas"), L, what);
-        d.querySelector("[data-c]").onclick = () => picker(what === "mesh", n => { edit(); L[what] = n; changed(); refresh(); }); const eb = d.querySelector("[data-e]"); eb.disabled = !s; eb.onclick = () => editGraph(L, what); box.appendChild(d); };
-      if (L.mesh) src("mesh"); if (!(L.mesh && L.blend === "lit")) src("tex");
+      const src = what => { const s = L[what], d = document.createElement("div"); d.className = "fxsrc"; d.innerHTML = `<div><canvas width="92" height="92"></canvas><div class="fxt"><small>${what === "dis" ? "Dissolve texture (optional)" : what === "mesh" ? "Mesh" : L.mesh ? "Texture on the mesh" : "Flipbook / texture"}</small><b>${esc(srcName(s))}</b></div></div><div class="bt"><button class="btn" data-c>Change…</button><button class="btn" data-e data-tip="Opens the graph of this layer in its workspace. A button brings you back here and updates the layer.">Edit its graph</button></div>`; ui.thumb(d.querySelector("canvas"), L, what);
+        d.querySelector("[data-c]").onclick = () => picker(what === "mesh", n => { edit(); L[what] = n; changed(); refresh(); }); const eb = d.querySelector("[data-e]"); eb.disabled = !s; eb.onclick = () => editGraph(L, what);
+        if (what === "dis" && s) { const x = document.createElement("button"); x.className = "btn"; x.textContent = "Remove"; x.onclick = () => { edit(); L.dis = null; changed(); refresh(); }; d.querySelector(".bt").appendChild(x); } box.appendChild(d); };
+      if (L.mesh) src("mesh"); if (!(L.mesh && L.blend === "lit")) src("tex"); if (glo(L)) src("dis");
       let grp = null, vis = true;
       FIELDS.forEach(f => { if (f.t === "group") { grp = document.createElement("div"); grp.className = "fxg"; grp.textContent = f.label; vis = !ui.shut.has(f.label); grp.classList.toggle("shut", !vis); grp.onclick = () => { ui.shut.has(f.label) ? ui.shut.delete(f.label) : ui.shut.add(f.label); ui.inspector(); }; box.appendChild(grp); return; }
         if (!vis || (f.when && !f.when(L)) || (f.k === "blend" && false)) return;
@@ -605,7 +642,8 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
     if (L.s0 !== 1 || L.s1 !== 1) out.push([L.mesh ? "Scale Mesh Size" : "Scale Sprite Size", [["Curve (time, value)", curve(u => L.s0 + (L.s1 - L.s0) * easeS(L.ease, u))]]]);
     const mul = rgb => rgb.map(v => n2(v * L.bright)).join(", "); out.push(["Color (curve over Normalized Age)", [["RGB at 0", mul(lin(L.c0))], ["RGB at 1", mul(lin(L.c1))], ...(lit ? [] : [["Alpha keys", [[0, L.fin > 0 ? 0 : L.alpha], ...(L.fin > 0 ? [[L.fin, L.alpha]] : []), ...(L.fout > 0 && 1 - L.fout > L.fin ? [[1 - L.fout, L.alpha]] : []), [1, L.fout > 0 ? 0 : L.alpha]].map(k => `(${k.map(n2).join(", ")})`).join(" ")]])]]);
     const sub = te ? [["Use Start / End Frame", "both ticked (End Frame is 63 otherwise)"], ["Start / End Frame", `0 / ${te.frames - 1}`], ["Define SubUV Setup Manually", "Manual"], ["Manual SubImage Size", `${te.cols}, ${te.rows}`], ["Blending Enabled On Renderer", te.vary || L.sub === "rand" || L.mesh ? "unticked" : "ticked"]] : [];
-    if (!lit && te && te.frames > 1) out.push(["Sub UV Animation", te.vary || L.sub === "rand" ? [["Mode", "Random"], ...sub, ["", "set it in Particle Spawn (one frame per particle)"]] : L.sub === "fps" ? [["Mode", "Infinite Loop"], ["Loops per second", n2(te.fps / te.frames)], ...sub] : [["Mode", "Linear"], ...sub]]);
+    if (!lit && te && te.frames > 1) out.push(["Sub UV Animation", te.vary || L.sub === "rand" ? [["Mode", "Random"], ...sub, ["", "set it in Particle Spawn (one frame per particle)"]] : L.sub === "fps" ? [["Mode", "Infinite Loop"], ["Playback Mode", "Loops Per Second"], ["Play Rate", n2(te.fps / Math.max(1, te.frames - 1))], ...sub] : [["Mode", "Linear"], ...sub]]);
+    if (dis(L)) out.push(["Dynamic Material Parameters, second one", [["Parameter Index", "1"], ["Param 1 (dissolve, curve)", [0, ...(L.dfrom > 0 ? [L.dfrom] : []), 1].map(u => `(${n2(u)}, ${n2(dissAt(L, u))})`).join(" ") + ", linear keys"]]]);
     if (L.mesh && !lit && (L.sweep || L.panU)) out.push(["Dynamic Material Parameters", [["Param 1 (UV offset, curve)", curve(u => L.sweep ? L.tileU - (L.tileU + 1) * easeS("out", u) : L.panU * u)]]]);
     if (L.mesh) out.push(["Mesh Renderer", [["Mesh", sm], ...(L.rotRand || !(L.roll || L.pitch || L.yaw) ? [] : [["Meshes > Rotation", `Roll ${n2(L.roll)}, Pitch ${n2(L.pitch)}, Yaw ${n2(L.yaw)} (degrees)`]]), ["Override Material", mat], ...(!lit && te && te.frames > 1 ? [["Sub Image Size", `${te.cols}, ${te.rows}`]] : []), ["Facing Mode", "Default"]]]);
     else out.push(["Sprite Renderer", [["Material", mat], ["Alignment", L.align === "vel" ? "Velocity Aligned" : "Unaligned"], ["Facing Mode", L.align === "ground" ? "Custom Facing Vector (Particles.SpriteFacing = 0, 0, 1)" : "Face Camera"], ...(te && te.frames > 1 ? [["Sub Image Size", `${te.cols}, ${te.rows}`], ["Sub UV Blending", te.vary || L.sub === "rand" ? "off" : "on"]] : []), ...(L.bottom ? [["Pivot in UV Space", "0.5, 1"]] : []), ["Sort Order Hint", String(e.layers.length - 1 - e.layers.indexOf(L))]]]);
@@ -615,8 +653,22 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
 
   /* ======================= export ======================= */
   /* material of a texture on a mesh: UV (tiling, offset driven by Dynamic Parameter 1) -> Texture Sample (or Particle SubUV for a flipbook) -> Emissive / Opacity */
+  /* v125: the dissolve mask, saturate((noise - threshold) / softness). Written twice in the graph (edge glow above, opacity below) so that no wire crosses it; its parameters share their names, so one value moves both */
+  function dissPy(o, id, y) {
+    const J = JSON.stringify, q = o.rich;
+    return [`    # dissolve (${id})`, `    dt${id} = ${o.map}.get(${J(q.dis)})`, `    if dt${id} is None:`, `        problem(${J(q.dis + " was not imported, no dissolve in " + o.mat)})`,
+      `    uv${id} = node(unreal.MaterialExpressionTextureCoordinate, -3300, ${y})`, `    uv${id}.set_editor_property("u_tiling", ${n2(q.dtu)})`, `    uv${id}.set_editor_property("v_tiling", ${n2(q.dtv)})`,
+      `    ns${id} = node(unreal.MaterialExpressionTextureSample, -3000, ${y})`, `    if dt${id} is not None:`, `        ns${id}.set_editor_property("texture", dt${id})`, `    ns${id}.set_editor_property("sampler_type", unreal.MaterialSamplerType.${q.disGray ? "SAMPLERTYPE_LINEAR_GRAYSCALE" : "SAMPLERTYPE_COLOR"})`, `    link(uv${id}, "", ns${id}, "UVs")`,
+      `    uu${id} = node(unreal.MaterialExpressionTextureCoordinate, -3000, ${y + 260})`, `    mu${id} = node(unreal.MaterialExpressionComponentMask, -2750, ${y + 260})`, `    mu${id}.set_editor_property("r", True)`, `    mu${id}.set_editor_property("g", False)`, `    link(uu${id}, "", mu${id}, "")`,
+      `    ta${id} = node(unreal.MaterialExpressionScalarParameter, -2750, ${y + 400})`, `    ta${id}.set_editor_property("parameter_name", "DissolveFromTail")`, `    ta${id}.set_editor_property("default_value", ${n2(q.dtail)})`,
+      `    lp${id} = node(unreal.MaterialExpressionLinearInterpolate, -2450, ${y})`, `    link(ns${id}, "R", lp${id}, "A")`, `    link(mu${id}, "", lp${id}, "B")`, `    link(ta${id}, "", lp${id}, "Alpha")`,
+      `    dy${id} = node(unreal.MaterialExpressionDynamicParameter, -2450, ${y + 200})`, `    dy${id}.set_editor_property("parameter_index", 1)`,
+      `    sb${id} = node(unreal.MaterialExpressionSubtract, -2150, ${y})`, `    link(lp${id}, "", sb${id}, "A")`, `    link(dy${id}, "", sb${id}, "B")   # Param1 of the second Dynamic Material Parameters (index 1)`,
+      `    so${id} = node(unreal.MaterialExpressionScalarParameter, -2150, ${y + 200})`, `    so${id}.set_editor_property("parameter_name", "DissolveSoftness")`, `    so${id}.set_editor_property("default_value", ${n2(q.dsoft)})`,
+      `    dv${id} = node(unreal.MaterialExpressionDivide, -1850, ${y})`, `    link(sb${id}, "", dv${id}, "A")`, `    link(so${id}, "", dv${id}, "B")`, `    k${id} = node(unreal.MaterialExpressionSaturate, -1600, ${y})`, `    link(dv${id}, "", k${id}, "")`, `    note(k${id}, "Dissolve mask: 1 = still there, 0 = eaten")`];
+  }
   function meshMatPy(o) {
-    const J = JSON.stringify, B = v => v ? "True" : "False";
+    const J = JSON.stringify, B = v => v ? "True" : "False", q = o.rich;
     return ["", `# ---- ${o.mat}: ${o.layer} (texture on a mesh)`, `def build_${o.fn}():`, `    tex = ${o.map}.get(${J(o.file)})`, "    if tex is None:", `        problem("${o.file} was not imported, ${o.mat} not made.")`, "        return",
       "    mel = unreal.MaterialEditingLibrary", "    tools = unreal.AssetToolsHelpers.get_asset_tools()", `    path = DEST + "/${o.mat}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(path):", "        mat = unreal.EditorAssetLibrary.load_asset(path)", "        mel.delete_all_material_expressions(mat)", "    else:", `        mat = tools.create_asset("${o.mat}", DEST, unreal.Material, unreal.MaterialFactoryNew())`,
       `    mat.set_editor_property("blend_mode", unreal.BlendMode.${o.add ? "BLEND_ADDITIVE" : "BLEND_TRANSLUCENT"})`, '    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)', '    mat.set_editor_property("two_sided", True)', '    mat.set_editor_property("used_with_niagara_mesh_particles", True)', "    def node(cls, x, y):", "        return mel.create_material_expression(mat, cls, x, y)", "    def note(expr, text):   # the explanation is written on the node (Desc): the size of a comment box cannot be set from Python", "        try:", '            expr.set_editor_property("desc", text)', "        except Exception:", "            pass", `    link, pin = wiring(mel, "${o.mat}")`,
@@ -625,11 +677,18 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
         "    tile = node(unreal.MaterialExpressionConstant2Vector, -2300, 160)", `    tile.set_editor_property("r", ${n2(o.tile)})`, '    tile.set_editor_property("g", 1.0)', "    mul = node(unreal.MaterialExpressionMultiply, -2100, 40)", '    link(uv, "", mul, "A")', '    link(tile, "", mul, "B")',
         "    # Param1 = offset along U (Dynamic Material Parameters in Niagara)", "    dyn = node(unreal.MaterialExpressionDynamicParameter, -2300, 320)", "    zero = node(unreal.MaterialExpressionConstant, -2300, 560)", "    off = node(unreal.MaterialExpressionAppendVector, -2100, 340)", '    link(dyn, "", off, "A")   # first output = Param1 (its name is not known yet on a new node)', '    link(zero, "", off, "B")', "    add = node(unreal.MaterialExpressionAdd, -1850, 60)", '    link(mul, "", add, "A")', '    link(off, "", add, "B")', '    note(add, "UV: tiling, then offset (Dynamic Parameter Param1 = the sweep / scroll)")',
         "    ts = node(unreal.MaterialExpressionTextureSample, -1300, 0)", '    link(add, "", ts, "UVs")']),
-      '    ts.set_editor_property("texture", tex)', `    ts.set_editor_property("sampler_type", unreal.MaterialSamplerType.${o.gray ? "SAMPLERTYPE_LINEAR_GRAYSCALE" : "SAMPLERTYPE_COLOR"})`, "    pc = node(unreal.MaterialExpressionParticleColor, -1300, -260)", "    em = node(unreal.MaterialExpressionMultiply, -900, -160)", '    link(pc, "RGB", em, "A")', `    link(ts, "${o.gray ? "R" : "RGB"}", em, "B")`, "    vc = node(unreal.MaterialExpressionVertexColor, -900, -360)", "    ev = node(unreal.MaterialExpressionMultiply, -600, -260)", '    link(vc, "RGB", ev, "A")', '    link(em, "", ev, "B")', '    note(ev, "Emissive = texture x Particle Color x Vertex Color")', '    pin(ev, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)',
+      '    ts.set_editor_property("texture", tex)', `    ts.set_editor_property("sampler_type", unreal.MaterialSamplerType.${o.gray ? "SAMPLERTYPE_LINEAR_GRAYSCALE" : "SAMPLERTYPE_COLOR"})`, "    pc = node(unreal.MaterialExpressionParticleColor, -1300, -260)",
+      ...(q && q.duo ? ["    # Lerp: DarkColor in the dark parts of the texture, Particle Color in the bright ones", "    dk = node(unreal.MaterialExpressionVectorParameter, -1300, -520)", '    dk.set_editor_property("parameter_name", "DarkColor")', `    dk.set_editor_property("default_value", unreal.LinearColor(${q.c2.map(n2).join(", ")}, 1.0))`,
+        "    gn = node(unreal.MaterialExpressionScalarParameter, -1300, -130)", '    gn.set_editor_property("parameter_name", "BrightPart")', `    gn.set_editor_property("default_value", ${n2(q.cmix)})`, "    ga = node(unreal.MaterialExpressionMultiply, -1060, -110)", '    link(gn, "", ga, "A")', '    link(ts, "R", ga, "B")', "    gs = node(unreal.MaterialExpressionSaturate, -880, -110)", '    link(ga, "", gs, "")',
+        "    lc = node(unreal.MaterialExpressionLinearInterpolate, -700, -400)", '    link(dk, "", lc, "A")', '    link(pc, "RGB", lc, "B")', '    link(gs, "", lc, "Alpha")', '    note(lc, "Two colors: Lerp between DarkColor and Particle Color, driven by the texture")', "    pc = lc"] : []),
+      ...(q && q.dis && q.ce ? [...dissPy(o, "1", -1500), "    ko = node(unreal.MaterialExpressionOneMinus, -1350, -1360)", '    link(k1, "", ko, "")', "    ke = node(unreal.MaterialExpressionMultiply, -1150, -1500)", '    link(k1, "", ke, "A")', '    link(ko, "", ke, "B")', "    ec = node(unreal.MaterialExpressionVectorParameter, -1150, -1300)", '    ec.set_editor_property("parameter_name", "EdgeColor")', `    ec.set_editor_property("default_value", unreal.LinearColor(${q.ce.map(n2).join(", ")}, 1.0))`,
+        "    ex = node(unreal.MaterialExpressionMultiply, -900, -1500)", '    link(ke, "", ex, "A")', '    link(ec, "", ex, "B")', "    ea = node(unreal.MaterialExpressionAdd, -480, -700)", '    link(ex, "", ea, "A")', `    link(pc, "${q.duo ? "" : "RGB"}", ea, "B")`, '    note(ea, "+ glowing border of the dissolve")', "    pc = ea"] : []),
+      `    em = node(unreal.MaterialExpressionMultiply, ${q ? -260 : -900}, -160)`, `    link(pc, "${q && (q.duo || (q.dis && q.ce)) ? "" : "RGB"}", em, "A")`, `    link(ts, "${o.gray ? "R" : "RGB"}", em, "B")`, `    vc = node(unreal.MaterialExpressionVertexColor, ${q ? -260 : -900}, -360)`, `    ev = node(unreal.MaterialExpressionMultiply, ${q ? -30 : -600}, -260)`, '    link(vc, "RGB", ev, "A")', '    link(em, "", ev, "B")', '    note(ev, "Emissive = texture x Particle Color x Vertex Color")', '    pin(ev, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)',
       "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 420)", "    vca = node(unreal.MaterialExpressionVertexColor, -1300, 640)", "    pv = node(unreal.MaterialExpressionMultiply, -1000, 460)", '    link(pca, "A", pv, "A")', '    link(vca, "A", pv, "B")',
       ...(o.gray && o.add ? ['    op = pv'] : ["    op = node(unreal.MaterialExpressionMultiply, -700, 300)", `    link(ts, "${o.gray ? "R" : "A"}", op, "A")`, '    link(pv, "", op, "B")']),
       ...(o.sweep && !o.flip ? ["    # one pass only: nothing outside U 0..1  (1 - |floor(U)|)", "    mu = node(unreal.MaterialExpressionComponentMask, -1600, 860)", '    mu.set_editor_property("r", True)', '    mu.set_editor_property("g", False)', '    link(add, "", mu, "")', "    fl = node(unreal.MaterialExpressionFloor, -1400, 860)", '    link(mu, "", fl, "")', "    ab = node(unreal.MaterialExpressionAbs, -1200, 860)", '    link(fl, "", ab, "")', "    st = node(unreal.MaterialExpressionSaturate, -1000, 860)", '    link(ab, "", st, "")', "    om = node(unreal.MaterialExpressionOneMinus, -800, 860)", '    link(st, "", om, "")', "    on = node(unreal.MaterialExpressionMultiply, -400, 400)", '    link(op, "", on, "A")', '    link(om, "", on, "B")', "    op = on"] : []),
-      `    note(op, "Opacity = Particle Color.A x Vertex Color.A${o.gray && o.add ? "" : " x texture"}${o.sweep && !o.flip ? " x inside U 0..1" : ""}")`, '    pin(op, "", unreal.MaterialProperty.MP_OPACITY)', "    mel.recompile_material(mat)", "    unreal.EditorAssetLibrary.save_asset(path)", `    mi_path = DEST + "/${o.mi}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):", "        mi = unreal.EditorAssetLibrary.load_asset(mi_path)", "    else:", `        mi = tools.create_asset("${o.mi}", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())`, "    mel.set_material_instance_parent(mi, mat)", "    unreal.EditorAssetLibrary.save_asset(mi_path)", `    unreal.log("VFX All-in-One: material " + path)`, `build_${o.fn}()`];
+      ...(q && q.dis ? [...dissPy(o, "2", 1300), "    od = node(unreal.MaterialExpressionMultiply, -150, 500)", '    link(op, "", od, "A")', '    link(k2, "", od, "B")', "    op = od"] : []),
+      `    note(op, "Opacity = Particle Color.A x Vertex Color.A${o.gray && o.add ? "" : " x texture"}${o.sweep && !o.flip ? " x inside U 0..1" : ""}${q && q.dis ? " x dissolve" : ""}")`, '    pin(op, "", unreal.MaterialProperty.MP_OPACITY)', "    mel.recompile_material(mat)", "    unreal.EditorAssetLibrary.save_asset(path)", `    mi_path = DEST + "/${o.mi}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):", "        mi = unreal.EditorAssetLibrary.load_asset(mi_path)", "    else:", `        mi = tools.create_asset("${o.mi}", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())`, "    mel.set_material_instance_parent(mi, mat)", "    unreal.EditorAssetLibrary.save_asset(mi_path)", `    unreal.log("VFX All-in-One: material " + path)`, `build_${o.fn}()`];
   }
   /* v121: rocks, ice, debris: opaque Default Lit, Base Color = Particle Color, like the preview (the FBX brings its own material, without the Niagara mesh usage) */
   function litMatPy(o) {
@@ -647,17 +706,19 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
     for (const L of ls) { prog(i++ / ls.length, L.name); const lit = L.mesh && L.blend === "lit"; let T = null, M = null;
       if (!lit && L.tex) { const k = keyOf(L.tex); T = texs.get(k); if (!T) { T = await host.exportTexture(projectOf(L.tex), uniq("T_" + safeN(srcName(L.tex))), size); texs.set(k, T); files.push({ name: `${base}/${T.file}`, blob: T.blob }); } }
       if (L.mesh) { const k = keyOf(L.mesh); M = meshes.get(k); if (!M) { M = { name: uniq("SM_" + safeN(srcName(L.mesh))) }; const r = await host.exportMesh(projectOf(L.mesh), M.name); M.animated = r.animated; files.push({ name: `${base}/${r.file}`, blob: r.blob }); meshes.set(k, M); needMesh.push(M.name + ".fbx"); } }
+      let D = null; if (dis(L)) { const k = keyOf(L.dis); D = texs.get(k); if (!D) { D = await host.exportTexture(projectOf(L.dis), uniq("T_" + safeN(srcName(L.dis))), size); texs.set(k, D); files.push({ name: `${base}/${D.file}`, blob: D.blob }); } }
+      const rich = glo(L) && (L.duo || D) ? { dis: D && D.file, disGray: D && D.mode === "gray", duo: L.duo, c2: lin(L.c2).map(v => v * L.bright), cmix: L.cmix, dsoft: L.dsoft, dtail: L.dtail, dtu: L.dtu, dtv: L.dtv, ce: L.edge > 0 ? lin(L.ce).map(v => v * L.edge * 4) : null } : null;
       let mi = ""; if (lit) { if (!litM) { const nm = uniq("M_" + base + "_Lit"); litM = { mat: nm, mi: "MI_" + nm.slice(2), names: [] }; } litM.names.push(L.name); mi = litM.mi; }
-      if (T) { const add = L.blend === "add", flat = !L.mesh && L.align === "ground", id = [T.name, add, flat, !!L.mesh, L.mesh && [L.sweep, L.swap, L.tileU].join()].join("|"); let m = mats.find(x => x.id === id);
-        if (!m) { const nm = uniq("M_" + T.name.slice(2) + (L.mesh ? "_Mesh" : "") + (mats.some(x => x.T === T && !x.mesh === !L.mesh) ? (add ? "_Add" : "_Alpha") : "") + (flat ? "_Ground" : "")); m = { id, T, mesh: !!L.mesh, add, name: nm, mi: "MI_" + nm.slice(2), L, fade: 0 }; mats.push(m); }
-        if (!L.mesh && !flat) m.fade = Math.max(m.fade, Math.round(Math.min(80, Math.max(2, L.size * .2)))); mi = m.mi; }
+      if (T) { const add = L.blend === "add", flat = !L.mesh && L.align === "ground", id = [T.name, add, flat, !!L.mesh, L.mesh && [L.sweep, L.swap, L.tileU, JSON.stringify(rich)].join()].join("|"); let m = mats.find(x => x.id === id);
+        if (!m) { const nm = uniq("M_" + T.name.slice(2) + (L.mesh ? "_Mesh" : "") + (mats.some(x => x.T === T && !x.mesh === !L.mesh) ? (add ? "_Add" : "_Alpha") : "") + (flat ? "_Ground" : "")); m = { id, T, mesh: !!L.mesh, add, name: nm, mi: "MI_" + nm.slice(2), L, rich, fade: 0 }; mats.push(m); }
+        if (!L.mesh && !flat) m.fade = Math.max(m.fade, softOf(L)); mi = m.mi; }
       blocks.push(niagaraText(L, mi, M && M.name)); }
     prog(1, "script"); const J = JSON.stringify, all = [...texs.values()];
     const py = ["# VFX All-in-One - whole effect: imports the textures and the meshes, then builds the materials (Editor Python).", '# In Unreal: Tools > Execute Python Script... and pick this file ("Python Editor Script Plugin" enabled).', "# Then follow the .txt: it gives the values of every Niagara emitter.", "import os", "import unreal", "", `DEST = "/Game/VFX/${base}"   # change the Content Browser folder here`, 'HERE = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else r"C:/path/to/the/unzipped/folder"', "", "# file, compression, sRGB", "TEXTURES = [", ...all.map(t => `    (${J(t.file)}, "${t.mode === "gray" ? "TC_GRAYSCALE" : "TC_DEFAULT"}", ${t.mode === "gray" ? "False" : "True"}),`), "]", `MESHES = [${needMesh.map(J).join(", ")}]`, "", "def task(name):", "    t = unreal.AssetImportTask()", '    t.set_editor_property("filename", os.path.join(HERE, name))', '    t.set_editor_property("destination_path", DEST)', '    t.set_editor_property("automated", True)', '    t.set_editor_property("replace_existing", True)', '    t.set_editor_property("save", True)', "    return t", "", "IMPORTED = {}", "tasks = [task(f[0]) for f in TEXTURES]", "mesh_tasks = [task(f) for f in MESHES]", "unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks + mesh_tasks)", "for (name, comp, srgb), t in zip(TEXTURES, tasks):", '    for path in t.get_editor_property("imported_object_paths"):', "        tex = unreal.EditorAssetLibrary.load_asset(path)", "        if not isinstance(tex, unreal.Texture2D):", "            continue", '        tex.set_editor_property("compression_settings", getattr(unreal.TextureCompressionSettings, comp))', '        tex.set_editor_property("srgb", srgb)', '        tex.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_EFFECTS)', "        unreal.EditorAssetLibrary.save_asset(path)", "        IMPORTED[name] = tex", "", "# Nanite is on by default for an imported mesh, and it cannot draw a translucent or additive material", "for t in mesh_tasks:", '    for path in t.get_editor_property("imported_object_paths"):', "        mesh = unreal.EditorAssetLibrary.load_asset(path)", "        if not isinstance(mesh, unreal.StaticMesh):", "            continue", "        try:", '            nanite = mesh.get_editor_property("nanite_settings")', '            nanite.set_editor_property("enabled", False)', "            unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem).set_nanite_settings(mesh, nanite, True)", "            unreal.EditorAssetLibrary.save_asset(path)", "        except Exception as x:", '            unreal.log_warning("VFX All-in-One: turn Nanite off by hand on " + path + " (" + str(x) + ")")', "", "MAT_DEST = DEST", ...AF.unreal.spriteMaterialDef()];
-    mats.forEach(m => { const gray = m.T.mode === "gray", flip = m.T.frames > 1; if (m.mesh) py.push(...meshMatPy({ mat: m.name, mi: m.mi, fn: m.name, layer: m.L.name, file: m.T.file, map: "IMPORTED", gray, add: m.add, flip, sweep: m.L.sweep, swap: m.L.swap, tile: m.L.tileU })); else py.push("", `# ---- ${m.name}: ${m.L.name}`, ...AF.unreal.spriteMaterialVars({ file: m.T.file, name: m.name, flip, gray, add: m.add, fade: m.fade }), "build_material()"); });
+    mats.forEach(m => { const gray = m.T.mode === "gray", flip = m.T.frames > 1; if (m.mesh) py.push(...meshMatPy({ mat: m.name, mi: m.mi, fn: m.name, layer: m.L.name, file: m.T.file, map: "IMPORTED", gray, add: m.add, flip, sweep: m.L.sweep, swap: m.L.swap, tile: m.L.tileU, rich: m.rich })); else py.push("", `# ---- ${m.name}: ${m.L.name}`, ...AF.unreal.spriteMaterialVars({ file: m.T.file, name: m.name, flip, gray, add: m.add, fade: m.fade }), "build_material()"); });
     if (litM) py.push(...litMatPy({ mat: litM.mat, mi: litM.mi, layers: litM.names.join(", ") }));
     py.push("", "if PROBLEMS:", `    unreal.log_warning("VFX All-in-One: ${base} imported in " + DEST + " with " + str(len(PROBLEMS)) + " problem(s): " + " | ".join(PROBLEMS))`, "else:", `    unreal.log("VFX All-in-One: ${base} ready in " + DEST)`, "");
-    const txt = [`${e.name} - Niagara values (VFX All-in-One)`, "", `1. Run ${base}_import_unreal.py in Unreal (Tools > Execute Python Script): textures, meshes and materials land in /Game/VFX/${base}.`, `2. Create a Niagara System NS_${base}, add one empty emitter per block below (${ls.length}), and type the values.`, `3. System: ${e.loop ? "Loop Behavior Infinite" : "Loop Behavior Once"}, Loop Duration ${n2(e.dur)} s. Units are centimeters, X forward, Y right, Z up.`, "Ranges (\"a to b\") = Random Range. Curves are (time, value) over the life of the particle (Normalized Age).", ...(([...meshes.values()].some(m => m.animated)) ? ["A mesh of this effect is animated: the FBX holds its first frame. For the animation, export that mesh alone as a VAT from the Mesh tab."] : []), ...(meshes.size ? ["Meshes: the script turns Nanite off (Nanite cannot draw a translucent or additive material)."] : []), "Dark smoke looks darker in Unreal than in the app: the tone mapper of Unreal crushes the blacks more. Raise the RGB of its Color module if it is too dark.", "Not generated by Unreal: module names can differ a little with your version.", "", "=".repeat(72), "", blocks.join("\r\n")].join("\r\n");
+    const txt = [`${e.name} - Niagara values (VFX All-in-One)`, "", `1. Run ${base}_import_unreal.py in Unreal (Tools > Execute Python Script): textures, meshes and materials land in /Game/VFX/${base}.`, `2. Create a Niagara System NS_${base}, add one empty emitter per block below (${ls.length}), and type the values.`, `3. System: ${e.loop ? "Loop Behavior Infinite" : "Loop Behavior Once"}, Loop Duration ${n2(e.dur)} s. Units are centimeters, X forward, Y right, Z up.`, "Ranges (\"a to b\") = Random Range. Curves are (time, value) over the life of the particle (Normalized Age).", ...(([...meshes.values()].some(m => m.animated)) ? ["A mesh of this effect is animated: the FBX holds its first frame. For the animation, export that mesh alone as a VAT from the Mesh tab."] : []), ...(meshes.size ? ["Meshes: the script turns Nanite off (Nanite cannot draw a translucent or additive material)."] : []), "Halos look weaker in Unreal than in the app: the Bloom of the app is stronger than the default one of Unreal. Raise Bloom Intensity in a Post Process Volume, or the RGB of the Color module.", ...(mats.some(m => m.rich && m.rich.dis) ? ["Dissolve: it is driven by a second Dynamic Material Parameters module with Parameter Index 1. Its colors and softness are parameters of the Material Instance."] : []), "Dark smoke looks darker in Unreal than in the app: the tone mapper of Unreal crushes the blacks more. Raise the RGB of its Color module if it is too dark.", "Not generated by Unreal: module names can differ a little with your version.", "", "=".repeat(72), "", blocks.join("\r\n")].join("\r\n");
     files.push({ name: `${base}/${base}_import_unreal.py`, data: enc.encode(py.join("\r\n")) }, { name: `${base}/${base}_Niagara.txt`, data: enc.encode(txt) });
     return { name: `FX_${base}.zip`, blob: await AF.unreal.zip(files), files: files.map(f => f.name), mats };
   }

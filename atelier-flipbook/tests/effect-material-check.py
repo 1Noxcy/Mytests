@@ -24,7 +24,7 @@ for n in ["MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", 
           "MaterialExpressionNamedRerouteUsage", "MaterialExpressionScalarParameter", "MaterialExpressionParticleColor", "MaterialExpressionMultiply",
           "MaterialExpressionDynamicParameter", "MaterialExpressionSubtract", "MaterialExpressionDivide", "MaterialExpressionSaturate",
           "MaterialExpressionLinearInterpolate", "MaterialExpressionTextureCoordinate", "MaterialExpressionConstant2Vector", "MaterialExpressionConstant", "MaterialExpressionAppendVector",
-          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade"]:
+          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade", "MaterialExpressionVectorParameter"]:
     setattr(u, n, mk(n))
 class Enum:
     def __getattr__(self, k): return k
@@ -48,6 +48,7 @@ class Tools:
     def create_asset(self, name, dest, cls, f):
         a = cls(dest + "/" + name); assets[dest + "/" + name] = a; return a
 u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=lambda: Tools())
+u.LinearColor = lambda *a: a
 u.EditorAssetLibrary = types.SimpleNamespace(load_asset=lambda p: assets[p], save_asset=lambda p: True, does_asset_exist=lambda p: p in assets)
 def create_expr(mat, cls, x, y):
     e = cls(); e.x, e.y, e.mat = x, y, mat; nodes.append(e); return e
