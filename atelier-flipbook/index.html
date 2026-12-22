@@ -1,5 +1,13 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>VFX All-in-One</title>
+<script>/* v114: phone layout. <html> gets .phone on a small screen, and .land when it lies on its side (wide and low).
+   Width decides, not the orientation: the on-screen keyboard makes a portrait screen "landscape" and must not rebuild the page. */
+(function () { const H = document.documentElement, small = matchMedia("(max-width: 900px), (pointer: coarse) and (max-height: 500px)"), land = matchMedia("(min-width: 560px) and (max-height: 500px)");
+  const AF = window.AF = window.AF || {};
+  AF.phone = () => small.matches ? (land.matches ? "land" : "port") : "";
+  const set = () => { H.classList.toggle("phone", small.matches); H.classList.toggle("land", AF.phone() === "land"); if (AF.dock) AF.dock.phone(AF.phone()); };
+  small.addEventListener("change", set); land.addEventListener("change", set); set();
+})();</script>
 <script>/* accent colour for canvas drawings (CSS uses var(--accent)) */
 (function () { const AF = window.AF = window.AF || {};
   AF.ACC_RGB = [214, 179, 112];   // gold accent, same in every workspace
@@ -757,6 +765,64 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 .wco .st-top { padding-top: 14px; }
 @media (max-width: 900px) { .statusbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ===================== v114: phone ===================== */
+/* One screen, no page scroll: top bar, preview, one panel at a time, playback, workspaces at the bottom. */
+html.phone, html.phone body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+html.phone .app, html.phone .app.docked { height: 100%; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto; gap: 6px; padding: 4px 6px 6px; }
+.phmore, .tl-more { display: none; }
+html.phone .btn.phmore, html.phone .btn.tl-more { display: inline-flex; }
+html.phone .topbar { grid-row: 1; flex-wrap: nowrap; min-height: 44px; gap: 6px; }
+html.phone .brand-name, html.phone #histBtn, html.phone #newProj, html.phone #saveProj, html.phone .topbar label[for=openProj], html.phone #libBtn { display: none; }
+html.phone .topbar > .tb-group { flex: 1; min-width: 0; } html.phone #preset { flex: 1; width: 100%; max-width: none; height: 38px; }
+html.phone .topbar > .spacer { display: none; } html.phone .app.fx-on .topbar > .spacer { display: block; } html.phone .app.fx-on .topbar > .tb-group { display: none; }
+html.phone .tb-actions { flex: none; flex-wrap: nowrap; } html.phone .topbar .btn { height: 38px; } html.phone .topbar .btn.icon { width: 38px; }
+html.phone .phmore { position: relative; } html.phone .phmore.dirty::after { content: ""; position: absolute; top: 7px; right: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.phmenu { position: fixed; z-index: 75; right: 8px; top: 52px; width: min(270px, calc(100vw - 16px)); max-height: calc(100% - 60px); overflow: auto; padding: 6px; border-radius: 16px; background: rgba(18,18,20,.98); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 60px -20px #000; animation: daPop .18s var(--ease); }
+.phmenu button { display: block; width: 100%; padding: 12px 14px; border: 0; border-radius: 10px; background: none; color: var(--fg); font: 500 14px var(--ui); text-align: left; cursor: pointer; } .phmenu button:active { background: rgba(255,255,255,.08); } .phmenu hr { height: 1px; margin: 4px 10px; border: 0; background: rgba(255,255,255,.08); }
+/* workspaces: a bar at the bottom */
+html.phone .rail { grid-row: 3; grid-column: 1; flex-direction: row; gap: 0; padding: 3px; } html.phone .rail .tabs3 { flex: 4; flex-direction: row; gap: 0; min-width: 0; }
+html.phone .rail button { flex: 1 1 0; min-width: 0; padding: 7px 0 6px; gap: 3px; font-size: 10.5px; } html.phone .rail .tabs3 button[aria-selected=true] { background: rgba(255,255,255,.08); }
+html.phone .rail .ink, html.phone .rail .sep, html.phone .rail .grow, html.phone .rail .linkg, html.phone #railGuide, html.phone .rail [data-rail=helpBtn] { display: none; }
+/* panels */
+html.phone .dockarea { grid-column: 1; grid-row: 2; }
+html.phone .dtabbar { height: 38px; overflow-x: auto; scrollbar-width: none; } html.phone .dtabbar::-webkit-scrollbar { display: none; } html.phone .dtab { flex: none; padding-left: 13px; padding-right: 13px; cursor: pointer; touch-action: pan-x; }
+html.phone .dstack.compact > .dtabbar { display: none; }
+html.phone .dgut { touch-action: none; } html.phone .dgut::before { content: ""; position: absolute; inset: -8px; z-index: 9; }
+html.phone .graphwrap { height: auto; } html.phone .dbody > .drawer { height: auto; } html.phone .mesh-stage { height: auto; }
+html.phone .dbody > .docbar { align-content: flex-start; gap: 10px; padding: 14px 12px; } html.phone .dbody > .docbar .tb-group { flex: 1 1 100%; padding: 0; } html.phone .dbody > .docbar .tb-label { display: block; flex: 0 0 92px; } html.phone .dbody > .docbar select, html.phone .dbody > .docbar #mode, html.phone .dbody > .docbar #quality { flex: 1; height: 38px; max-width: none; }
+html.phone .dbody > .xcard { grid-template-columns: 1fr 1fr auto; align-content: start; gap: 10px; padding: 14px 12px; } html.phone .xcard .xc-t { grid-column: 1 / -1; } html.phone .xcard button.xc-ue, html.phone .xcard button.xc-f { height: 44px; justify-content: center; white-space: nowrap; } html.phone .xcard .xc-m { width: 44px; height: 44px; } html.phone .vchk { height: 40px; margin: 0; }
+/* playback: one row, the rest behind the button at its end */
+html.phone .dbody > .timeline { flex-wrap: wrap; padding: 6px 10px 9px; } html.phone .dbody > .timeline > *, html.phone .dbody > .timeline .tl-wrap { order: 0 !important; } html.phone .dbody > .timeline .tl-break { display: block; order: 2 !important; }
+html.phone .dbody > .timeline > .tr, html.phone .dbody > .timeline > #meshTl, html.phone .dbody > .timeline > #fpsLabel, html.phone .dbody > .timeline > #fps, html.phone .dbody > .timeline > #speed { order: 3 !important; }
+html.phone .timeline:not(.open) > .tr, html.phone .timeline:not(.open) > #meshTl, html.phone .timeline:not(.open) > #fpsLabel, html.phone .timeline:not(.open) > #fps, html.phone .timeline:not(.open) > #speed, html.phone .timeline:not(.open) > .tl-break { display: none; }
+html.phone .dbody > .timeline > #frameIn, html.phone .dbody > .timeline > .fcount.of, html.phone .dbody > .timeline > .tl-more { order: 1 !important; } html.phone .dbody > .timeline > .fcount.of { margin: 0; } html.phone .dbody > .timeline #frameIn { width: 46px; } html.phone .dbody > .timeline .tr { width: 34px; height: 34px; } html.phone .timeline .tl-more { width: 34px; height: 34px; } html.phone .timeline.open .tl-more { color: var(--gold-hi); }
+html.phone .tl-rng { bottom: -10px; height: 12px; } html.phone .tl-rng b::after { content: ""; position: absolute; inset: -8px; }
+/* preview: one header row, tools in the empty margins on both sides of the image */
+html.phone .stage { padding: 2px 6px 4px; } html.phone .dbody > .view > .vh { flex-wrap: nowrap; padding: 6px 10px 4px; gap: 6px; } html.phone #pvInfo, html.phone .dbody > .view > .vh > b { display: none; } html.phone .dbody > .view > .vh > .spacer { flex: 1 1 0; }
+html.phone .stage .stools, html.phone .stage .chbar { max-height: calc(100% - 10px); overflow-y: auto; scrollbar-width: none; } html.phone .stage .stools { left: 6px; top: 6px; flex-direction: column; align-items: flex-start; } html.phone .stage .stools .pill { padding: 5px 9px; }
+html.phone .stage .chbar { right: 6px; top: 6px; flex-direction: column; opacity: 1; border-radius: 14px; } html.phone .stage .chbar button { height: 26px; line-height: 26px; }
+/* graph */
+html.phone .gtools { left: 8px; right: 8px; top: 8px; transform: none; overflow-x: auto; scrollbar-width: none; justify-content: flex-start; width: max-content; max-width: calc(100% - 16px); } html.phone .gtools::-webkit-scrollbar { display: none; } html.phone .gtools .btn { flex: none; min-height: 34px; } html.phone .gtools #helpBtn { display: none; }
+html.phone .ghint { left: 8px; right: 8px; bottom: 6px; transform: none; max-width: none; padding: 4px 10px; font-size: 10.5px; text-align: center; color: var(--muted); background: rgba(12,12,14,.86); } html.phone .gzoom { display: none; }
+html.phone .pin::after { inset: -11px -18px; } html.phone .nbar button { width: 38px; height: 36px; }
+html.phone .assets, html.phone .graphwrap .quick { left: 6px; right: 6px; width: auto; } html.phone .assets { top: 6px; bottom: 6px; z-index: 12; } html.phone .assets .aseg button { padding: 8px 12px; } html.phone .assets .aq { height: 38px; flex: none; } html.phone .anode { min-height: 40px; cursor: pointer; } html.phone .agrid.ex { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+html.phone .search { position: fixed; left: 8px !important; right: 8px; top: 8px !important; width: auto; max-height: min(520px, calc(100% - 16px)); z-index: 76; background: rgba(18,18,20,.98); } html.phone .search input { font-size: 16px; } html.phone .search .foot { display: none; }
+html.phone .assets .aq { background: rgba(255,255,255,.05); border: 1px solid var(--line-2); padding: 0 12px; } html.phone .cmenu { max-height: calc(100% - 16px); overflow: auto; }
+html.phone .search li.it, html.phone .cmenu button { min-height: 38px; } html.phone .mmap { width: 130px; height: 84px; right: 8px; bottom: 26px; }
+/* windows */
+html.phone .modal { padding: 8px; } html.phone .modal .box { max-height: 100%; padding: 14px; } html.phone .modal .box.lib { height: 100%; } html.phone .lib .lgrid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; } html.phone .lib .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } html.phone .lib .chip { flex: none; padding: 8px 13px; } html.phone .lib .lfav { opacity: 1; }
+html.phone .guide .gwrap { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,34%) minmax(0,1fr); } html.phone .guide .gset { grid-template-columns: minmax(90px, 34%) 1fr; }
+html.phone .histp, html.phone .vpop { left: 8px !important; right: 8px !important; top: 52px !important; bottom: auto !important; width: auto; max-height: calc(100% - 60px); }
+html.phone .sgbar { left: 8px; right: 8px; transform: none; max-width: none; top: 56px; } html.phone .sgbar button { min-height: 34px; flex: none; }
+html.phone .keys kbd { align-self: start; white-space: normal; } html.phone .keys { grid-template-columns: minmax(0, 38%) 1fr; }
+html.phone .tbub { width: min(320px, calc(100vw - 20px)); }
+html.phone .st-card { min-height: 230px; } html.phone .st-key { display: none; } html.phone .st-card::after { background: linear-gradient(180deg, transparent 15%, rgba(0,0,0,.72) 52%, rgba(0,0,0,.97)); } html.phone .st-card .st-go { opacity: 1; transform: none; } html.phone .st-card .st-txt { padding: 0 20px 20px; }
+/* on-screen keyboard open: only the preview and the panel being edited stay */
+@media (max-height: 480px) { html.phone:not(.land) .rail, html.phone:not(.land) .dstack.compact, html.phone:not(.land) .dgut:has(+ .compact) { display: none; } html.phone:not(.land) .app { grid-template-rows: auto minmax(0,1fr) !important; } }
+/* lying on its side: workspaces on the left, preview next to the panel */
+html.phone.land .app, html.phone.land .app.docked { grid-template-columns: 58px minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 4px 6px; }
+html.phone.land .topbar { grid-column: 1 / -1; } html.phone.land .rail { grid-row: 2; flex-direction: column; overflow-y: auto; scrollbar-width: none; } html.phone.land .rail .tabs3 { flex: none; flex-direction: column; } html.phone.land .rail button { flex: none; }
+html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height: 32px; }
 </style>
 
 <div class="app">
@@ -2343,13 +2409,16 @@ function applyView() {
   $("gzoom").textContent = `zoom ${Math.round(view.z * 100)} %`;
 }
 const toWorld = (cx, cy) => { const r = graph.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.z, y: (cy - r.top - view.y) / view.z }; };
+let fitLater = false;   // phone: the graph is behind another panel, frame it when it comes back
 function fitAll(onlySel) {
   const list = P.nodes.filter(n => !onlySel || sel.has(n.id)); if (!list.length) return;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   list.forEach(n => { const el = nodeEls.get(n.id); const h = el ? el.offsetHeight : 200; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + NODE_W(n)); y1 = Math.max(y1, n.y + h); });
-  const r = graph.getBoundingClientRect(), pad = 60, drawerW = 0;   // v108: the inspector is docked, the graph is already narrower
-  const z = Math.max(0.2, Math.min(1.2, Math.min((r.width - drawerW - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0))));
-  view.z = z; view.x = pad + ((r.width - drawerW - pad * 2) - (x1 - x0) * z) / 2 - x0 * z; view.y = pad + ((r.height - pad * 2) - (y1 - y0) * z) / 2 - y0 * z;
+  const r = graph.getBoundingClientRect(), pad = AF.phone() ? 24 : 60, drawerW = 0;   // v108: the inspector is docked, the graph is already narrower
+  if (!r.width && AF.phone()) { fitLater = true; return; }
+  const top = AF.phone() ? 62 : pad, padV = top + pad;   // phone: below the floating tool bar
+  const z = Math.max(0.2, Math.min(1.2, Math.min((r.width - drawerW - pad * 2) / (x1 - x0), (r.height - padV) / (y1 - y0))));
+  view.z = z; view.x = pad + ((r.width - drawerW - pad * 2) - (x1 - x0) * z) / 2 - x0 * z; view.y = top + ((r.height - padV) - (y1 - y0) * z) / 2 - y0 * z;
   applyView();
 }
 
@@ -2455,7 +2524,7 @@ function updateHint() {
   const out = outputNode(); const linked = inSub() || (out && (linkTo(out.id, "value") || linkTo(out.id, "rgba")));
   const touch = coarse.matches;
   $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${outTitle()}” to see it.`
-    : touch ? "+ Node: add · Drag a pin: connect · Tap a node: edit · Drag: pan · Pinch: zoom"
+    : touch ? "Drag a pin: connect or unplug · Tap a node: settings · Pinch: zoom"
     : P.kind === "mesh" ? "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it in 3D · Wheel: zoom · Right-drag: pan"
     : "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan";
 }
@@ -2507,7 +2576,7 @@ graph.addEventListener("pointerdown", e => {
   if (pinEl) {
     const n = node(+nodeEl.dataset.id), side = pinEl.dataset.side, name = pinEl.dataset.pin;
     if (e.altKey) { beginEdit(); const gone = P.links.filter(l => side === "in" ? (l.to === n.id && l.ti === name) : (l.from === n.id && l.fo === name)); P.links = P.links.filter(l => !gone.includes(l)); structChanged(gone.map(l => l.to)); return; }
-    if (side === "in" && (e.ctrlKey || e.metaKey)) { const l = linkTo(n.id, name); if (l) { beginEdit(); P.links = P.links.filter(x => x !== l); drag = { kind: "wire", fromSide: "out", node: l.from, pin: l.fo, t: outType(node(l.from), l.fo), pushed: true, freed: n.id }; renderNodes(); updateTemp(w, e); return; } }
+    if (side === "in" && (e.ctrlKey || e.metaKey || e.pointerType === "touch")) { const l = linkTo(n.id, name); if (l) { beginEdit(); P.links = P.links.filter(x => x !== l); drag = { kind: "wire", fromSide: "out", node: l.from, pin: l.fo, t: outType(node(l.from), l.fo), pushed: true, freed: n.id }; renderNodes(); updateTemp(w, e); return; } }
     const t = side === "in" ? DEFS[n.type].inputs.find(i => i.n === name).t : outType(n, name);
     drag = { kind: "wire", fromSide: side, node: n.id, pin: name, t };
     updateTemp(w, e); return;
@@ -2667,7 +2736,8 @@ function openSearch(cx, cy, wire) {
   box.style.left = Math.max(8, x) + "px"; box.style.top = Math.max(8, y) + "px";
   searchState = { at: toWorld(cx, cy), wire, idx: 0, items: [] };
   $("searchCtx").textContent = wire ? (wire.fromSide === "out" ? "The new node will be connected to this wire." : "The new node will feed this input.") : "";
-  $("searchIn").value = ""; filterSearch(); $("searchIn").focus(); setTimeout(() => { if (!box.hidden) $("searchIn").focus(); }, 0);   // focus now: fast typing right after the click is not lost
+  $("searchIn").value = ""; filterSearch(); if (AF.phone()) return;   // phone: browse the list first, the keyboard comes when the field is tapped
+  $("searchIn").focus(); setTimeout(() => { if (!box.hidden) $("searchIn").focus(); }, 0);   // focus now: fast typing right after the click is not lost
 }
 function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
 /* Unreal habits in the node search (v104): "*" = Multiply, "/" = Divide, "-" = Subtract, "+" = Add, "^" = Power, "1-" = OneMinus,
@@ -3271,11 +3341,10 @@ function bgFill(ctx, w, h, force) {
   if (!pat) { const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d"); x.fillStyle = "#29292e"; x.fillRect(0, 0, 24, 24); x.fillStyle = "#181b25"; x.fillRect(0, 0, 12, 12); x.fillRect(12, 12, 12, 12); pat = ctx.createPattern(c, "repeat"); patterns.set(ctx, pat); }
   ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
 }
-const narrow = window.matchMedia("(max-width: 900px)");
 function fitCanvas(c, aw, ah) {
   const st = c.parentElement, dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const sw = Math.max(60, st.clientWidth - 24), shh = narrow.matches ? Math.min(420, sw) * ah / aw : Math.max(60, st.clientHeight - 12);
-  const k = Math.min(sw / aw, shh / ah, narrow.matches ? 420 / Math.max(aw, ah) : Infinity);
+  const sw = Math.max(60, st.clientWidth - 24), shh = Math.max(60, st.clientHeight - (AF.phone() ? 6 : 12));   // v114: the panels have a fixed height on a phone too
+  const k = Math.min(sw / aw, shh / ah);
   const cw = Math.floor(aw * k), chh = Math.floor(ah * k);
   if (c.style.width !== cw + "px") { c.style.width = cw + "px"; c.style.height = chh + "px"; }
   const w = Math.max(32, Math.round(cw * dpr)), h = Math.max(32, Math.round(chh * dpr));
@@ -3578,7 +3647,7 @@ function openGuide(type) {
   m.onkeydown = e => { if (e.key === "Escape") m.remove(); };
   m.querySelector("[data-x]").onclick = () => m.remove(); m.onclick = e => { if (e.target === m) m.remove(); };
   drawList(); drawDet(); document.body.appendChild(m);
-  requestAnimationFrame(() => { qi.focus(); const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "center" }); });
+  requestAnimationFrame(() => { if (!AF.phone()) qi.focus(); const on = list.querySelector(".on"); if (on) on.scrollIntoView({ block: "center" }); });
 }
 $("railGuide").onclick = () => openGuide(null);
 $("dHelp").onclick = () => { const n = sel.size === 1 ? node([...sel][0]) : null; openGuide(n ? n.type : null); };
@@ -4014,7 +4083,7 @@ function showStart(fromUser) {
   m.innerHTML = `<div class="st-wbar" aria-hidden="true"></div><div class="st-top"><div class="st-brand">${MARK}<div>VFX All-in-One</div></div><span class="sp"></span>
     ${fromUser ? `<button class="st-link main" data-go="continue" title="Esc">← Back to my project</button>` : hadSaved ? `<button class="st-link main" data-go="continue">Continue last project</button>` : ""}
     <label class="st-link" for="startOpen" tabindex="0">Open a project file…</label><input type="file" id="startOpen" accept=".json,application/json" hidden></div>
-  <div class="st-head"><span class="st-eyebrow">Built for Unreal Engine</span><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the bar on the left.</p></div>
+  <div class="st-head"><span class="st-eyebrow">Built for Unreal Engine</span><h1>What are we <span>making</span> today?</h1><p>Pick a workspace. You can switch any time from the bar ${AF.phone() === "port" ? "at the bottom" : "on the left"}.</p></div>
   <div class="st-cards">${CARDS.map((c, i) => `<button class="st-card" data-go="${c.go}" ${c.go === "mesh" && !AF.meshView ? "disabled" : ""}><canvas aria-hidden="true"></canvas>
     <span class="st-k"><i></i>${c.k}</span><kbd class="st-key">${i + 1}</kbd>
     <span class="st-txt"><b>${c.name}</b><span class="st-d">${c.d}</span><span class="st-go">Start ${c.go === "fx" ? "an" : "a"} ${c.name.toLowerCase()} ${ARROW}</span></span></button>`).join("")}</div>
@@ -4232,7 +4301,7 @@ try { AF.meshView && AF.meshView.mount && AF.meshView.mount(AF.app); } catch (e)
 try { AF.effect && AF.effect.mount(AF.app, FXHOST); } catch (e) { console.error("effect", e); }
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart();
-window.__atelier = { get P() { return P; }, sheetPNG, exportAt, flushSheet, genSource, fitAll, get version() { return version; }, cellStatus: () => cellVer.filter(v => v === version).length, progCount: () => M.cache.size, thumbProgCount: () => T ? T.cache.size : 0 };
+window.__atelier = { get P() { return P; }, get view() { return view; }, applyView: () => applyView(), sheetPNG, exportAt, flushSheet, genSource, fitAll, get version() { return version; }, cellStatus: () => cellVer.filter(v => v === version).length, progCount: () => M.cache.size, thumbProgCount: () => T ? T.cache.size : 0 };
 requestAnimationFrame(tick);
 
 /* ---------- resizable graph / result column ---------- */
@@ -4434,7 +4503,7 @@ const UI8 = {};
   /* ---------- 2. Assets panel ---------- */
   const ap = document.createElement("div"); ap.className = "assets card"; ap.hidden = true; ap.setAttribute("aria-label", "Assets");
   ap.innerHTML = `<div class="ah"><b>Assets</b><div class="aseg" role="tablist"><button data-as="nodes" aria-selected="true">Nodes</button><button data-as="ex" aria-selected="false">Examples</button></div><button class="btn icon" data-ax aria-label="Close" data-tip="Close (Shift+A)">×</button></div>
-    <input type="search" class="aq" placeholder="Search…" aria-label="Search the assets" autocomplete="off"><div class="al"></div><p class="af hint">Drag a card into the graph${coarse.matches ? "" : ", or double-click it"}.</p>`;
+    <input type="search" class="aq" placeholder="Search…" aria-label="Search the assets" autocomplete="off"><div class="al"></div><p class="af hint">${coarse.matches ? "Tap a card to add it" : "Drag a card into the graph, or double-click it"}.</p>`;
   gw.appendChild(ap);
   let atab = "nodes", aq = "";
   const nodeTypes = () => Object.entries(DEFS).filter(([t, d]) => !d.isOutput && d.domain === P.kind && t !== "reroute");
@@ -4453,6 +4522,7 @@ const UI8 = {};
     beginEdit(); const n = addNode(t, w.x - 80, w.y - 30); if (n && n.id != null) { sel = new Set([n.id]); } structChanged(); };
   ap.addEventListener("dragstart", e => { const a = e.target.closest("[data-t],[data-k]"); if (!a) return; e.dataTransfer.setData("text/x-vfx-asset", a.dataset.t ? "n:" + a.dataset.t : "e:" + a.dataset.k); e.dataTransfer.effectAllowed = "copy"; });
   ap.addEventListener("dblclick", e => { const a = e.target.closest("[data-t],[data-k]"); if (!a) return; if (a.dataset.t) addAt(a.dataset.t); else libLoadKey(a.dataset.k); });
+  ap.addEventListener("click", e => { if (!coarse.matches) return; const a = e.target.closest("[data-t],[data-k]"); if (!a) return; if (a.dataset.t) addAt(a.dataset.t); else libLoadKey(a.dataset.k); if (AF.phone()) toggleAssets(false); });   // a finger cannot drag a card
   graph.addEventListener("dragover", e => { if ([...e.dataTransfer.types].includes("text/x-vfx-asset")) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
   graph.addEventListener("drop", e => { const v = e.dataTransfer.getData("text/x-vfx-asset"); if (!v) return; e.preventDefault(); if (v.startsWith("n:")) addAt(v.slice(2), e.clientX, e.clientY); else libLoadKey(v.slice(2)); });
   ap.querySelector(".aseg").onclick = e => { const b = e.target.closest("[data-as]"); if (!b) return; atab = b.dataset.as; ap.querySelectorAll(".aseg button").forEach(x => x.setAttribute("aria-selected", String(x === b))); drawAssets(); };
@@ -4462,7 +4532,7 @@ const UI8 = {};
   const railA = document.createElement("button"); railA.type = "button"; railA.id = "railAssets"; railA.dataset.tip = "Assets: every node and example of this workspace as a card. Drag one into the graph (Shift+A).";
   railA.innerHTML = ICO('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><path d="M17 13.5v7M13.5 17h7"/>', 22) + "Assets";
   document.querySelector('.rail [data-rail="libBtn"]').before(railA);
-  function toggleAssets(on) { on = on == null ? ap.hidden : on; ap.hidden = !on; railA.setAttribute("aria-pressed", String(on)); gw.classList.toggle("assets-open", on); if (on) { drawAssets(); ap.querySelector(".aq").focus({ preventScroll: true }); } }
+  function toggleAssets(on) { on = on == null ? ap.hidden : on; ap.hidden = !on; railA.setAttribute("aria-pressed", String(on)); gw.classList.toggle("assets-open", on); if (on) { if (AF.phone()) DOCK.show("graph"); drawAssets(); if (!coarse.matches) ap.querySelector(".aq").focus({ preventScroll: true }); } }
   railA.onclick = () => toggleAssets();
   UI8.assets = toggleAssets; UI8.assetsRefresh = () => { if (!ap.hidden) drawAssets(); };
   document.querySelectorAll(".tabs3 [data-tab]").forEach(t => t.addEventListener("click", () => setTimeout(UI8.assetsRefresh, 50)));
@@ -4679,7 +4749,11 @@ const DOCK = {};
   const valid = t => { try { const a = ids(t).sort(), b = Object.keys(PANELS).sort(); return a.length === b.length && a.every((x, i) => x === b[i]); } catch (e) { return false; } };
   let tree = null; try { tree = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (!tree || !valid(tree)) tree = DEF();
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tree)); } catch (e) {} };
+  /* v114: on a phone the panels have their own fixed layout (preview / one panel at a time / playback). The desktop layout is kept aside, never overwritten. */
+  const PHONE = m => { const V = { s: ["result", "sheet", "v3d", "uv"], w: 46 }, W = { s: ["graph", "insp", "out", "export"], w: 54 }, T = { s: ["time"], w: 1 };
+    return m === "land" ? { d: "row", c: [{ d: "col", w: 42, c: [V, T] }, W] } : { d: "col", c: [V, W, T] }; };
+  let mode = "", desk = tree;
+  const save = () => { if (mode) return; try { localStorage.setItem(KEY, JSON.stringify(tree)); } catch (e) {} };
   function clean(t) {   // drop empty stacks, merge single-child splits and same-direction nesting
     if (t.s) return t.s.length ? t : null;
     t.c = t.c.map(clean).filter(Boolean);
@@ -4710,6 +4784,7 @@ const DOCK = {};
         const bar = document.createElement("div"); bar.className = "dtabbar";
         vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t;
           b.dataset.tip = "Drag this tab to move the panel: onto another panel's middle to stack it there, onto its edge to put it beside it. Right-click: reset the layout."; bar.appendChild(b); });
+        if (mode) bar.querySelectorAll(".dtab").forEach(b => { delete b.dataset.tip; });
         const body = document.createElement("div"); body.className = "dbody";
         const el = PANELS[t.a].el(); if (el) body.appendChild(el);
         st.append(bar, body); return st;
@@ -4723,10 +4798,14 @@ const DOCK = {};
       return sp;
     };
     const top = build(tree, null); if (top) { top.style.flex = "1 1 0"; root.appendChild(top); }
-    requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize")); });   // canvases moved: draw them again
+    requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize"));   // canvases moved: draw them again
+      if (fitLater && graph.clientWidth) { fitLater = false; fitAll(false); } });
   }
   DOCK.refresh = () => { const s = Object.keys(PANELS).map(avail).join(""); if (s !== sig) { sig = s; render(); } };
-  DOCK.reset = () => { tree = DEF(); save(); sig = ""; DOCK.refresh(); toast("Layout reset"); };
+  DOCK.show = id => { const f = findStack(tree, id); if (!f || f.st.a === id || !avail(id)) return; f.st.a = id; sig = ""; DOCK.refresh(); };
+  DOCK.phone = m => { if (m === mode) return; if (!mode) desk = tree; const keep = mode && m ? ids(tree).filter(id => (findStack(tree, id) || {}).st.a === id) : [];
+    mode = m; tree = m ? PHONE(m) : desk; keep.forEach(id => { findStack(tree, id).st.a = id; }); fitLater = true; sig = ""; DOCK.refresh(); };
+  DOCK.reset = () => { tree = mode ? PHONE(mode) : DEF(); save(); sig = ""; DOCK.refresh(); toast("Layout reset"); };
   /* ---- gutters: resize two neighbours ---- */
   root.addEventListener("pointerdown", e => {
     const g = e.target.closest(".dgut"); if (!g) return; e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add("on");
@@ -4740,9 +4819,9 @@ const DOCK = {};
   });
   root.addEventListener("dblclick", e => { const g = e.target.closest(".dgut"); if (!g || g._a.el.dataset.compact || g._b.el.dataset.compact) return; const s = ((g._a.k.w || 1) + (g._b.k.w || 1)) / 2; g._a.k.w = g._b.k.w = s; save(); sig = ""; DOCK.refresh(); });
   /* ---- tabs: click = show, drag = move ---- */
-  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (confirm("Reset the panel layout to the default one?")) DOCK.reset(); });
+  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (mode) return; if (confirm("Reset the panel layout to the default one?")) DOCK.reset(); });
   root.addEventListener("pointerdown", e => {
-    const tab = e.target.closest(".dtab"); if (!tab || e.button !== 0) return;
+    const tab = e.target.closest(".dtab"); if (!tab || e.button !== 0 || mode) return;
     const id = tab.dataset.p, x0 = e.clientX, y0 = e.clientY; let drag = false, drop = null;
     const zone = (cx, cy) => {
       const rr = root.getBoundingClientRect(), E = 28;
@@ -4773,6 +4852,7 @@ const DOCK = {};
     };
     window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
   });
+  root.addEventListener("click", e => { const tab = mode && e.target.closest(".dtab"); if (tab) DOCK.show(tab.dataset.p); });   // phone: a tap shows the panel, a swipe scrolls the tabs
   function move(id, target, side) {
     const f = findStack(tree, id); if (!f) return;
     if (target === f.st && side === "center") return;
@@ -4797,7 +4877,21 @@ const DOCK = {};
   DOCK.move = (id, targetId, side) => { const t = targetId ? (findStack(tree, targetId) || {}).st : null; move(id, t, side); };
   DOCK.tree = () => JSON.parse(JSON.stringify(tree));
   AF.dock = DOCK;
-  DOCK.refresh();
+  DOCK.phone(AF.phone()); DOCK.refresh();
+  /* phone: tapping a node opens its settings (moving it, or adding one, stays on the graph) */
+  let tap = null, tapT = 0;
+  graph.addEventListener("pointerdown", e => { clearTimeout(tapT); const n = e.target.closest(".node"); tap = mode && e.isPrimary && n && !e.target.closest(".pin, button, input, select, textarea, a") ? { x: e.clientX, y: e.clientY, t: e.timeStamp } : null; }, true);
+  graph.addEventListener("pointerup", e => { const t = tap; tap = null; if (!t || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8 || e.timeStamp - t.t > 450) return; tapT = setTimeout(() => { DOCK.refresh(); DOCK.show("insp"); }, 260); }, true);   // short wait: a double tap opens a subgraph or previews the node instead
+  /* phone: what does not fit in the top bar and the rail */
+  const more = document.createElement("button"); more.type = "button"; more.className = "btn icon phmore"; more.setAttribute("aria-label", "More"); more.setAttribute("aria-haspopup", "menu"); more.textContent = "⋯"; q(".tb-actions").appendChild(more);
+  const menu = document.createElement("div"); menu.className = "phmenu"; menu.hidden = true; document.body.appendChild(menu);
+  const ITEMS = () => [["New…", "newProj"], ["Save", "saveProj"], ["Open…", "openProj"], 0, ["History", "histBtn"], ...(AF.effect && AF.effect.on ? [] : [["Nodes guide", "railGuide"], ...(P.kind === "mesh" ? [] : [[P.split ? "Link Flipbook and Texture graphs" : "Separate Flipbook and Texture graphs", "linkGraphs"]])]), ["Shortcuts", "helpBtn"]];
+  more.onclick = () => { if (!menu.hidden) { menu.hidden = true; return; } menu.innerHTML = ITEMS().map(i => i ? `<button type="button" data-for="${i[1]}">${i[0]}</button>` : "<hr>").join(""); menu.hidden = false; };
+  menu.onclick = e => { const b = e.target.closest("[data-for]"); if (!b) return; menu.hidden = true; e.stopPropagation(); $(b.dataset.for).click(); };
+  document.addEventListener("pointerdown", e => { if (!menu.hidden && !menu.contains(e.target) && !more.contains(e.target)) menu.hidden = true; }, true);
+  setInterval(() => { const sb = $("sbSave"); if (mode && sb) more.classList.toggle("dirty", sb.classList.contains("dirty")); }, 1000);
+  const tm = document.createElement("button"); tm.type = "button"; tm.className = "btn icon tl-more"; tm.setAttribute("aria-label", "More playback settings"); tm.setAttribute("aria-expanded", "false"); tm.textContent = "⋯"; q(".timeline").appendChild(tm);
+  tm.onclick = () => { const on = q(".timeline").classList.toggle("open"); tm.setAttribute("aria-expanded", String(on)); requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize")); }); };
 })();
 })();
 </script>

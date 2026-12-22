@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 113** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 114** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v114 : l'outil sur téléphone (22 décembre 2026)
+
+Sur un petit écran, les panneaux déplaçables gardaient leurs colonnes de PC et se chevauchaient. Le téléphone a maintenant sa propre disposition :
+
+- **En haut**, l'aperçu : onglets **Result / Sheet**, ou **3D view / UV layout** en Mesh. **En dessous**, un panneau à la fois : **Graph**, **Inspector**, **Output settings**, **Export**. Puis la lecture, et les espaces de travail tout en bas. Téléphone couché : l'aperçu passe à gauche du graphe.
+- **Toucher un nœud** ouvre ses réglages dans **Inspector**. Le toucher deux fois affiche son aperçu, ou ouvre un Subgraph. Le glisser le déplace.
+- **Débrancher un fil au doigt** : tirer depuis l'entrée branchée et lâcher dans le vide (il fallait Ctrl ou Alt avant).
+- **Assets** : toucher une carte ajoute le nœud (glisser une carte ne marche pas au doigt).
+- Bouton **⋯** en haut : New, Save, Open, History, Nodes guide, Shortcuts. Bouton **⋯** de la lecture : FPS, vitesse, image par image.
+- **Sur PC, rien ne change**, et la disposition des panneaux enregistrée sur PC n'est jamais modifiée par un petit écran. Une fenêtre de moins de 900 px de large prend aussi la disposition téléphone.
+
+- Vérifié dans Chromium : `tests/phone-check.js` (Pixel 7 debout et couché, écran de 360 × 600, tablette : rien ne se chevauche ni ne sort de l'écran ; gestes au doigt, fenêtres, clavier, rotation), `scripts/check.sh`, `tests/ui-v108.js`, `tests/subgraph-check.js`, `tests/v111-check.js`. Position des éléments de l'interface PC identique à la v113 (1600 × 900 et 1200 × 720).
+- **Pas encore testé** : un vrai téléphone (l'essai est une simulation), Safari sur iPhone, l'exe Windows 1.26.0. Les exports n'ont pas changé.
 
 ## Nouveautés v113 : dix nouveaux nœuds, dont les Subgraphs (22 décembre 2026)
 
