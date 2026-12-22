@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 119** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 120** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v120 : scripts d'import Unreal plus sûrs (22 décembre 2026)
+
+Rien ne change dans les images ni dans les meshs. Seuls les scripts et les notices exportés changent.
+
+- **Matériaux des meshs dans Effect** (`Sword slash` : `M_Soft_Glow_Mesh`, `M_Trail_Gradient_Mesh`) : ils ne compilaient pas dans UE 5.8.4, car le fil **Param1** du **Dynamic Parameter** n'était pas branché. Corrigé.
+- **Texture Packed avec un canal Erosion** : même défaut, trouvé en relisant le script. L'érosion n'était donc pas reliée à **Param1**, sans aucun message. Corrigé. (Déduit du même défaut, pas constaté dans Unreal.)
+- **Plus d'échec muet** : chaque fil est vérifié. S'il ne se branche pas, le script réessaie, puis l'écrit dans l'**Output Log**. À la fin, l'export d'un effet affiche « ready » seulement si tout est branché, sinon la liste des problèmes.
+- **Nanite** : Unreal l'active tout seul sur un mesh importé, or il ne dessine pas les matériaux translucides ou additifs. Le script d'un effet le désactive sur ses meshs. Pour un FBX exporté seul, désactive-le à la main.
+- **Notices Niagara** : pour **Sub UV Animation**, elles demandent maintenant de cocher **Use Start Frame** et **Use End Frame** (sinon End Frame reste à 63), et de passer **Define SubUV Setup Manually** sur **Manual** avec **Manual SubImage Size** (sinon l'animation peut rester sur la première image).
+
+- Vérifié avec un **faux** module `unreal`, qui refuse maintenant le nom **Param1** comme le vrai : les 9 effets prêts, un flipbook et la texture Packed, sans aucun avertissement.
+- Essayé dans UE 5.8.4 sur une copie du script : la correction de **Param1** fait compiler les 2 matériaux de `Sword slash`.
+- **Pas encore testé** : les fichiers sortis de la v120 dans Unreal, le déplacement de la texture par **Param1** à l'image, la désactivation de **Nanite** par le script, un vrai téléphone. L'exe Windows 1.31.0 est construit mais n'a pas été lancé ici.
 
 ## Nouveautés v119 : Mesh, Effect et Lightning plus légers (22 décembre 2026)
 
