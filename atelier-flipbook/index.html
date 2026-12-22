@@ -767,6 +767,33 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 .wco .st-top { padding-top: 14px; }
 @media (max-width: 900px) { .statusbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ===================== v116: room for the picture, ready-made layouts, no live blur ===================== */
+/* a blur over a graph that moves is computed again at every frame: darker plain backgrounds instead */
+.gtools, .gtools .btn, .ghint, .nbar, .assets, .mmap, .toast, .tip, .drawer, .search, .cmenu, .quick, .gfind, .modal, #vmaxBack, .stage .chbar, .mv-b, .fxseg { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.gtools { background: rgba(20,20,22,.95); } .ghint { background: rgba(16,16,18,.92); } .search, .cmenu, .quick, .gfind { background: rgba(20,20,22,.985); } .modal { background: rgba(0,0,0,.8); } #vmaxBack { background: rgba(0,0,0,.9); } .stage .chbar { background: rgba(16,16,18,.92); }
+/* one-line panels (Output settings, Timeline, Export): a small handle on the left instead of a whole tab row */
+.dstack.slim { flex-direction: row; } .dstack.slim > .dtabbar { height: auto; width: 20px; padding: 0; border: 0; border-right: 1px solid rgba(255,255,255,.05); }
+.dstack.slim > .dtabbar .dtab { width: 100%; padding: 0; border-radius: 0; font-size: 0; background: none; } .dstack.slim > .dtabbar .dtab::after { left: 6px; right: auto; top: 50%; bottom: auto; width: 7px; height: 16px; margin-top: -8px; border-radius: 0; background: radial-gradient(circle at 1.5px 1.5px, currentColor 1.1px, transparent 1.5px) 0 0 / 5px 5px; opacity: .6; } .dstack.slim > .dtabbar .dtab:hover::after { color: var(--gold); opacity: 1; }
+.dstack.slim > .dbody { flex: 1; } .dstack.slim .dbody > .timeline { padding: 6px 10px; } .dstack.slim .dbody > .docbar { padding: 6px 8px; } .dstack.slim .dbody > .xcard { padding: 6px 6px 6px 12px; }
+html:not(.phone) .dstack.slim #play { width: 32px; height: 32px; }
+/* the picture first: its tools show when the pointer is on it (or when one of them is on) */
+html:not(.phone) .dbody > .view > .vh { min-height: 34px; padding-top: 5px; padding-bottom: 3px; } html:not(.phone) .dbody > .view > .vh > #shTitle { display: none; } html:not(.phone) .dbody > .view > .stage { padding-top: 2px; }
+@media (hover: hover) { html:not(.phone) .stage .stools, html:not(.phone) .stage .chbar { opacity: 0; transition: opacity .15s; } html:not(.phone) .view:hover .stools, html:not(.phone) .view:hover .chbar, .stage .stools:focus-within, .stage .stools:has(.on), .stage .chbar:focus-within, .stage .chbar.on { opacity: 1 !important; } }
+html:not(.phone) .dbody > .view > .vf { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .gzoom { display: none; }
+@container (max-width: 460px) { html:not(.phone) .dbody > .view > .vh { flex-wrap: nowrap; } html:not(.phone) .dbody > .view > .vh > #pvInfo { display: none; } html:not(.phone) .dbody > .view > .vh > .spacer { flex: 1 1 0; } }
+@container (min-width: 500px) { .dstack.slim .dbody > .docbar { gap: 4px; } .dstack.slim .dbody > .docbar .tb-group { padding-left: 0; gap: 4px; } .dstack.slim .dbody > .docbar select { padding-left: 11px; padding-right: 24px; background-position-x: calc(100% - 9px); font-size: 12.5px; } }
+html:not(.phone) .dsplit.drow > .dstack:has(> .dbody > .drawer) { min-width: 268px; }   /* settings keep room for their sliders in a small window */
+/* how far the sheet is */
+.rprog { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 4; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, #c9a25e, #f3dfae); opacity: 0; transition: opacity .25s .1s; pointer-events: none; } .rprog.on { opacity: 1; }
+/* layouts */
+.laym { position: fixed; z-index: 75; width: 316px; max-height: 76vh; overflow: auto; padding: 10px; border-radius: 14px; background: rgba(16,16,18,.99); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 60px -20px #000; animation: daPop .18s var(--ease); }
+.laym h4 { margin: 4px 6px 8px; font: 600 11.5px var(--ui); color: var(--muted); } .laym .lg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.laym .lb { position: relative; display: grid; gap: 7px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); color: var(--fg); font: 500 12px var(--ui); text-align: left; cursor: pointer; } .laym .lb:hover, .laym .lb:focus-visible { border-color: rgba(214,179,112,.6); background: rgba(214,179,112,.07); } .laym .lb.on { border-color: var(--gold); }
+.laym .lb > span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 14px; }
+.laym .mini { display: flex; height: 62px; gap: 2px; pointer-events: none; } .laym .mini div { display: flex; gap: 2px; min-width: 0; min-height: 0; } .laym .mini .c { flex-direction: column; } .laym .mini i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.13); } .laym .mini i.r { background: linear-gradient(180deg, #f3dfae, #c9a25e); } .laym .mini i.s { background: rgba(214,179,112,.45); } .laym .mini i.k { flex: 0 0 5px !important; background: rgba(255,255,255,.07); }
+.laym .lx { position: absolute; right: 5px; bottom: 4px; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; } .laym .lx:hover { color: #ff8a80; background: rgba(255,255,255,.06); }
+.laym .ls { display: flex; gap: 6px; } .laym .ls input { flex: 1; min-width: 0; height: 32px; }
+html.phone #layBtn { display: none; }
 /* ===================== v114: phone ===================== */
 /* One screen, no page scroll: top bar, preview, one panel at a time, playback, workspaces at the bottom. */
 html.phone, html.phone body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -3567,7 +3594,10 @@ function drawViews() {
   if (isImg()) { $("fcount").textContent = `t ${P.stillT.toFixed(2)}`; if (fr.max !== "200") fr.max = 200; const v = Math.round(P.stillT * 200); if (+fr.value !== v) { fr.value = v; paintRange(fr); } }
   else { $("fcount").textContent = `${frame + 1} / ${frameCount()}`; if (+fr.max !== frameCount() - 1) fr.max = frameCount() - 1; if (+fr.value !== frame) { fr.value = frame; paintRange(fr); } }
 }
-let meshTlKey = "";
+let meshTlKey = "", progKey = "";
+const progBar = document.createElement("i"); progBar.className = "rprog"; pv.parentElement.appendChild(progBar);
+const cellsDone = () => cellVer.reduce((n, v) => n + (v === version), 0);
+function progress() { const n = cellVer.length, d = sheetDone ? n : cellsDone(), k = d + "/" + n; if (k === progKey) return; progKey = k; progBar.classList.toggle("on", !sheetDone && n > 1 && !dragging()); progBar.style.transform = `scaleX(${(d / n).toFixed(3)})`; }
 function tick(ts) {
   const dt = ts - lastTs; lastTs = ts;
   if (dt > 40) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
@@ -3592,7 +3622,7 @@ function tick(ts) {
     if (frontKey !== key) { const { W, H } = sheetDims(); if (front.width !== W || front.height !== H) { front.width = W; front.height = H; } else fctx.clearRect(0, 0, W, H); fctx.drawImage(glc, 0, 0); frontKey = key; }
   }
   if (infoVer !== version) { infoVer = version; updateInfo(); }
-  $("busy").classList.toggle("on", !sheetDone);
+  $("busy").classList.toggle("on", !sheetDone); progress();
   try { pumpThumbs(ts); } catch (e) { console.error(e); }
   GUARD.watch(ts, (sheetDone || !!outErr) && !mainPending);
   drawViews();
@@ -4603,11 +4633,11 @@ const UI8 = {};
     const now = performance.now(), dt = now - tLast; tLast = now; if (dt < 500) tAvg += (dt - tAvg) * 0.05;
     if (now - sbT < 250) return; sbT = now;
     const mesh = P.kind === "mesh", busy = !mesh && $("busy").classList.contains("on");
-    sb.classList.toggle("sb-busy", !!(busy || exporting)); $("sbState").textContent = exporting ? "Exporting…" : busy ? "Rendering…" : "Ready";
+    sb.classList.toggle("sb-busy", !!(busy || exporting)); $("sbState").textContent = exporting ? "Exporting…" : busy ? (cellVer.length > 1 ? `Rendering ${cellsDone()} / ${cellVer.length}` : "Rendering…") : "Ready";
     $("sbTime").textContent = `${tAvg.toFixed(1)} ms / frame`;
     if (mesh) { const m = $("meshInfo").textContent; $("sbSheet").textContent = m ? "Mesh · " + m : "Mesh"; $("xcInfo").textContent = (AF.meshView && $("meshInfo").textContent) || "FBX · VAT"; $("xcFileT").textContent = "File"; }
     else { const { W, H } = sheetDims(); $("sbSheet").textContent = isImg() ? `Texture ${W} × ${H}` : `Sheet ${W} × ${H} · ${GC()} × ${GR()}`; $("xcInfo").textContent = `${fileBase()} · ${W} × ${H}`; $("xcFileT").textContent = "PNG"; }
-    $("sbNodes").textContent = `${P.nodes.length} node${P.nodes.length > 1 ? "s" : ""}`;
+    $("sbNodes").textContent = `${P.nodes.length} node${P.nodes.length > 1 ? "s" : ""} · zoom ${Math.round(view.z * 100)} %`;
     if (lastDirty === true && !dirty) savedAt = Date.now(); lastDirty = dirty;
     $("sbSave").textContent = dirty ? "● Unsaved changes" : savedAt ? "Saved " + new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Saved"; $("sbSave").classList.toggle("dirty", dirty);
   };
@@ -4670,10 +4700,11 @@ const UI8 = {};
     const id = sel.size === 1 ? [...sel][0] : null, el = id != null ? nodeEls.get(id) : null, n = id != null ? node(id) : null;
     if (!el || !n || n.type === "reroute" || document.body.classList.contains("dragging")) { if (!mb.hidden) mb.hidden = true; mbKey = ""; return; }
     const r = el.getBoundingClientRect(), g = gw.getBoundingClientRect();
-    const x = Math.round(r.left - g.left + r.width / 2), y = Math.round(r.top - g.top - 8), k = x + "|" + y + "|" + id + "|" + previewId + "|" + !!n.bypass;
+    const x = Math.round(r.left - g.left + r.width / 2), up = Math.round(r.top - g.top - 8), low = Math.round(r.bottom - g.top + 8);
+    const below = up < 98 && low + 40 < g.height && !AF.phone(), y = below ? low : up, k = x + "|" + y + "|" + id + "|" + previewId + "|" + !!n.bypass;
     if (k === mbKey) return; mbKey = k;
     const out = y < 40 || x < 0 || x > g.width; mb.hidden = out; if (out) return;
-    mb.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    mb.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${below ? 0 : -100}%)`;   // v116: under the node when the tool bar is in the way
     mb.querySelector('[data-nb="pv"]').classList.toggle("on", previewId === id);
     const bp = mb.querySelector('[data-nb="byp"]'); bp.classList.toggle("on", !!n.bypass); bp.hidden = P.kind === "mesh" || n.type === "output";
     mb.querySelector('[data-nb="pv"]').hidden = DEFS[n.type] && DEFS[n.type].isOutput;
@@ -4730,7 +4761,7 @@ const UI8 = {};
     ["Library", "Panels", () => $("libBtn").click(), "Shift+L"], ["Assets panel", "Panels", () => toggleAssets(), "Shift+A"], ["Nodes guide", "Panels", () => $("railGuide").click(), "Shift+G"], ["History", "Panels", () => hBtn.click()],
     ["Frame all", "View", () => $("fitBtn").click(), "Home"], ["Minimap", "View", () => $("mapBtn").click(), "Shift+M"], ["Play / pause", "View", () => $("play").click(), "Space"],
     ["Tidy graph", "Edit", () => V111.tidy(), "Shift+Q"], ["VFX Check", "Export", () => $("vfxCheck").click()],
-    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Reset panel layout", "View", () => DOCK.reset()], ["Guided tour", "Help", () => tour(true)]
+    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Reset panel layout", "View", () => DOCK.reset()], ...(AF.phone() ? [] : DOCK.layouts().map(n => ["Layout: " + n, "View", () => DOCK.use(n)])), ["Guided tour", "Help", () => tour(true)]
   ].map(([l, g, run, k]) => ({ l, g, run, k }));
   let cpItems = [], cpIdx = 0;
   const cpDraw = () => {
@@ -4921,9 +4952,14 @@ const DOCK = {};
     time:   { t: "Timeline", el: () => q(".timeline"), on: () => true, compact: true },
     export: { t: "Export", el: () => q(".xcard"), on: () => true, compact: true }
   };
-  const DEF = () => ({ d: "row", c: [
-    { s: ["graph"], w: 52 }, { s: ["insp"], w: 20 },
-    { d: "col", w: 28, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d"], w: 64 }, { s: ["sheet", "uv"], w: 36 }, { s: ["time"], w: 1 }, { s: ["export"], w: 1 }] }] });
+  /* v116: ready-made layouts. Standard gives the result about twice the surface it had: the timeline runs under the graph, the one-line panels are slim */
+  const LAYOUTS = [
+    ["Standard", () => ({ d: "row", c: [{ d: "col", w: 65, c: [{ d: "row", w: 1, c: [{ s: ["graph"], w: 71 }, { s: ["insp"], w: 29 }] }, { s: ["time"], w: 1 }] }, { d: "col", w: 35, c: [{ s: ["out"], w: 1 },
+      ...(innerHeight < 800 ? [{ s: ["result", "v3d", "sheet", "uv"], w: 100 }] : [{ s: ["result", "v3d"], w: 60 }, { s: ["sheet", "uv"], w: 40 }]), { s: ["export"], w: 1 }] }] })],   // low window: one picture at a time, as tabs, instead of two tiny ones
+    ["Big preview", () => ({ d: "row", c: [{ d: "col", w: 50, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d", "sheet", "uv"], w: 1 }, { s: ["time"], w: 1 }] }, { d: "col", w: 50, c: [{ d: "row", w: 1, c: [{ s: ["graph"], w: 62 }, { s: ["insp"], w: 38 }] }, { s: ["export"], w: 1 }] }] })],
+    ["Big graph", () => ({ d: "row", c: [{ d: "col", w: 75, c: [{ s: ["graph"], w: 1 }, { s: ["time"], w: 1 }] }, { d: "col", w: 25, c: [{ s: ["result", "v3d", "sheet", "uv"], w: 45 }, { s: ["insp"], w: 55 }, { s: ["out"], w: 1 }, { s: ["export"], w: 1 }] }] })],
+    ["Classic", () => ({ d: "row", c: [{ s: ["graph"], w: 52 }, { s: ["insp"], w: 20 }, { d: "col", w: 28, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d"], w: 64 }, { s: ["sheet", "uv"], w: 36 }, { s: ["time"], w: 1 }, { s: ["export"], w: 1 }] }] })]];
+  const DEF = LAYOUTS[0][1];
   /* ---- tree helpers ---- */
   const ids = t => t.s ? t.s.slice() : t.c.flatMap(ids);
   const valid = t => { try { const a = ids(t).sort(), b = Object.keys(PANELS).sort(); return a.length === b.length && a.every((x, i) => x === b[i]); } catch (e) { return false; } };
@@ -4960,10 +4996,10 @@ const DOCK = {};
       if (t.s) {
         const vis = t.s.filter(avail); if (!vis.length) return null;
         if (!t.a || !vis.includes(t.a)) t.a = vis[0];
-        const st = document.createElement("div"); st.className = "dstack" + (vis.every(id => PANELS[id].compact) ? " compact" : ""); st._t = t;
+        const thin = vis.every(id => PANELS[id].compact), st = document.createElement("div"); st.className = "dstack" + (thin ? " compact" : "") + (thin && vis.length === 1 && !mode && dir === "col" ? " slim" : ""); st._t = t;
         const bar = document.createElement("div"); bar.className = "dtabbar";
-        vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t;
-          b.dataset.tip = "Drag this tab to move the panel: onto another panel's middle to stack it there, onto its edge to put it beside it. Right-click: reset the layout."; bar.appendChild(b); });
+        vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t; b.setAttribute("aria-label", PANELS[id].t);
+          b.dataset.tip = PANELS[id].t + ": drag to move the panel. Onto another panel's middle: stack it there. Onto its edge: put it beside it. Right-click: layouts."; bar.appendChild(b); });
         if (mode) bar.querySelectorAll(".dtab").forEach(b => { delete b.dataset.tip; });
         const body = document.createElement("div"); body.className = "dbody";
         const el = PANELS[t.a].el(); if (el) body.appendChild(el);
@@ -4999,7 +5035,7 @@ const DOCK = {};
   });
   root.addEventListener("dblclick", e => { const g = e.target.closest(".dgut"); if (!g || g._a.el.dataset.compact || g._b.el.dataset.compact) return; const s = ((g._a.k.w || 1) + (g._b.k.w || 1)) / 2; g._a.k.w = g._b.k.w = s; save(); sig = ""; DOCK.refresh(); });
   /* ---- tabs: click = show, drag = move ---- */
-  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (mode) return; if (confirm("Reset the panel layout to the default one?")) DOCK.reset(); });
+  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (mode) return; layMenu(e.clientX, e.clientY); });
   root.addEventListener("pointerdown", e => {
     const tab = e.target.closest(".dtab"); if (!tab || e.button !== 0 || mode) return;
     const id = tab.dataset.p, x0 = e.clientX, y0 = e.clientY; let drag = false, drop = null;
@@ -5055,6 +5091,27 @@ const DOCK = {};
     save(); sig = ""; DOCK.refresh();
   }
   DOCK.move = (id, targetId, side) => { const t = targetId ? (findStack(tree, targetId) || {}).st : null; move(id, t, side); };
+  /* ---- v116: layouts menu: the ready-made ones and yours, drawn as small plans ---- */
+  const LKEY = "atelier-flipbook-layouts", mine = () => { try { return JSON.parse(localStorage.getItem(LKEY) || "[]").filter(l => l && l.n && valid(l.t)); } catch (e) { return []; } }, keepMine = l => { try { localStorage.setItem(LKEY, JSON.stringify(l)); } catch (e) { toast("This browser's storage is full: the layout was not saved."); } };
+  const shape = t => t.s ? t.s.join() : t.d + "(" + t.c.map(k => shape(k) + ":" + (k.s && k.s.every(id => PANELS[id].compact) ? "" : Math.round(k.w * 100 / t.c.reduce((a, b) => a + (b.w || 1), 0)))).join(";") + ")";
+  const mini = (t, col) => t.s ? (t.s.every(id => PANELS[id].compact) && col ? '<i class="k"></i>' : `<i class="${t.s.includes("result") ? "r" : t.s.includes("sheet") ? "s" : ""}" style="flex-grow:${t.w || 1}"></i>`) : `<div class="${t.d === "col" ? "c" : ""}" style="flex:${t.w || 1} 1 0">${t.c.map(k => mini(k, t.d === "col")).join("")}</div>`;
+  DOCK.set = t => { if (mode || !valid(t)) return false; tree = JSON.parse(JSON.stringify(t)); save(); sig = ""; fitLater = true; DOCK.refresh(); return true; };
+  DOCK.layouts = () => LAYOUTS.map(l => l[0]).concat(mine().map(l => l.n));
+  DOCK.use = n => { const l = LAYOUTS.find(l => l[0] === n), m = mine().find(l => l.n === n); return DOCK.set(l ? l[1]() : m && m.t); };
+  const lm = document.createElement("div"); lm.className = "laym"; lm.hidden = true; lm.setAttribute("role", "dialog"); lm.setAttribute("aria-label", "Panel layouts"); document.body.appendChild(lm);
+  const layBtn = document.createElement("button"); layBtn.type = "button"; layBtn.className = "btn icon"; layBtn.id = "layBtn"; layBtn.setAttribute("aria-label", "Panel layouts"); layBtn.dataset.tip = "Panel layouts: ready-made ones, and your own.";
+  layBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="2.5" width="12.4" height="11" rx="2"/><path d="M9.2 2.5v11M9.2 8h5"/></svg>'; $("histBtn").after(layBtn);
+  function layMenu(x, y) {
+    const cur = shape(tree), L = mine(), card = (n, t, i) => `<button type="button" class="lb${shape(t) === cur ? " on" : ""}" data-l="${i}"><span class="mini">${mini(Object.assign({}, t, { w: 1 }), false)}</span><span>${escH(n)}</span></button>`;
+    lm.innerHTML = `<h4>Layouts</h4><div class="lg">${LAYOUTS.map((l, i) => card(l[0], l[1](), "b" + i)).join("")}</div>` + (L.length ? `<h4>Mine</h4><div class="lg">${L.map((l, i) => `<div style="position:relative;display:grid">${card(l.n, l.t, "m" + i)}<button type="button" class="lx" data-del="${i}" aria-label="Delete ${escH(l.n)}">×</button></div>`).join("")}</div>` : "") + `<form class="ls"><input type="text" maxlength="24" placeholder="Name of the current layout" aria-label="Name of the current layout"><button class="btn">Save</button></form>`;
+    lm.hidden = false; lm.style.left = Math.max(8, Math.min(x, innerWidth - lm.offsetWidth - 8)) + "px"; lm.style.top = Math.max(8, Math.min(y, innerHeight - lm.offsetHeight - 8)) + "px";
+    lm.querySelector("form").onsubmit = e => { e.preventDefault(); const n = lm.querySelector("input").value.trim(); if (!n) { lm.querySelector("input").focus(); return; } if (LAYOUTS.some(l => l[0] === n)) return toast("This name is already used by a ready-made layout."); keepMine(mine().filter(l => l.n !== n).concat([{ n, t: DOCK.tree() }]).slice(-12)); toast(`Layout “${n}” saved`); layMenu(x, y); };
+    lm.onclick = e => { const d = e.target.closest("[data-del]"), b = e.target.closest("[data-l]"); if (d) { const l = mine(); l.splice(+d.dataset.del, 1); keepMine(l); layMenu(x, y); } else if (b) { const i = +b.dataset.l.slice(1); DOCK.set(b.dataset.l[0] === "b" ? LAYOUTS[i][1]() : mine()[i].t); lm.hidden = true; } };
+  }
+  layBtn.onclick = () => { if (!lm.hidden) { lm.hidden = true; return; } const r = layBtn.getBoundingClientRect(); layMenu(r.right - 316, r.bottom + 8); };
+  document.addEventListener("pointerdown", e => { if (!lm.hidden && !lm.contains(e.target) && !layBtn.contains(e.target)) lm.hidden = true; }, true);
+  window.addEventListener("keydown", e => { if (lm.hidden) return; if (e.key === "Escape") { lm.hidden = true; e.stopImmediatePropagation(); } else if (lm.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  DOCK.menu = () => layBtn.click();
   DOCK.tree = () => JSON.parse(JSON.stringify(tree));
   AF.dock = DOCK;
   DOCK.phone(AF.phone()); DOCK.refresh();
