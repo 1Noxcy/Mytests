@@ -140,29 +140,46 @@ float st_hscan(float x, float pos, float con){ float w=max(1.-con,0.002)*0.5; re
   "use strict";
   const AF = window.AF = window.AF || {};
   if (!AF.registerTextureNodes || !AF.registerTextureGlsl) return;
+  /* ---------- Lightning: the same noise as the shaders (pcg3d, hcell, pnoise, hpart in index.html), on the page ---------- */
+  const LG = (() => {
+    const f = Math.fround, u = [0, 0, 0], mix = (a, b, t) => a + (b - a) * t, sd = s => Math.floor(f(Math.max(s, 0) + 0.5)) >>> 0;
+    const pcg = (a, b, c) => { let x = Math.imul(a, 1664525) + 1013904223 | 0, y = Math.imul(b, 1664525) + 1013904223 | 0, z = Math.imul(c, 1664525) + 1013904223 | 0;
+      x = x + Math.imul(y, z) | 0; y = y + Math.imul(z, x) | 0; z = z + Math.imul(x, y) | 0; x ^= x >>> 16; y ^= y >>> 16; z ^= z >>> 16;
+      x = x + Math.imul(y, z) | 0; y = y + Math.imul(z, x) | 0; z = z + Math.imul(x, y) | 0; u[0] = (x & 0xffffff) / 16777215; u[1] = (y & 0xffffff) / 16777215; u[2] = (z & 0xffffff) / 16777215; };
+    const mod = v => ((v % 256) + 256) % 256;
+    const noise = (x, y, z, seed) => { const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, q = t => t * t * t * (t * (t * 6 - 15) + 10), h = Math.imul(sd(seed), 2654435761);
+      const G = (a, b, c) => { pcg(mod(ix + a) + 4096 + h | 0, mod(iy + b) + 4096, mod(iz + c) + 4096); return (u[0] * 2 - 1) * (fx - a) + (u[1] * 2 - 1) * (fy - b) + (u[2] * 2 - 1) * (fz - c); }, ux = q(fx), uy = q(fy), uz = q(fz);
+      return mix(mix(mix(G(0, 0, 0), G(1, 0, 0), ux), mix(G(0, 1, 0), G(1, 1, 0), ux), uy), mix(mix(G(0, 0, 1), G(1, 0, 1), ux), mix(G(0, 1, 1), G(1, 1, 1), ux), uy), uz); };
+    const part = (i, seed, k) => { const s = sd(seed); pcg(i, s, k); const a = u[0], b = u[1]; pcg(i + 7919, s, k + 101); return [a, b, u[0], u[1]]; };
+    const off = (t, freq, seed, rough) => (noise(t * freq, seed * 1.37, 0.5, seed) + 0.5 * noise(t * freq * 2.3, seed * 0.71, 3.5, seed) + rough * 0.35 * noise(t * freq * 6.1, seed * 2.1, 7.5, seed)) * Math.sin(3.14159265 * t);
+    const W = 32, H = 9;
+    /* same steps as the shader up to v118: seed + 17 per bolt of Flicker, 28 pieces for the bolt, 14 per branch */
+    const bake = (v, step) => { const out = new Float32Array(W * H * 4), seed = f(v("seed") + step * 17), ax = v("ax"), ay = v("ay"), dx = v("bx") - ax, dy = v("by") - ay, amp = v("amp"), freq = v("freq"), rough = v("rough"), L = Math.hypot(dx, dy);
+      const line = (row, sx, sy, ex, ey, am, fr, s, N) => { const x = ex - sx, y = ey - sy, l = Math.max(Math.hypot(x, y), 1e-4); for (let i = 0; i <= N; i++) { const t = i / N, o = i ? off(t, fr, s, rough) * am * l : 0, p = (row * W + i) * 4; out[p] = sx + x * t - y / l * o; out[p + 1] = sy + y * t + x / l * o; } };
+      line(0, ax, ay, v("bx"), v("by"), amp, freq, seed, 28);
+      for (let k = 0; k < 8 && k < v("branches"); k++) { const h = part(k, seed, 41), t0 = 0.15 + 0.6 * h[0], o = off(t0, freq, seed, rough) * amp * L, l = Math.max(L, 1e-4), sx = ax + dx * t0 - dy / l * o, sy = ay + dy * t0 + dx / l * o;
+        const an = (h[1] < 0.5 ? -1 : 1) * (20 + 40 * h[2]) * Math.PI / 180, c = Math.cos(an), n = Math.sin(an), g = (1 - t0) * v("blen") * (0.5 + 0.8 * h[3]);
+        line(k + 1, sx, sy, sx + (c * dx + n * dy) * g, sy + (c * dy - n * dx) * g, amp * 0.8, freq * 1.4, f(f(seed + f(k * f(3.1))) + 1), 14); }
+      return out; };
+    return { w: W, h: H, keys: ["ax", "ay", "bx", "by", "amp", "freq", "rough", "branches", "blen", "seed"], time: (v, t) => Math.floor(t * Math.max(v("flick"), 0) + 1e-4), bake };
+  })();
   AF.registerTextureGlsl(`
-/* lightning: offset of the bolt at t along its length (0 at both ends) */
-float lg_off(float t, float freq, float seed, float rough){ vec3 per=vec3(256.); float o=pnoise(vec3(t*freq,seed*1.37,0.5),per,seed)+0.5*pnoise(vec3(t*freq*2.3,seed*0.71,3.5),per,seed);
-  o+=rough*0.35*pnoise(vec3(t*freq*6.1,seed*2.1,7.5),per,seed); return o*sin(3.14159265*t); }
-float lg_dist(vec2 uv, vec2 a, vec2 b, float amp, float freq, float seed, float rough, int N, float taper, out float along){
-  vec2 d=b-a; float L=max(length(d),1e-4); vec2 nrm=vec2(-d.y,d.x)/L; vec2 prev=a; float best=1e9; along=0.;
-  for(int i=1;i<=32;i++){ if(i>N) break; float t=float(i)/float(N); vec2 p=a+d*t+nrm*lg_off(t,freq,seed,rough)*amp*L;
+/* lightning (v119): the corners of the bolt (row 0) and of its branches (rows 1 to 8) are computed once per bolt by the page (LG_BAKE) and read from a small table: before, every pixel computed them all again */
+float lg_dist(highp sampler2D T, int row, vec2 uv, int N, out float along){
+  vec2 prev=texelFetch(T,ivec2(0,row),0).xy; float best=1e9; along=0.;
+  for(int i=1;i<=32;i++){ if(i>N) break; vec2 p=texelFetch(T,ivec2(i,row),0).xy;
     vec2 pa=uv-prev, ba=p-prev; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-8),0.,1.); float dd=length(pa-ba*h);
     if(dd<best){ best=dd; along=(float(i-1)+h)/float(N); } prev=p; }
   return best; }
-/* A = start xy, end xy ; B = amplitude, frequency, roughness, thickness ; C = glow width, glow amount, branches, branch length ; D = seed, flicker, taper, 0 */
-float lg_bolt(vec2 uv, vec4 A, vec4 B, vec4 C, vec4 D){
-  float seed=D.x+floor(uT*max(D.y,0.)+1e-4)*17.;   // Flicker: a new bolt this many times over the animation
-  vec2 a=A.xy, b=A.zw; float al; float dm=lg_dist(uv,a,b,B.x,B.y,seed,B.z,28,D.z,al);
-  float th=B.w*mix(1.,1.-0.75*al,D.z), aa=max(fwidth(dm),1e-4);
-  float core=1.-smoothstep(th*0.5-aa,th*0.5+aa,dm), glow=exp(-dm/max(C.x,1e-4))*C.y*mix(1.,1.-0.6*al,D.z);
-  vec2 d=b-a; float L=length(d); vec2 nrm=vec2(-d.y,d.x)/max(L,1e-4);
-  for(int k=0;k<8;k++){ if(float(k)>=C.z) break; vec4 h=hpart(k,seed,41u);
-    float t0=0.15+0.6*h.x; vec2 s=a+d*t0+nrm*lg_off(t0,B.y,seed,B.z)*B.x*L;
-    float ang=(h.y<0.5?-1.:1.)*radians(20.+40.*h.z); vec2 e=s+rot2(ang)*d*(1.-t0)*C.w*(0.5+0.8*h.w);
-    float ab; float db=lg_dist(uv,s,e,B.x*0.8,B.y*1.4,seed+float(k)*3.1+1.,B.z,14,D.z,ab);
+/* B = thickness, glow width, glow amount, branches ; taper ; t = uT (the table changes with the time: Flicker) */
+float lg_bolt(highp sampler2D T, vec2 uv, vec4 B, float taper, float t){
+  float al; float dm=lg_dist(T,0,uv,28,al);
+  float th=B.x*mix(1.,1.-0.75*al,taper), aa=max(fwidth(dm),1e-4);
+  float core=1.-smoothstep(th*0.5-aa,th*0.5+aa,dm), glow=exp(-dm/max(B.y,1e-4))*B.z*mix(1.,1.-0.6*al,taper);
+  for(int k=0;k<8;k++){ if(float(k)>=B.w) break;
+    float ab; float db=lg_dist(T,k+1,uv,14,ab);
     float tb=th*0.55*(1.-0.8*ab), ab2=max(fwidth(db),1e-4);
-    core=max(core,1.-smoothstep(tb*0.5-ab2,tb*0.5+ab2,db)); glow=max(glow,exp(-db/max(C.x*0.7,1e-4))*C.y*0.7*(1.-ab)); }
+    core=max(core,1.-smoothstep(tb*0.5-ab2,tb*0.5+ab2,db)); glow=max(glow,exp(-db/max(B.y*0.7,1e-4))*B.z*0.7*(1.-ab)); }
   return clamp(max(core,glow),0.,1.); }
 /* curve: 5 points (ends at x = 0 and x = 1), smooth (monotone Hermite) or linear */
 float cv_eval(float x, vec4 A, vec4 B, float lin){
@@ -230,7 +247,7 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
   AF.registerTextureNodes(H => {
     const { R, S, C } = H, HIDE = { when: () => false };
     return {
-      lg_bolt: { title: "Lightning", cat: "gen", anim: true, kw: "lightning bolt electric electricity thunder zap arc spark tesla éclair foudre électrique",
+      lg_bolt: { title: "Lightning", cat: "gen", anim: true, dataTex: LG, kw: "lightning bolt electric electricity thunder zap arc spark tesla éclair foudre électrique",
         desc: "A lightning bolt from Start to End, with a jagged path, branches, a bright core and a glow. Flicker gives a new bolt several times over the animation (electric flipbooks). Taper makes it thinner toward the End.",
         inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
         params: [R("ax", "Start X", -0.5, 1.5, 0.005, 0.5, "Where the bolt starts (0 = left, 1 = right)."), R("ay", "Start Y", -0.5, 1.5, 0.005, 0.95, "Where the bolt starts (0 = bottom, 1 = top)."),
@@ -242,7 +259,7 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
           R("branches", "Branches", 0, 8, 1, 3, "Number of side branches."), R("blen", "Branch length", 0.05, 1, 0.01, 0.35, "Length of the branches, compared to the rest of the bolt."),
           R("seed", "Seed", 0, 99, 1, 1, "Changes the bolt's shape."), R("flick", "Flicker", 0, 32, 1, 0, "How many different bolts over the animation. 0 = the same bolt on every frame. 8 on a 4×4 flipbook = a new bolt every 2 frames."),
           C("taper", "Taper", true, "Thinner and dimmer toward the End, like a real discharge.")],
-        code: c => `lg_bolt(vUv, vec4(${c.p("ax")},${c.p("ay")},${c.p("bx")},${c.p("by")}), vec4(${c.p("amp")},${c.p("freq")},${c.p("rough")},${c.p("thick")}), vec4(${c.p("glowW")},${c.p("glowA")},${c.p("branches")},${c.p("blen")}), vec4(${c.p("seed")},${c.p("flick")},${c.p("taper")},0.))` },
+        code: c => `lg_bolt(uImg${c.id},vUv, vec4(${c.p("thick")},${c.p("glowW")},${c.p("glowA")},${c.p("branches")}), ${c.p("taper")}, uT)` },
       cv_curve: { title: "Curve", cat: "math", kw: "curve curves remap tone contrast gradient photoshop substance courbe",
         desc: "Reshapes the values with a curve you draw, like Curves in Photoshop or Substance: input on the horizontal axis, output on the vertical one. Quick shapes: Ease in, Ease out, S-curve, Invert, Bump.",
         inputs: [{ n: "x", t: "f", label: "X", def: 0 }], outputs: [{ n: "out", t: "f", label: "" }],

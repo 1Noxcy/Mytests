@@ -153,10 +153,10 @@
     let last = "", seen = false, waited = 0;
     const watch = () => {
       if (wrap.isConnected) seen = true;
-      else if (last && (seen || ++waited > 3)) return; // removed from the document (or never inserted): stop the loop
-      const k = sig(); if (k !== last) { last = k; draw(); } requestAnimationFrame(watch);
+      else if (last && (seen || ++waited > 3)) return false; // removed from the document (or never inserted): stop the loop
+      const k = sig(); if (k !== last) { last = k; draw(); }
     };
-    watch();
+    watch(); AF.loop.add(watch);
     return wrap;
   }
   /* The target rectangle of the Remap node, in 0..1 UV space, inset applied. */

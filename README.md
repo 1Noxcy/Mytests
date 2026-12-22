@@ -4,7 +4,25 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 118** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 119** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v119 : Mesh, Effect et Lightning plus légers (22 décembre 2026)
+
+Aucun réglage ne change. Ce qui est plus rapide :
+
+- **Lightning** : le nœud le plus lourd de l'outil. Chaque pixel recalculait tout le tracé de l'éclair ; il est maintenant calculé une seule fois par éclair. Environ 10 fois moins de travail pour la carte graphique.
+- **Espace Effect** : les textures des calques se calculent par petits morceaux. La page ne se fige plus pendant ce temps (0,4 s au lieu de 3,5 s au pire sur l'exemple `Portal`, mesuré sans carte graphique), et changer d'effet arrête le calcul de l'ancien. Un téléphone ne reçoit plus une planche entière d'un coup.
+- **Espace Mesh** : pendant la lecture, le mesh, les images des nœuds et la vue des UVs déjà calculés sont gardés et rejoués aux tours suivants. Le fil de fer (**Wire**) d'un mesh animé n'est plus reconstruit à chaque image.
+- **Au repos** : quand rien ne joue et que rien ne bouge, l'outil passe de 60 à 8 vérifications par seconde, et se réveille au premier geste. Environ 3 fois moins de processeur en pause (7 fois dans Effect) : moins de batterie sur téléphone.
+- **GIF preview** : fichier identique, écrit 2 à 3 fois plus vite. **Écran d'accueil** : cartes à 30 images par seconde au lieu de 60.
+
+Deux exports corrigés, trouvés en testant la v118 dans **UE 5.8.4** :
+
+- **Script `_import_unreal.py`** : il s'arrêtait avant de créer les matériaux (la taille des boîtes de commentaire n'est pas accessible en Python). Il n'y a plus de boîtes : l'explication est dans le champ **Desc** des nœuds de fin de chaque groupe.
+- **FBX** : Unreal refusait le fichier (« Cannot open FBX file »). La date écrite dans le fichier ne correspondait pas à son identifiant. C'est corrigé.
+
+- Vérifié dans Chromium, sans carte graphique : 118 exemples Flipbook et Texture comparés à la v117, aucune différence ; 40 exemples Mesh (géométrie, UVs, normales, FBX, OBJ, VAT), aucune différence. Pour **Lightning**, comparé à la v118, le tracé est le même ; quelques pixels au bord des traits diffèrent, de 2 niveaux sur 255 au plus sur les exemples et de 5 avec des réglages extrêmes (arrondis). Nouveau test : `tests/v119-check.js`.
+- **Pas encore testé** : une vraie carte graphique, un vrai téléphone. Les deux corrections ont été essayées dans UE 5.8.4 sur des fichiers de la v118 modifiés à la main ; les fichiers sortis de la v119 (avec **Desc**) y restent à tester. L'exe Windows 1.30.0 est construit mais n'a pas été lancé ici.
 
 ## Nouveautés v118 : une encre propre jusqu'à la dernière image (22 décembre 2026)
 

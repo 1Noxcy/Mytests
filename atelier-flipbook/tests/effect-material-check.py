@@ -8,7 +8,9 @@ nodes, links, props, assets = [], [], {}, {}
 class Obj:
     def __init__(self, name=""):
         self.p = {}; self.name = name
-    def set_editor_property(self, k, v): self.p[k] = v
+    def set_editor_property(self, k, v):
+        if k in ("size_x", "size_y"): raise Exception("Failed to find property '%s'" % k)   # like UE 5.8.4: not readable from Python
+        self.p[k] = v
     def get_editor_property(self, k): return self.p.get(k, [])
 
 class Expr(Obj):

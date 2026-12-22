@@ -392,8 +392,8 @@
     if (drawerPlot && drawerPlot.host.isConnected) movePlot(drawerPlot, t);
     animPlots.forEach(pl => movePlot(pl, t));
   }
-  function tick() { try { redrawAll(false); } catch (e) {} requestAnimationFrame(tick); }
-  requestAnimationFrame(tick);
+  function tick() { try { redrawAll(false); } catch (e) {} }
+  AF.loop.add(tick);
 
   AF.curves = { drawer, anim, specOf, SPECS, openEditor, redraw: () => { over.forEach(o => o.key = ""); if (drawerPlot) drawerPlot.key = ""; animPlots.forEach(p => p.key = ""); redrawAll(true); } };
 })();

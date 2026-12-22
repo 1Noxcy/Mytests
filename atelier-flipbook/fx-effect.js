@@ -218,16 +218,28 @@
   function srcName(s) { if (!s) return "none"; if (s.cur) return "Graph being edited"; if (s.key) return host.presetName(s.key); return s.name || "My graph"; }
   let queue = [], baking = false; const again = new Set();
   function want(s) { if (!s) return; const k = keyOf(s); if (cache.has(k) || queue.some(q => q.k === k)) return; queue.push({ k, s }); if (!baking) { baking = true; setTimeout(bakeNext, 0); } }
+  const used = k => { const e = fx(); return !!e && e.layers.some(l => (l.tex && keyOf(l.tex) === k) || (l.mesh && keyOf(l.mesh) === k)); };
   function bakeNext() {
-    const q = queue.shift(); if (!q) { baking = false; ui.busy(); return; }
+    let q = queue.shift(); while (q && !used(q.k)) q = queue.shift();   // the effect was changed meanwhile: its old sources are not needed any more
+    if (!q) { baking = false; ui.busy(); return; }
     ui.busy(srcName(q.s)); 
+    const failed = err => { console.warn("effect source", q.k, err); return { ok: false, err: err.message || String(err) }; };
+    const done = e => { const old = cache.get(q.k); if (old) freeGpu(old); cache.set(q.k, e); dirty = true; ui.layers(); if (ui.fields) ui.inspector(); bakeNext(); };
+    /* v119: a texture is rendered a few frames at a time, the effect keeps playing meanwhile */
+    const run = job => { try {
+        if (!on || host.busy()) return setTimeout(run, 120, job);   // another workspace or an export owns the graphics card
+        if (!used(q.k)) { job.free(); return bakeNext(); }
+        const b = job.step(); if (!b) return setTimeout(run, 4, job);
+        if (b.waitImages && !again.has(q.k)) { again.add(q.k); setTimeout(() => { cache.delete(q.k); want(q.s); }, 700); }   // imported images load after the first render
+        done(Object.assign({ ok: true, name: srcName(q.s) }, b));
+      } catch (err) { job.free(); done(failed(err)); } };
     setTimeout(() => {
       let e = { ok: false, err: "" };
       try { const pr = projectOf(q.s); if (!pr) throw new Error("this example no longer exists");
         if (pr.kind === "mesh") { const m = host.bakeMesh(pr); e = { ok: true, mesh: m, name: srcName(q.s) }; }
-        else { const b = host.bakeTexture(pr); e = Object.assign({ ok: true, name: srcName(q.s) }, b); if (b.waitImages && !again.has(q.k)) { again.add(q.k); setTimeout(() => { cache.delete(q.k); want(q.s); }, 700); } } }   // imported images load after the first render }
-      catch (err) { e.err = err.message || String(err); console.warn("effect source", q.k, err); }
-      const old = cache.get(q.k); if (old) freeGpu(old); cache.set(q.k, e); dirty = true; ui.layers(); if (ui.fields) ui.inspector(); bakeNext();
+        else return run(host.bakeSteps(pr)); }
+      catch (err) { e = failed(err); }
+      done(e);
     }, 16);
   }
   function freeGpu(e) { if (!gl) return; if (e.gtex) { gl.deleteTexture(e.gtex); e.gtex = null; } if (e.gpu) { e.gpu.forEach(m => { gl.deleteVertexArray(m.vao); m.bufs.forEach(b => gl.deleteBuffer(b)); }); e.gpu = null; } }
@@ -541,20 +553,22 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
   function drawAxes() { const c = q("#fxAx"), g = c.getContext("2d"), C0 = camera(1); g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, 74, 74); g.font = "600 10px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 2;
     [["X", [1, 0, 0], "#ff5a5a"], ["Y", [0, 1, 0], "#58d468"], ["Z", [0, 0, 1], "#5a9bff"]].map(([n, a, k]) => { const d = b => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; return { n, k, x: d(C0.R), y: d(C0.U), z: d(C0.F) }; }).sort((a, b) => b.z - a.z).forEach(o => { const x = 37 + o.x * 25, y = 37 - o.y * 25; g.strokeStyle = g.fillStyle = o.k; g.beginPath(); g.moveTo(37, 37); g.lineTo(x, y); g.stroke(); g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); g.fillStyle = "#0b0b0c"; g.fillText(o.n, x, y + .5); }); }
 
-  let recording = false;
+  let drawnAt = -1e9, recording = false, axKey = "", txKey = "";
+  AF.loop.busy(() => on && (playing || dirty || baking || recording));
   function frame(now) {
-    if (!on) return; requestAnimationFrame(frame); const dt = Math.min(.1, last ? (now - last) / 1000 : 0); last = now; if (recording || host.busy()) return; const e = fx(); if (!e) return close();
+    if (!on) return false; const dt = Math.min(.1, last ? (now - last) / 1000 : 0); last = now; if (recording || host.busy()) return; const e = fx(); if (!e) return close();
     if (e !== seenFx) refresh();   // undo / redo gave a new object
     if (playing) { time += dt * speed; if (!e.loop && time > e.dur + .35) time = 0; }
     const v = q("#fxV"), dpr = Math.min(1.5, devicePixelRatio || 1), w = Math.max(16, Math.round(v.clientWidth * dpr)), h = Math.max(16, Math.round(v.clientHeight * dpr));
-    if (gl && (playing || dirty || w !== W || h !== H)) { W = w; H = h; dirty = false; try { draw(time, w, h, e); } catch (x) { console.error(x); gl = null; app.toast("The effect view stopped: " + x.message); return; } drawAxes(); const s = `${stats.n} particle${stats.n > 1 ? "s" : ""}`; if (q("#fxSt").textContent !== s) q("#fxSt").textContent = s; }
-    q("#fxT").textContent = `${(e.loop ? time % e.dur : Math.min(time, e.dur)).toFixed(2)} / ${e.dur.toFixed(2)} s`; drawTl();
+    const wait = baking && now - drawnAt < 160 && w === W && h === H;   // while its layers are being rendered they have the graphics card for themselves: the view follows at 6 images per second
+    if (gl && !wait && (playing || dirty || w !== W || h !== H)) { drawnAt = now; W = w; H = h; dirty = false; try { draw(time, w, h, e); } catch (x) { console.error(x); gl = null; app.toast("The effect view stopped: " + x.message); return; } const ak = cam.yaw + "|" + cam.pitch; if (ak !== axKey) { axKey = ak; drawAxes(); } const s = `${stats.n} particle${stats.n > 1 ? "s" : ""}`; if (q("#fxSt").textContent !== s) q("#fxSt").textContent = s; }
+    const tx = `${(e.loop ? time % e.dur : Math.min(time, e.dur)).toFixed(2)} / ${e.dur.toFixed(2)} s`; if (tx !== txKey) { txKey = tx; q("#fxT").textContent = tx; } drawTl();
   }
 
   function open() {
     if (on) return; if (app.P.effect && app.P.effect.edit) { finishEdit(true); return; }
     if (!root) mountUI(); if (!app.P.effect) app.P.effect = clean({ name: "Effect", dur: 2, layers: [] });
-    cache.delete("cur"); on = true; document.querySelector(".app").classList.add("fx-on"); host.tab(true); if (!gl && !initGL()) app.toast("This view needs WebGL2."); last = 0; time = 0; dirty = true; tlKey = ""; refresh(); requestAnimationFrame(frame);
+    cache.delete("cur"); on = true; document.querySelector(".app").classList.add("fx-on"); host.tab(true); if (!gl && !initGL()) app.toast("This view needs WebGL2."); last = 0; time = 0; dirty = true; tlKey = ""; refresh(); axKey = txKey = ""; AF.loop.add(frame);
   }
   function close() { if (!on) return; on = false; closeMenu(); document.querySelector(".app").classList.remove("fx-on"); host.tab(false); }
 
@@ -601,18 +615,17 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
     const J = JSON.stringify, B = v => v ? "True" : "False";
     return ["", `# ---- ${o.mat}: ${o.layer} (texture on a mesh)`, `def build_${o.fn}():`, `    tex = ${o.map}.get(${J(o.file)})`, "    if tex is None:", `        unreal.log_warning("VFX All-in-One: ${o.file} was not imported, ${o.mat} not made.")`, "        return",
       "    mel = unreal.MaterialEditingLibrary", "    tools = unreal.AssetToolsHelpers.get_asset_tools()", `    path = DEST + "/${o.mat}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(path):", "        mat = unreal.EditorAssetLibrary.load_asset(path)", "        mel.delete_all_material_expressions(mat)", "    else:", `        mat = tools.create_asset("${o.mat}", DEST, unreal.Material, unreal.MaterialFactoryNew())`,
-      `    mat.set_editor_property("blend_mode", unreal.BlendMode.${o.add ? "BLEND_ADDITIVE" : "BLEND_TRANSLUCENT"})`, '    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)', '    mat.set_editor_property("two_sided", True)', '    mat.set_editor_property("used_with_niagara_mesh_particles", True)', "    def node(cls, x, y):", "        return mel.create_material_expression(mat, cls, x, y)", "    def comment(text, x, y, w, h):", "        c = node(unreal.MaterialExpressionComment, x, y)", '        c.set_editor_property("text", text)', '        c.set_editor_property("size_x", w)', '        c.set_editor_property("size_y", h)', "    link = mel.connect_material_expressions",
-      ...(o.flip ? [] : [`    comment("UV: tiling, then offset (Dynamic Parameter Param1 = the sweep / scroll)", -2740, -80, 1080, 760)`]), '    comment("Emissive = texture x Particle Color x Vertex Color", -1340, -420, 960, 380)', `    comment("Opacity = Particle Color.A x Vertex Color.A${o.gray && o.add ? "" : " x texture"}${o.sweep && !o.flip ? " x inside U 0..1" : ""}", -1640, 260, 1460, ${o.sweep && !o.flip ? 760 : 540})`,
+      `    mat.set_editor_property("blend_mode", unreal.BlendMode.${o.add ? "BLEND_ADDITIVE" : "BLEND_TRANSLUCENT"})`, '    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)', '    mat.set_editor_property("two_sided", True)', '    mat.set_editor_property("used_with_niagara_mesh_particles", True)', "    def node(cls, x, y):", "        return mel.create_material_expression(mat, cls, x, y)", "    def note(expr, text):   # the explanation is written on the node (Desc): the size of a comment box cannot be set from Python", "        try:", '            expr.set_editor_property("desc", text)', "        except Exception:", "            pass", "    link = mel.connect_material_expressions",
       ...(o.flip ? ["    ts = node(unreal.MaterialExpressionParticleSubUV, -1300, 0)", '    ts.set_editor_property("blend", True)'] : [
         "    uv = node(unreal.MaterialExpressionTextureCoordinate, -2700, 0)", ...(o.swap ? ["    # U and V swapped: G then R", "    g = node(unreal.MaterialExpressionComponentMask, -2500, -40)", '    g.set_editor_property("r", False)', '    g.set_editor_property("g", True)', "    r = node(unreal.MaterialExpressionComponentMask, -2500, 60)", '    r.set_editor_property("r", True)', '    r.set_editor_property("g", False)', '    link(uv, "", g, "")', '    link(uv, "", r, "")', "    sw = node(unreal.MaterialExpressionAppendVector, -2300, 0)", '    link(g, "", sw, "A")', '    link(r, "", sw, "B")', "    uv = sw"] : []),
         "    tile = node(unreal.MaterialExpressionConstant2Vector, -2300, 160)", `    tile.set_editor_property("r", ${n2(o.tile)})`, '    tile.set_editor_property("g", 1.0)', "    mul = node(unreal.MaterialExpressionMultiply, -2100, 40)", '    link(uv, "", mul, "A")', '    link(tile, "", mul, "B")',
-        "    # Param1 = offset along U (Dynamic Material Parameters in Niagara)", "    dyn = node(unreal.MaterialExpressionDynamicParameter, -2300, 320)", "    zero = node(unreal.MaterialExpressionConstant, -2300, 560)", "    off = node(unreal.MaterialExpressionAppendVector, -2100, 340)", '    link(dyn, "Param1", off, "A")', '    link(zero, "", off, "B")', "    add = node(unreal.MaterialExpressionAdd, -1850, 60)", '    link(mul, "", add, "A")', '    link(off, "", add, "B")',
+        "    # Param1 = offset along U (Dynamic Material Parameters in Niagara)", "    dyn = node(unreal.MaterialExpressionDynamicParameter, -2300, 320)", "    zero = node(unreal.MaterialExpressionConstant, -2300, 560)", "    off = node(unreal.MaterialExpressionAppendVector, -2100, 340)", '    link(dyn, "Param1", off, "A")', '    link(zero, "", off, "B")', "    add = node(unreal.MaterialExpressionAdd, -1850, 60)", '    link(mul, "", add, "A")', '    link(off, "", add, "B")', '    note(add, "UV: tiling, then offset (Dynamic Parameter Param1 = the sweep / scroll)")',
         "    ts = node(unreal.MaterialExpressionTextureSample, -1300, 0)", '    link(add, "", ts, "UVs")']),
-      '    ts.set_editor_property("texture", tex)', `    ts.set_editor_property("sampler_type", unreal.MaterialSamplerType.${o.gray ? "SAMPLERTYPE_LINEAR_GRAYSCALE" : "SAMPLERTYPE_COLOR"})`, "    pc = node(unreal.MaterialExpressionParticleColor, -1300, -260)", "    em = node(unreal.MaterialExpressionMultiply, -900, -160)", '    link(pc, "RGB", em, "A")', `    link(ts, "${o.gray ? "R" : "RGB"}", em, "B")`, "    vc = node(unreal.MaterialExpressionVertexColor, -900, -360)", "    ev = node(unreal.MaterialExpressionMultiply, -600, -260)", '    link(vc, "RGB", ev, "A")', '    link(em, "", ev, "B")', '    mel.connect_material_property(ev, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)',
+      '    ts.set_editor_property("texture", tex)', `    ts.set_editor_property("sampler_type", unreal.MaterialSamplerType.${o.gray ? "SAMPLERTYPE_LINEAR_GRAYSCALE" : "SAMPLERTYPE_COLOR"})`, "    pc = node(unreal.MaterialExpressionParticleColor, -1300, -260)", "    em = node(unreal.MaterialExpressionMultiply, -900, -160)", '    link(pc, "RGB", em, "A")', `    link(ts, "${o.gray ? "R" : "RGB"}", em, "B")`, "    vc = node(unreal.MaterialExpressionVertexColor, -900, -360)", "    ev = node(unreal.MaterialExpressionMultiply, -600, -260)", '    link(vc, "RGB", ev, "A")', '    link(em, "", ev, "B")', '    note(ev, "Emissive = texture x Particle Color x Vertex Color")', '    mel.connect_material_property(ev, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)',
       "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 420)", "    vca = node(unreal.MaterialExpressionVertexColor, -1300, 640)", "    pv = node(unreal.MaterialExpressionMultiply, -1000, 460)", '    link(pca, "A", pv, "A")', '    link(vca, "A", pv, "B")',
       ...(o.gray && o.add ? ['    op = pv'] : ["    op = node(unreal.MaterialExpressionMultiply, -700, 300)", `    link(ts, "${o.gray ? "R" : "A"}", op, "A")`, '    link(pv, "", op, "B")']),
       ...(o.sweep && !o.flip ? ["    # one pass only: nothing outside U 0..1  (1 - |floor(U)|)", "    mu = node(unreal.MaterialExpressionComponentMask, -1600, 860)", '    mu.set_editor_property("r", True)', '    mu.set_editor_property("g", False)', '    link(add, "", mu, "")', "    fl = node(unreal.MaterialExpressionFloor, -1400, 860)", '    link(mu, "", fl, "")', "    ab = node(unreal.MaterialExpressionAbs, -1200, 860)", '    link(fl, "", ab, "")', "    st = node(unreal.MaterialExpressionSaturate, -1000, 860)", '    link(ab, "", st, "")', "    om = node(unreal.MaterialExpressionOneMinus, -800, 860)", '    link(st, "", om, "")', "    on = node(unreal.MaterialExpressionMultiply, -400, 400)", '    link(op, "", on, "A")', '    link(om, "", on, "B")', "    op = on"] : []),
-      '    mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)', "    mel.recompile_material(mat)", "    unreal.EditorAssetLibrary.save_asset(path)", `    mi_path = DEST + "/${o.mi}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):", "        mi = unreal.EditorAssetLibrary.load_asset(mi_path)", "    else:", `        mi = tools.create_asset("${o.mi}", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())`, "    mel.set_material_instance_parent(mi, mat)", "    unreal.EditorAssetLibrary.save_asset(mi_path)", `    unreal.log("VFX All-in-One: material " + path)`, `build_${o.fn}()`];
+      `    note(op, "Opacity = Particle Color.A x Vertex Color.A${o.gray && o.add ? "" : " x texture"}${o.sweep && !o.flip ? " x inside U 0..1" : ""}")`, '    mel.connect_material_property(op, "", unreal.MaterialProperty.MP_OPACITY)', "    mel.recompile_material(mat)", "    unreal.EditorAssetLibrary.save_asset(path)", `    mi_path = DEST + "/${o.mi}"`, "    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):", "        mi = unreal.EditorAssetLibrary.load_asset(mi_path)", "    else:", `        mi = tools.create_asset("${o.mi}", DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())`, "    mel.set_material_instance_parent(mi, mat)", "    unreal.EditorAssetLibrary.save_asset(mi_path)", `    unreal.log("VFX All-in-One: material " + path)`, `build_${o.fn}()`];
   }
   async function buildExport(prog, size) {
     const e = fx(), ls = e.layers.filter(l => l.on), base = safeN(e.name), files = [], enc = new TextEncoder(), texs = new Map(), meshes = new Map(), names = new Set(), uniq = n => { let x = n, k = 2; while (names.has(x.toLowerCase())) x = n + "_" + k++; names.add(x.toLowerCase()); return x; };
@@ -646,5 +659,5 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
   }
 
   AF.effect = { clean, exportDialog, open, close, get on() { return on; }, get editing() { return !!(app && app.P.effect && app.P.effect.edit); }, mount(a, h) { app = a; host = h; banner(); }, banner, ready: READY, fromReady, setEffect, particles, ueRot, FIELDS, niagara, niagaraText, buildExport, cam, view: V, camera,
-    renderAt(t, w, h) { draw(t, w || cv.width, h || cv.height, fx()); return cv; }, pause(t) { playing = false; if (t != null) time = t; dirty = true; ui.play(); }, get baking() { return baking; }, cache, stats, refresh, finishEdit, editGraph, _last: null };
+    renderAt(t, w, h) { draw(t, w || cv.width, h || cv.height, fx()); return cv; }, pause(t) { playing = false; if (t != null) time = t; dirty = true; ui.play(); }, get baking() { return baking; }, host: () => host, cache, stats, refresh, finishEdit, editGraph, _last: null };
 })();
