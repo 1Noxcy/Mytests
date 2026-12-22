@@ -105,6 +105,11 @@
     const c = n("mcline", { ux0: 0, uy0: 0, uz0: 0, ux1: 80, uy1: 0, uz1: 0, n: 2 }), S = roll => sweep(n, c, RIB, { align: "center", width: 42, segs: 8, wsegs: 2, shape: "const", roll });
     return merge(n, S(0), S(60), S(120), move(n, n("mdisc", { ro: 22, ri: 0, seg: 32, rings: 2, orient: "front", uvmode: "planar", ustart: -180 }), { ux: 14 }));
   });
+  // v117: two crossed cards along +X, square like one flipbook cell: a dash or a streak drawn left to right goes forward, and reads from every side
+  add("dashCards", "Dash cards along X (2 crossed planes)", n => {
+    const c = n("mcline", { ux0: -200, uy0: 0, uz0: 0, ux1: 200, uy1: 0, uz1: 0, n: 2 }), S = roll => sweep(n, c, RIB, { align: "center", width: 400, segs: 4, wsegs: 2, shape: "const", roll });
+    return merge(n, S(0), S(90));
+  });
   // bright core + wide soft shell + a flare at the start
   add("beam", "Beam", n => {
     const c = cyl(n, 6, 6, 600, { seg: 24, hseg: 32 }), shell = n("mnoise", { amount: 3, scale: 80, oct: 2, seed: 4, mode: "normal" }, { mesh: cyl(n, 17, 17, 600, { seg: 32, hseg: 48 }) }), flare = n("mtaper", { axis: "Z", s0: 1, s1: 0.45, ease: "out" }, { mesh: cyl(n, 38, 38, 60, { seg: 32 }) });

@@ -902,7 +902,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
     <div class="viewset" id="texViews">
     <section class="view card" aria-label="Combined result">
       <div class="vh" data-tip="Every node combined, played back like in the game. Double-click a node to preview it here instead."><b>Combined result</b><span class="pill" id="pvInfo" data-tip="Working frame size · smoothing actually used (it can be capped for big frames)."></span><button class="pill prevpill" id="pvMode" hidden data-tip="Click (or press Esc) to go back to the final result."></button><span class="spacer" style="min-width:0"></span>
-        <select id="bg" aria-label="Preview background" data-tip="Background behind transparent pixels. Display only: never exported."><option value="checker">Checker</option><option value="black">Black</option><option value="grey">Gray</option></select></div>
+        <select id="bg" aria-label="Preview background" data-tip="Background behind transparent pixels. Display only: never exported."><option value="checker">Checker</option><option value="black">Black</option><option value="grey">Gray</option><option value="white">White</option></select></div>
       <div class="stage"><canvas id="pv" width="512" height="512"></canvas></div>
     </section>
     <section class="view card" aria-label="Flipbook sheet">
@@ -930,6 +930,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="fx-path.js"></script>
 <script src="fx-more.js"></script>
 <script src="fx-motion.js"></script>
+<script src="fx-ink.js"></script>
 <script src="fx-normal.js"></script>
 <script src="fx-code.js"></script>
 <script src="fx-subgraph.js"></script>
@@ -950,6 +951,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
 <script src="ex-nodes.js"></script>
+<script src="ex-ink.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
 <script src="fx-matprev.js"></script>
@@ -3399,12 +3401,17 @@ $("dClose").onclick = () => { sel.clear(); nodeEls.forEach(el => el.classList.re
 const pv = $("pv"), sh = $("sh"), pctx = pv.getContext("2d"), sctx = sh.getContext("2d");
 let frame = 0, playing = true, lastTick = 0, lastTs = 0, infoVer = -1, sheetDone = false;
 const patterns = new WeakMap();
+function darkOutput() {   // every color of the ramp is dark, on a transparent background: ink, soot, shadows
+  const o = P && P.kind !== "mesh" ? outputNode() : null; if (!o || o.p.alphaMode !== "color" || !Array.isArray(o.p.ramp) || !o.p.ramp.length) return false;
+  const l = linkTo(o.id, "value"); return !!l && !linkTo(o.id, "rgba") && o.p.ramp.every(([, c]) => { const v = parseInt(String(c).slice(1), 16); return (v >> 16) * 0.3 + (v >> 8 & 255) * 0.59 + (v & 255) * 0.11 < 80; });
+}
 function bgFill(ctx, w, h, force) {
+  if (!force && $("bg").value === "white") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); return; }
   const mode = force || $("bg").value;
   if (mode === "black") { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); return; }
   if (mode === "grey") { ctx.fillStyle = "#565b6b"; ctx.fillRect(0, 0, w, h); return; }
-  let pat = patterns.get(ctx);
-  if (!pat) { const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d"); x.fillStyle = "#29292e"; x.fillRect(0, 0, 24, 24); x.fillStyle = "#181b25"; x.fillRect(0, 0, 12, 12); x.fillRect(12, 12, 12, 12); pat = ctx.createPattern(c, "repeat"); patterns.set(ctx, pat); }
+  const ink = darkOutput(), key = ink ? "ink" : "dark", pats = patterns.get(ctx) || patterns.set(ctx, {}).get(ctx); let pat = pats[key];   // v117: black ink on a dark checker is invisible: a dark image gets a paper-colored one
+  if (!pat) { const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d"); x.fillStyle = ink ? "#ece7dc" : "#29292e"; x.fillRect(0, 0, 24, 24); x.fillStyle = ink ? "#dfd9cb" : "#181b25"; x.fillRect(0, 0, 12, 12); x.fillRect(12, 12, 12, 12); pat = pats[key] = ctx.createPattern(c, "repeat"); }
   ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
 }
 function fitCanvas(c, aw, ah) {

@@ -147,7 +147,7 @@ void main(){
   vec2 mA=(texture(uMV,uvA).rg*2.-1.)*uStr/uGridF*uUseMV, mB=(texture(uMV,uvB).rg*2.-1.)*uStr/uGridF*uUseMV;
   vec4 c=mix(texture(uCol,uvA-mA*t), texture(uCol,uvB+mB*(1.-t)), t);
   vec2 ck=floor((gl_FragCoord.xy-uRect.xy)/uCk);
-  vec3 bg = uBg==1 ? vec3(0.) : uBg==2 ? lin(vec3(.337,.357,.42)) : (mod(ck.x+ck.y,2.)<1. ? lin(vec3(.094,.106,.145)) : lin(vec3(.149,.169,.227)));
+  vec3 bg = uBg==1 ? vec3(0.) : uBg==2 ? lin(vec3(.337,.357,.42)) : uBg==3 ? vec3(1.) : (mod(ck.x+ck.y,2.)<1. ? lin(vec3(.094,.106,.145)) : lin(vec3(.149,.169,.227)));
   o=vec4(pow(c.rgb*c.a+bg*(1.-c.a), vec3(1./2.2)), 1.); }`
   };
 
@@ -545,7 +545,7 @@ void main(){
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, r.colTex); gl.uniform1i(pr.locs.uCol, 0);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, r.mvTex); gl.uniform1i(pr.locs.uMV, 1);
     gl.uniform2f(pr.locs.uGridF, r.cols, r.rows); gl.uniform1f(pr.locs.uN, r.frames); gl.uniform1f(pr.locs.uFrame, f); gl.uniform1f(pr.locs.uLoop, r.loop ? 1 : 0);
-    gl.uniform1f(pr.locs.uStr, r.strength); gl.uniform1f(pr.locs.uCk, 12 * dpr); gl.uniform1i(pr.locs.uBg, bg === "black" ? 1 : bg === "grey" ? 2 : 0);
+    gl.uniform1f(pr.locs.uStr, r.strength); gl.uniform1f(pr.locs.uCk, 12 * dpr); gl.uniform1i(pr.locs.uBg, bg === "black" ? 1 : bg === "grey" ? 2 : bg === "white" ? 3 : 0);
     gl.enable(gl.SCISSOR_TEST); ui.rects = [];
     [0, 1].forEach(i => {
       const px = Math.round((x0 + i * (side + gap)) * dpr), py = Math.round((h - y0 - side) * dpr), ps = Math.round(side * dpr);

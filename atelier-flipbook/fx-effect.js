@@ -155,7 +155,8 @@
       { name: "Cold mist", tex: "smokeAtlas", count: 14, life: 1.5, lifeVar: 0.3, size: 190, sizeVar: 0.3, s0: 0.4, s1: 1.5, pz: 25, shape: "ring", radius: 40, vel: "radial", flat: 1, speed: 330, drag: 3, rotRand: true, spin: 18, blend: "alpha", c0: "#cfeeff", c1: "#6fa8d0", alpha: 0.32, fin: 0.15, fout: 0.7 },
       { name: "Frost on the ground", tex: "frostSpread", life: 1.7, size: 460, pz: 1, align: "ground", blend: "alpha", bright: 1.3, sub: "life", fout: 0.35 } ] }
   };
-  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k]));
+  Object.assign(READY, AF.inkEffects || {});   // v117: ex-ink.js
+  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg);   // black ink needs a light background, light needs a dark one
     r.layers.forEach((l, i) => { l.id = i + 1; if (typeof l.tex === "string") l.tex = { key: l.tex }; if (typeof l.mesh === "string") l.mesh = { key: l.mesh }; }); return clean(r); }
 
   /* ======================= motion: position, size, color of every particle at time t ======================= */
@@ -260,7 +261,7 @@ void main(){
   const VS_LIN = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec4 c; uniform mat4 VP; out vec4 k; void main(){ k = c; gl_Position = VP * vec4(p, 1.); }`;
   const FS_LIN = `#version 300 es
-precision mediump float; in vec4 k; out vec4 o; void main(){ o = vec4(k.rgb * k.a, k.a); }`;
+precision mediump float; in vec4 k; uniform float ink; out vec4 o; void main(){ float a = min(k.a * (1. + ink), 1.); o = vec4(mix(k.rgb, vec3(.12), ink) * a, a); }`;
   const VS_FS = `#version 300 es
 layout(location=0) in vec2 q; out vec2 v; void main(){ v = q; gl_Position = vec4(q * 2. - 1., 0., 1.); }`;
   const FS_DOWN = `#version 300 es
@@ -336,14 +337,14 @@ void main(){ vec3 c = texture(T, v).rgb;
     const VP = new Float32Array([Rr[0] * sx, U[0] * s2, F[0] * q, F[0], Rr[1] * sx, U[1] * s2, F[1] * q, F[1], Rr[2] * sx, U[2] * s2, F[2] * q, F[2], -d(Rr, E) * sx, -d(U, E) * s2, -d(F, E) * q + w, -d(F, E)]);
     return { VP, R: Rr, U, F, E };
   }
-  const V = { grid: true, char: true, bloom: 0.55, over: false, bg: "dark" }; const BGS = { dark: [.0065, .007, .009], black: [0, 0, 0], mid: [.045, .05, .06], day: [.24, .3, .38] };
+  const V = { grid: true, char: true, bloom: 0.55, over: false, bg: "dark" }; const BGS = { dark: [.0065, .007, .009], black: [0, 0, 0], mid: [.045, .05, .06], day: [.24, .3, .38], paper: [.8, .77, .7] };
   const stats = { n: 0, layers: {} };
   function draw(t, w, h, fx, o) {
     o = o || {}; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } targets(w, h);
     const C0 = camera(w / h), bg = V.over && !o.clean ? [0, 0, 0] : BGS[V.bg] || BGS.dark, over = V.over && !o.clean ? 1 : 0; stats.n = 0; stats.layers = {};
     gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.main.fb); gl.viewport(0, 0, w, h); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.clearColor(...bg, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    if (!over && !o.clean) { gl.depthMask(false); gl.useProgram(G2.lin.p); gl.uniformMatrix4fv(G2.lin.u.VP, false, C0.VP); gl.bindVertexArray(G2.lv); if (V.grid) gl.drawArrays(gl.LINES, 0, G2.nGrid);
+    if (!over && !o.clean) { gl.depthMask(false); gl.useProgram(G2.lin.p); gl.uniformMatrix4fv(G2.lin.u.VP, false, C0.VP); gl.uniform1f(G2.lin.u.ink, V.bg === "paper" ? 1 : 0); gl.bindVertexArray(G2.lv); if (V.grid) gl.drawArrays(gl.LINES, 0, G2.nGrid);
       if (V.char) { const M = C0.VP.slice(), ox = -60, oy = -190; for (let i = 0; i < 4; i++) M[12 + i] += C0.VP[i] * ox + C0.VP[4 + i] * oy; gl.uniformMatrix4fv(G2.lin.u.VP, false, M); gl.drawArrays(gl.LINES, G2.nGrid, G2.nChar); } }
     const solo = o.clean ? null : soloId, L0 = fx.layers.filter(l => (solo != null ? l.id === solo : l.on));
     const order = L0.filter(l => l.mesh && l.blend === "lit").concat(L0.filter(l => !(l.mesh && l.blend === "lit")).reverse());   // opaque first, then the bottom of the list to its top
@@ -390,7 +391,7 @@ void main(){ vec3 c = texture(T, v).rgb;
   const fx = () => app.P.effect, layer = () => { const e = fx(); return e && e.layers.find(l => l.id === selId) || null; };
   const edit = () => app.beginEdit(), changed = () => { dirty = true; host.persist(); };
   const nextId = e => Math.max(0, ...e.layers.map(l => l.id)) + 1;
-  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); if (msg) app.toast(msg); }
+  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) bs.value = V.bg; if (msg) app.toast(msg); }
   function request() { const e = fx(); if (!e) return; e.layers.forEach(l => { want(l.tex); want(l.mesh); }); }
 
   /* ======================= screen ======================= */
@@ -430,7 +431,7 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
         <div class="fxadd"><button class="btn" id="fxAddS" data-tip="New layer: a flipbook or a texture on particles (Sprite Renderer).">+ Sprite</button><button class="btn" id="fxAddM" data-tip="New layer: a mesh with a texture on it, or solid debris (Mesh Renderer).">+ Mesh</button></div></div>
       <div class="fxp fxv" id="fxV"><canvas class="fxc" id="fxC"></canvas><div class="fxtb"><div class="fxseg"><button data-cam="3">3/4</button><button data-cam="f" data-tip="Seen from behind the character: X goes away from you, Y to the right.">Back</button><button data-cam="r" data-tip="Seen from the side: X to the right.">Side</button><button data-cam="t">Top</button></div>
         <div class="fxseg"><button data-v="grid" aria-pressed="true" data-tip="Floor: one square = 1 m. Red = X forward, green = Y right.">Floor</button><button data-v="char" aria-pressed="true" data-tip="A 180 cm character for scale.">Character</button><button data-v="over" aria-pressed="false" data-tip="Overdraw: how many layers of particles each pixel pays for. Green is fine, yellow is a lot, red to white is too much (big, transparent sprites on top of each other).">Overdraw</button></div><span class="grow"></span>
-        <div class="fxseg"><label data-tip="Bloom of the view only, close to Unreal's default. Not exported.">Bloom <input type="range" id="fxBloom" min="0" max="1.5" step="0.01" value="0.55"></label><select id="fxBg" aria-label="Background"><option value="dark">Dark</option><option value="black">Black</option><option value="mid">Dusk</option><option value="day">Day</option></select></div></div>
+        <div class="fxseg"><label data-tip="Bloom of the view only, close to Unreal's default. Not exported.">Bloom <input type="range" id="fxBloom" min="0" max="1.5" step="0.01" value="0.55"></label><select id="fxBg" aria-label="Background"><option value="dark">Dark</option><option value="black">Black</option><option value="mid">Dusk</option><option value="day">Day</option><option value="paper">Paper</option></select></div></div>
         <canvas class="fxax" id="fxAx" width="148" height="148"></canvas><div class="fxst" id="fxSt"></div><div class="fxbusy" id="fxBusy" hidden></div><div class="fxready" id="fxStart" hidden></div></div>
       <div class="fxp"><div class="fxh"><div class="fxseg" role="tablist"><button data-t="set" aria-pressed="true">Settings</button><button data-t="nia" aria-pressed="false" data-tip="What to type in Niagara for this layer, module by module.">Niagara</button></div></div><div class="fxi" id="fxI"></div></div>
       <div class="fxp fxtl"><div class="fxtr"><button class="play" id="fxPlay" aria-label="Play or pause" data-tip="Play / pause (Space)"></button><button class="btn icon" id="fxRe" aria-label="Restart" data-tip="Restart (Home)">${ICO('<path d="M4 12a8 8 0 1 0 2.500-5.800"/><path d="M4 4v4.500h4.500"/>')}</button><span class="tm" id="fxT"></span><select id="fxSp" aria-label="Speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select><span class="grow"></span>
