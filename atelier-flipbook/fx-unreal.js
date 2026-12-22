@@ -477,7 +477,8 @@
       "    build_material()"];
   }
   const spriteMaterialVars = o => [`MAT_NAME = ${JSON.stringify(o.name)}`, `MAIN_FILE = ${JSON.stringify(o.file)}`, `FLIPBOOK = ${o.flip ? "True" : "False"}`, `ADDITIVE = ${o.add ? "True" : "False"}`,
-    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`];
+    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`,
+    `FADE = ${o.fade || 0}   # Depth Fade in cm: the sprite melts where it touches the ground or a wall (0 = no Depth Fade)`];
   /* v120: every wire is checked. connect_material_expressions returns False without any message when a pin name is unknown, which gave a material
      that did not compile, or compiled and stayed black. A failed wire is now tried again, then written in the Output Log and counted in PROBLEMS. */
   function wiringDef() {
@@ -561,13 +562,23 @@
       "    # Opacity = texture alpha (or the mask) x Particle Color.A. Additive too: without it the fades of Scale Color do nothing",
       "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 300)",
       "    if ADDITIVE and GRAY:",
-      "        pin(pca, \"A\", unreal.MaterialProperty.MP_OPACITY)",
+      "        op, oo = pca, \"A\"",
       "    else:",
-      "        ma = node(unreal.MaterialExpressionMultiply, -700, 200)",
-      "        link(ts, \"R\" if GRAY else \"A\", ma, \"A\")",
-      "        link(pca, \"A\", ma, \"B\")",
-      "        note(ma, \"Opacity\")",
-      "        pin(ma, \"\", unreal.MaterialProperty.MP_OPACITY)",
+      "        op, oo = node(unreal.MaterialExpressionMultiply, -700, 200), \"\"",
+      "        link(ts, \"R\" if GRAY else \"A\", op, \"A\")",
+      "        link(pca, \"A\", op, \"B\")",
+      "        note(op, \"Opacity\")",
+      "    if FADE > 0:",
+      "        fd = node(unreal.MaterialExpressionScalarParameter, -700, 420)",
+      "        fd.set_editor_property(\"parameter_name\", \"DepthFadeDistance\")",
+      "        fd.set_editor_property(\"default_value\", FADE)",
+      "        df = node(unreal.MaterialExpressionDepthFade, -400, 220)",
+      "        df.set_editor_property(\"fade_distance_default\", FADE)",
+      "        link(op, oo, df, \"\")   # first input = Opacity",
+      "        link(fd, \"\", df, \"FadeDistance\")",
+      "        note(df, \"Soft contact with the ground and the walls\")",
+      "        op, oo = df, \"\"",
+      "    pin(op, oo, unreal.MaterialProperty.MP_OPACITY)",
       "",
       "    mel.recompile_material(mat)",
       "    unreal.EditorAssetLibrary.save_asset(path)",

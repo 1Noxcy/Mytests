@@ -4,7 +4,16 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 120** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 121** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v121 : effets plus proches de l'app dans Unreal, encre sans liseré (22 décembre 2026)
+
+- **Fumée et feu au sol** : dans l'export d'un effet, les matériaux de sprites ont un **Depth Fade**. Le sprite s'adoucit au contact du sol au lieu d'être coupé net. La distance se règle dans l'instance de matériau avec **DepthFadeDistance** (en centimètres). Les calques à plat sur le sol n'en ont pas, sinon ils disparaîtraient : leur matériau finit par `_Ground`.
+- **Rocks, Crystals et autres meshs opaques** : le script crée `MI_<effet>_Lit`, un matériau **Default Lit** prévu pour les particules mesh, avec la couleur donnée par **Particle Color**. Avant, il fallait en fabriquer un. La notice donne son nom.
+- **Encre** : plus de liseré bleuté sur fond sombre. La couleur des exemples d'encre est maintenant le même noir jusqu'aux bords transparents (avant, les bords étaient plus clairs et bleutés). Un projet déjà enregistré garde ses anciennes couleurs : recharge l'exemple, ou mets la première couleur de la rampe de **Flipbook Output** aussi sombre que la dernière.
+
+- Vérifié dans Chromium : `scripts/check.sh`, `tests/ink-check.js`, et les scripts des 9 effets prêts avec un **faux** module `unreal`.
+- **Pas encore testé** : ces trois changements dans Unreal, un vrai téléphone. L'exe Windows 1.32.0 est construit mais n'a pas été lancé ici.
 
 ## Nouveautés v120 : scripts d'import Unreal plus sûrs (22 décembre 2026)
 

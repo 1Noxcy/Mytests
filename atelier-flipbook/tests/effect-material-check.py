@@ -24,7 +24,7 @@ for n in ["MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", 
           "MaterialExpressionNamedRerouteUsage", "MaterialExpressionScalarParameter", "MaterialExpressionParticleColor", "MaterialExpressionMultiply",
           "MaterialExpressionDynamicParameter", "MaterialExpressionSubtract", "MaterialExpressionDivide", "MaterialExpressionSaturate",
           "MaterialExpressionLinearInterpolate", "MaterialExpressionTextureCoordinate", "MaterialExpressionConstant2Vector", "MaterialExpressionConstant", "MaterialExpressionAppendVector",
-          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus"]:
+          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade"]:
     setattr(u, n, mk(n))
 class Enum:
     def __getattr__(self, k): return k
@@ -90,13 +90,15 @@ def cross(s, t):
     return k(p1, p2, p3) * k(p1, p2, p4) < 0 and k(p3, p4, p1) * k(p3, p4, p2) < 0
 for m in mats:
     N = [n for n in nodes if n.mat is m]; L = [l for l in links if l[0].mat is m]; PR = {k[1]: v for k, v in props.items() if k[0] is m}
-    check("MP_EMISSIVE_COLOR" in PR and "MP_OPACITY" in PR, m.name + ": Emissive and Opacity wired")
+    lit = m.name.endswith("_Lit")
+    check(("MP_BASE_COLOR" in PR and "MP_ROUGHNESS" in PR and m.p.get("used_with_niagara_mesh_particles")) if lit else ("MP_EMISSIVE_COLOR" in PR and "MP_OPACITY" in PR), m.name + ": material pins wired")
+    if m.p.get("used_with_niagara_sprites"): check(any("DepthFade" in type(n).__name__ for n in N) != ("_Ground" in m.name), m.name + ": Depth Fade, except flat on the ground")
     check(m.p.get("used_with_niagara_sprites") or m.p.get("used_with_niagara_mesh_particles"), m.name + ": usage flag")
     used = {id(l[0]) for l in L} | {id(v[0]) for v in PR.values()}
     lost = [type(n).__name__ for n in N if id(n) not in used and "Comment" not in type(n).__name__]
     check(not lost or lost == ["MaterialExpressionTextureSample"], m.name + ": unused nodes " + ", ".join(lost))
     check(all(a.x < b.x for a, _, b, _ in L), m.name + ": every wire goes left to right")
-    seg = [((a.x + W, a.y + 40), (b.x, b.y + 40)) for a, _, b, _ in L] + [((a.x + W, a.y + 40), (0, {"MP_EMISSIVE_COLOR": 40, "MP_OPACITY": 120}[p])) for p, (a, _) in PR.items()]
+    seg = [((a.x + W, a.y + 40), (b.x, b.y + 40)) for a, _, b, _ in L] + [((a.x + W, a.y + 40), (0, {"MP_BASE_COLOR": 0, "MP_ROUGHNESS": 100, "MP_EMISSIVE_COLOR": 40, "MP_OPACITY": 120}[p])) for p, (a, _) in PR.items()]
     cr = [(seg[i], seg[j]) for i, j in itertools.combinations(range(len(seg)), 2) if cross(seg[i], seg[j])]
     check(not cr, m.name + f": {len(cr)} crossing wires {cr}")
 check(len(nanite_off) == len([a for a in assets.values() if isinstance(a, StaticMesh)]), "Nanite off on every mesh")
