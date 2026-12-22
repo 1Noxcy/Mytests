@@ -5,6 +5,18 @@
 (function () { const H = document.documentElement, small = matchMedia("(max-width: 900px), (pointer: coarse) and (max-height: 500px)"), land = matchMedia("(min-width: 560px) and (max-height: 500px)");
   const AF = window.AF = window.AF || {};
   AF.phone = () => small.matches ? (land.matches ? "land" : "port") : "";
+  /* v124: the end of a press always reaches what was pressed. The graph can lose the mouse while a button is down (a panel opens and moves it in the page,
+     a native window takes the release): it then believed the drag was still on, and the node followed the mouse. Here the release is sent back to it.
+     AF.press.held: a mouse button is down; AF.press.up: time of the last release. */
+  AF.press = { held: null, up: -1e9 };
+  (() => { const S = AF.press, opt = { capture: true };
+    const send = (h, x, y, id, lost) => { const u = new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerId: id, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y, button: h.button, buttons: 0 }); u.afLost = lost; h.el.dispatchEvent(u); };
+    addEventListener("pointerdown", e => { if (e.pointerType === "mouse") S.held = { el: null, button: e.button, x: e.clientX, y: e.clientY }; }, opt);
+    addEventListener("gotpointercapture", e => { if (S.held && e.pointerType === "mouse") S.held.el = e.target; }, opt);
+    addEventListener("pointerup", e => { if (e.pointerType !== "mouse") return; const h = S.held; S.held = null; S.up = performance.now(); if (h && h.el && h.el.isConnected && !e.composedPath().includes(h.el)) send(h, e.clientX, e.clientY, e.pointerId, false); }, opt);
+    addEventListener("pointercancel", e => { if (e.pointerType === "mouse") S.held = null; }, opt);
+    addEventListener("pointermove", e => { const h = S.held; if (!h || e.pointerType !== "mouse") return; if (e.buttons) { h.x = e.clientX; h.y = e.clientY; return; }
+      S.held = null; S.up = performance.now(); if (h.el && h.el.isConnected) send(h, h.x, h.y, e.pointerId, true); }, opt); })();
   /* v119: one loop for everything that follows the screen. Full speed while something plays, is being drawn or is being touched; when nothing
      happens for a second it only looks 8 times per second, so an open tool at rest costs almost nothing (battery, fan). A function that returns false leaves the loop. */
   AF.loop = (() => {
@@ -2896,11 +2908,11 @@ graph.addEventListener("pointermove", e => {
     nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k)));
   }
 });
-graph.addEventListener("pointerup", e => {
-  if (!drag) return;
+const endDrag = e => {
+  if (!drag) return; const lost = e.type === "pointercancel" || e.afLost;   // lost: the release was not seen, so nothing opens and nothing is connected
   const d = drag; drag = null; graph.classList.remove("panning");
   const m = graph.querySelector(".marquee"); if (m) m.remove();
-  if (d.kind === "pan" && !d.moved && d.button === 2) {
+  if (d.kind === "pan" && !d.moved && d.button === 2) { if (lost) return;
     if (d.nodeId) openNodeMenu(e.clientX, e.clientY, d.nodeId); else openSearch(e.clientX, e.clientY, null);
   } else if (d.kind === "move") {
     if (d.insG) { d.insG.classList.remove("ins"); const l = P.links[+d.insG.dataset.i]; if (l && insertOnWire(d.start[0].id, l)) return; }
@@ -2910,6 +2922,7 @@ graph.addEventListener("pointerup", e => {
   else if (d.kind === "wire") {
     tempWire = null;
     if (lastTargetEl) { lastTargetEl.classList.remove("target"); lastTargetEl.closest(".node").classList.remove("drop-target"); lastTargetEl = null; }
+    if (lost) { if (d.pushed) structChanged(d.freed ? [d.freed] : null); else renderWires(); return; }
     const tgt = findTarget(e.clientX, e.clientY, d);
     if (tgt) {
       if (!d.pushed) beginEdit();
@@ -2922,7 +2935,8 @@ graph.addEventListener("pointerup", e => {
       if (!(over && over.closest && over.closest(".node"))) openSearch(e.clientX, e.clientY, d); else renderWires();
     }
   }
-});
+};
+graph.addEventListener("pointerup", endDrag); graph.addEventListener("pointercancel", endDrag);
 graph.addEventListener("dblclick", e => {
   const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // le graphe capture la souris : on retrouve l'élément sous le curseur
   const fh = t.closest && !t.closest(".node") && t.closest(".gframe .fh"); if (fh && !t.closest("[data-fact]")) { editFrameTitle(fh.parentNode.dataset.id); return; }
@@ -4882,7 +4896,7 @@ const UI8 = {};
   UI8.tour = tour;
 
   /* one light loop for the mini-bar, the transport and the status bar */
-  const loop = () => { try { if (typeof DOCK !== "undefined" && DOCK.refresh) DOCK.refresh(); UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } };
+  const loop = () => { try { if (typeof DOCK !== "undefined" && DOCK.refresh && !AF.press.held && performance.now() - AF.press.up > 260) DOCK.refresh();   /* v124: no panel opens under a button that is down, nor between the two clicks of a double-click */ UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } };
   AF.loop.add(loop);
 })();
 /* ======================= v111: VFX Check, Tidy graph, loop range ======================= */
@@ -5071,8 +5085,12 @@ const DOCK = {};
     };
     const top = build(tree, null); if (top) { top.style.flex = "1 1 0"; root.appendChild(top); }
     requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize"));   // canvases moved: draw them again
-      if (fitLater && graph.clientWidth) { fitLater = false; fitAll(false); } });
+      const gw = graph.clientWidth, shrunk = graphW && gw && gw < graphW; if (gw) graphW = gw;
+      if (fitLater && gw) { fitLater = false; fitAll(false); }
+      else if (shrunk && !mode && sel.size === 1) { const el = nodeEls.get([...sel][0]); if (el) {   // v124: the Inspector opened over the node just clicked: slide the graph so the node stays in sight
+        const g = graph.getBoundingClientRect(), r = el.getBoundingClientRect(), over = r.right - (g.right - 24), room = r.left - (g.left + 24); if (over > 0 && r.left < g.right + gw && room > 0) { view.x -= Math.min(over, room); applyView(); } } } });
   }
+  let graphW = graph.clientWidth;
   DOCK.refresh = () => { const s = Object.keys(PANELS).map(avail).join(""); if (s !== sig) { sig = s; render(); } };
   DOCK.show = id => { const f = findStack(tree, id); if (!f || f.st.a === id || !avail(id)) return; f.st.a = id; sig = ""; DOCK.refresh(); };
   DOCK.phone = m => { if (m === mode) return; if (!mode) desk = tree; const keep = mode && m ? ids(tree).filter(id => (findStack(tree, id) || {}).st.a === id) : [];
