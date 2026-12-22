@@ -4,7 +4,17 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 128** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 129** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v129 : Snake bite et Nova pulse plus proches de leur clip (22 décembre 2026)
+
+- **Snake bite** : les éclaboussures sont des couronnes de liquide qui s'ouvrent vers l'extérieur, gonflent, puis se défont en filets qui s'enroulent. À la fin, la flaque sèche : des trous s'ouvrent partout, comme dans le clip (avant, elle disparaissait d'un coup).
+- **Nova pulse** : le pilier passe du cône à l'entonnoir puis au ballon, avec de larges rubans violet sombre aux bords nets. De grandes boucles dorées restent autour de lui. L'explosion finale manquait : elle est ajoutée (étoiles, lignes brisées dorées, feu, croissants violets et roses).
+- **Ajoutés** : le flipbook `Acid pool drying` et quatre meshes, `Golden hoops`, `Golden knot`, `Golden broken lines` et `Crescents`, tous modifiables par **Edit its graph**.
+- **Ce qui diffère encore des clips** : toutes les couronnes de Snake bite viennent du même flipbook, donc leurs pointes se répètent quand on regarde de près ; le feu de l'explosion de Nova pulse est plus rond ; la main d'Astra n'est pas refaite ; la lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 75 flipbooks, 98 textures, 69 meshes et 190 types de nœuds compilent ; les deux effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.40.0 est construit mais pas lancé ici.
 
 ## Nouveautés v128 : quatre effets dans le style de Valorant (22 décembre 2026)
 
