@@ -5,6 +5,30 @@
 (function () { const H = document.documentElement, small = matchMedia("(max-width: 900px), (pointer: coarse) and (max-height: 500px)"), land = matchMedia("(min-width: 560px) and (max-height: 500px)");
   const AF = window.AF = window.AF || {};
   AF.phone = () => small.matches ? (land.matches ? "land" : "port") : "";
+  /* v124: the end of a press always reaches what was pressed. The graph can lose the mouse while a button is down (a panel opens and moves it in the page,
+     a native window takes the release): it then believed the drag was still on, and the node followed the mouse. Here the release is sent back to it.
+     AF.press.held: a mouse button is down; AF.press.up: time of the last release. */
+  AF.press = { held: null, up: -1e9 };
+  (() => { const S = AF.press, opt = { capture: true };
+    const send = (h, x, y, id, lost) => { const u = new PointerEvent("pointerup", { bubbles: true, cancelable: true, pointerId: id, pointerType: "mouse", isPrimary: true, clientX: x, clientY: y, button: h.button, buttons: 0 }); u.afLost = lost; h.el.dispatchEvent(u); };
+    addEventListener("pointerdown", e => { if (e.pointerType === "mouse") S.held = { el: null, button: e.button, x: e.clientX, y: e.clientY }; }, opt);
+    addEventListener("gotpointercapture", e => { if (S.held && e.pointerType === "mouse") S.held.el = e.target; }, opt);
+    addEventListener("pointerup", e => { if (e.pointerType !== "mouse") return; const h = S.held; S.held = null; S.up = performance.now(); if (h && h.el && h.el.isConnected && !e.composedPath().includes(h.el)) send(h, e.clientX, e.clientY, e.pointerId, false); }, opt);
+    addEventListener("pointercancel", e => { if (e.pointerType === "mouse") S.held = null; }, opt);
+    addEventListener("pointermove", e => { const h = S.held; if (!h || e.pointerType !== "mouse") return; if (e.buttons) { h.x = e.clientX; h.y = e.clientY; return; }
+      S.held = null; S.up = performance.now(); if (h.el && h.el.isConnected) send(h, h.x, h.y, e.pointerId, true); }, opt); })();
+  /* v119: one loop for everything that follows the screen. Full speed while something plays, is being drawn or is being touched; when nothing
+     happens for a second it only looks 8 times per second, so an open tool at rest costs almost nothing (battery, fan). A function that returns false leaves the loop. */
+  AF.loop = (() => {
+    const fns = new Set(), busy = []; let last = performance.now(), raf = 0, tm = 0;
+    const awake = () => performance.now() - last < 1000 || busy.some(f => { try { return f(); } catch (e) { return true; } });
+    const plan = () => { if (raf || tm || !fns.size) return; if (awake()) raf = requestAnimationFrame(run); else tm = setTimeout(() => { tm = 0; if (!raf) raf = requestAnimationFrame(run); }, 125); };
+    function run(ts) { raf = 0; for (const f of [...fns]) { try { if (f(ts) === false) fns.delete(f); } catch (e) { console.error(e); } } plan(); }
+    const wake = () => { last = performance.now(); if (tm) { clearTimeout(tm); tm = 0; } plan(); };
+    ["pointerdown", "pointermove", "pointerup", "wheel", "keydown", "keyup", "input", "change", "click", "resize", "scroll", "touchstart", "touchmove", "dragover", "drop", "paste", "focus"].forEach(n => addEventListener(n, wake, { capture: true, passive: true }));
+    document.addEventListener("visibilitychange", wake);
+    return { add: f => { fns.add(f); wake(); return f; }, busy: f => { busy.push(f); }, wake, get resting() { return !!tm; } };
+  })();
   const set = () => { H.classList.toggle("phone", small.matches); H.classList.toggle("land", AF.phone() === "land"); if (AF.dock) AF.dock.phone(AF.phone()); };
   small.addEventListener("change", set); land.addEventListener("change", set); set();
 })();</script>
@@ -16,7 +40,7 @@
 <meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas (including vector path strokes for glyphs and line art), watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"><!-- v116: shown at once in the system font, the web font comes when it is there -->
 <style>
 /* DA « Noir » (v101): deep black, white type, champagne gold, like a premium product page. */
 :root {
@@ -767,6 +791,33 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 .wco .st-top { padding-top: 14px; }
 @media (max-width: 900px) { .statusbar { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* ===================== v116: room for the picture, ready-made layouts, no live blur ===================== */
+/* a blur over a graph that moves is computed again at every frame: darker plain backgrounds instead */
+.gtools, .gtools .btn, .ghint, .nbar, .assets, .mmap, .toast, .tip, .drawer, .search, .cmenu, .quick, .gfind, .modal, #vmaxBack, .stage .chbar, .mv-b, .fxseg { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.gtools { background: rgba(20,20,22,.95); } .ghint { background: rgba(16,16,18,.92); } .search, .cmenu, .quick, .gfind { background: rgba(20,20,22,.985); } .modal { background: rgba(0,0,0,.8); } #vmaxBack { background: rgba(0,0,0,.9); } .stage .chbar { background: rgba(16,16,18,.92); }
+/* one-line panels (Output settings, Timeline, Export): a small handle on the left instead of a whole tab row */
+.dstack.slim { flex-direction: row; } .dstack.slim > .dtabbar { height: auto; width: 20px; padding: 0; border: 0; border-right: 1px solid rgba(255,255,255,.05); }
+.dstack.slim > .dtabbar .dtab { width: 100%; padding: 0; border-radius: 0; font-size: 0; background: none; } .dstack.slim > .dtabbar .dtab::after { left: 6px; right: auto; top: 50%; bottom: auto; width: 7px; height: 16px; margin-top: -8px; border-radius: 0; background: radial-gradient(circle at 1.5px 1.5px, currentColor 1.1px, transparent 1.5px) 0 0 / 5px 5px; opacity: .6; } .dstack.slim > .dtabbar .dtab:hover::after { color: var(--gold); opacity: 1; }
+.dstack.slim > .dbody { flex: 1; } .dstack.slim .dbody > .timeline { padding: 6px 10px; } .dstack.slim .dbody > .docbar { padding: 6px 8px; } .dstack.slim .dbody > .xcard { padding: 6px 6px 6px 12px; }
+html:not(.phone) .dstack.slim #play { width: 32px; height: 32px; }
+/* the picture first: its tools show when the pointer is on it (or when one of them is on) */
+html:not(.phone) .dbody > .view > .vh { min-height: 34px; padding-top: 5px; padding-bottom: 3px; } html:not(.phone) .dbody > .view > .vh > #shTitle { display: none; } html:not(.phone) .dbody > .view > .stage { padding-top: 2px; }
+@media (hover: hover) { html:not(.phone) .stage .stools, html:not(.phone) .stage .chbar { opacity: 0; transition: opacity .15s; } html:not(.phone) .view:hover .stools, html:not(.phone) .view:hover .chbar, .stage .stools:focus-within, .stage .stools:has(.on), .stage .chbar:focus-within, .stage .chbar.on { opacity: 1 !important; } }
+html:not(.phone) .dbody > .view > .vf { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; } .gzoom { display: none; }
+@container (max-width: 460px) { html:not(.phone) .dbody > .view > .vh { flex-wrap: nowrap; } html:not(.phone) .dbody > .view > .vh > #pvInfo { display: none; } html:not(.phone) .dbody > .view > .vh > .spacer { flex: 1 1 0; } }
+@container (min-width: 500px) { .dstack.slim .dbody > .docbar { gap: 4px; } .dstack.slim .dbody > .docbar .tb-group { padding-left: 0; gap: 4px; } .dstack.slim .dbody > .docbar select { padding-left: 11px; padding-right: 24px; background-position-x: calc(100% - 9px); font-size: 12.5px; } }
+html:not(.phone) .dsplit.drow > .dstack:has(> .dbody > .drawer) { min-width: 268px; }   /* settings keep room for their sliders in a small window */
+/* how far the sheet is */
+.rprog { position: absolute; left: 0; right: 0; top: 0; height: 2px; z-index: 4; transform: scaleX(0); transform-origin: 0 50%; background: linear-gradient(90deg, #c9a25e, #f3dfae); opacity: 0; transition: opacity .25s .1s; pointer-events: none; } .rprog.on { opacity: 1; }
+/* layouts */
+.laym { position: fixed; z-index: 75; width: 316px; max-height: 76vh; overflow: auto; padding: 10px; border-radius: 14px; background: rgba(16,16,18,.99); border: 1px solid rgba(255,255,255,.1); box-shadow: 0 30px 60px -20px #000; animation: daPop .18s var(--ease); }
+.laym h4 { margin: 4px 6px 8px; font: 600 11.5px var(--ui); color: var(--muted); } .laym .lg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+.laym .lb { position: relative; display: grid; gap: 7px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.07); background: rgba(255,255,255,.03); color: var(--fg); font: 500 12px var(--ui); text-align: left; cursor: pointer; } .laym .lb:hover, .laym .lb:focus-visible { border-color: rgba(214,179,112,.6); background: rgba(214,179,112,.07); } .laym .lb.on { border-color: var(--gold); }
+.laym .lb > span:last-of-type { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 14px; }
+.laym .mini { display: flex; height: 62px; gap: 2px; pointer-events: none; } .laym .mini div { display: flex; gap: 2px; min-width: 0; min-height: 0; } .laym .mini .c { flex-direction: column; } .laym .mini i { flex: 1; border-radius: 2px; background: rgba(255,255,255,.13); } .laym .mini i.r { background: linear-gradient(180deg, #f3dfae, #c9a25e); } .laym .mini i.s { background: rgba(214,179,112,.45); } .laym .mini i.k { flex: 0 0 5px !important; background: rgba(255,255,255,.07); }
+.laym .lx { position: absolute; right: 5px; bottom: 4px; width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--dim); cursor: pointer; } .laym .lx:hover { color: #ff8a80; background: rgba(255,255,255,.06); }
+.laym .ls { display: flex; gap: 6px; } .laym .ls input { flex: 1; min-width: 0; height: 32px; }
+html.phone #layBtn { display: none; }
 /* ===================== v114: phone ===================== */
 /* One screen, no page scroll: top bar, preview, one panel at a time, playback, workspaces at the bottom. */
 html.phone, html.phone body { height: 100%; overflow: hidden; overscroll-behavior: none; }
@@ -902,7 +953,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
     <div class="viewset" id="texViews">
     <section class="view card" aria-label="Combined result">
       <div class="vh" data-tip="Every node combined, played back like in the game. Double-click a node to preview it here instead."><b>Combined result</b><span class="pill" id="pvInfo" data-tip="Working frame size · smoothing actually used (it can be capped for big frames)."></span><button class="pill prevpill" id="pvMode" hidden data-tip="Click (or press Esc) to go back to the final result."></button><span class="spacer" style="min-width:0"></span>
-        <select id="bg" aria-label="Preview background" data-tip="Background behind transparent pixels. Display only: never exported."><option value="checker">Checker</option><option value="black">Black</option><option value="grey">Gray</option></select></div>
+        <select id="bg" aria-label="Preview background" data-tip="Background behind transparent pixels. Display only: never exported."><option value="checker">Checker</option><option value="black">Black</option><option value="grey">Gray</option><option value="white">White</option></select></div>
       <div class="stage"><canvas id="pv" width="512" height="512"></canvas></div>
     </section>
     <section class="view card" aria-label="Flipbook sheet">
@@ -930,6 +981,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="fx-path.js"></script>
 <script src="fx-more.js"></script>
 <script src="fx-motion.js"></script>
+<script src="fx-ink.js"></script>
 <script src="fx-normal.js"></script>
 <script src="fx-code.js"></script>
 <script src="fx-subgraph.js"></script>
@@ -942,14 +994,15 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="mesh-debris.js"></script>
 <script src="mesh-fracture.js"></script>
 <script src="mesh-fbx.js"></script>
-<script src="lib-thumbs.js"></script>
-<script src="lib-thumbs-2.js"></script>
+<script src="lib-thumbs.js" defer></script>
+<script src="lib-thumbs-2.js" defer></script><!-- v116: 340 KB of pictures, the tool starts without waiting for them -->
 <script src="mesh-view.js"></script>
 <script src="presets-layout.js"></script>
 <script src="presets-flipbook.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
 <script src="ex-nodes.js"></script>
+<script src="ex-ink.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
 <script src="fx-matprev.js"></script>
@@ -1564,11 +1617,56 @@ const PRELUDE = (() => {
   const mods = AF.textureGlsl || [], base = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n", join = l => base + l.join("\n");
   let g = null; try { g = document.createElement("canvas").getContext("webgl2"); } catch (e) {}
   if (!g) return join(mods);
+  /* v116: this shader code already compiled on this browser: no need to test it again at every start */
+  const all = join(mods); let h = 5381; for (let i = 0; i < all.length; i++) h = (Math.imul(h, 33) ^ all.charCodeAt(i)) >>> 0; const PK = "atelier-flipbook-glsl", sig = h + ":" + all.length + ":" + navigator.userAgent.length;
+  try { if (localStorage.getItem(PK) === sig) { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return all; } } catch (e) {}
   const ok = src => { const sh = g.createShader(g.FRAGMENT_SHADER); g.shaderSource(sh, src + "\nvoid main(){ outC=vec4(0.); }"); g.compileShader(sh); const r = g.getShaderParameter(sh, g.COMPILE_STATUS), log = r ? "" : g.getShaderInfoLog(sh); g.deleteShader(sh); return [r, log]; };
   const lose = () => { try { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) {} };
-  if (ok(join(mods))[0]) { lose(); return join(mods); }
+  if (ok(all)[0]) { lose(); try { localStorage.setItem(PK, sig); } catch (e) {} return all; }
   const keep = []; mods.forEach(m => { const [r, log] = ok(join(keep.concat([m]))); if (r) keep.push(m); else console.error("VFX All-in-One: a node module's shader code does not compile and was left out:", String(m).trim().slice(0, 60), log); });
   lose(); return join(keep);
+})();
+
+/* v116: every shader used to carry the whole function library (80 KB of GLSL, parsed and compiled again for each node and each filter step).
+   LEAN cuts the library into its functions once, then gives a shader only the ones it calls, directly or not. The code that runs is the same.
+   timed(text): does this code depend on the time (uT), directly or through a function? */
+const LEAN = (() => {
+  function split(text) {
+    const src = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), list = []; let depth = 0, st = 0;
+    const push = to => { const t = src.slice(st, to).trim(); st = to; if (t) list.push({ t, names: [], keep: false }); };
+    for (let i = 0; i < src.length; i++) { const ch = src[i];
+      if (ch === "#" && !depth && !src.slice(st, i).trim()) { let e = src.indexOf("\n", i); if (e < 0) e = src.length; push(e); i = e; continue; }
+      if (ch === "{" || ch === "(") depth++; else if (ch === "}" || ch === ")") { depth--; if (ch === "}" && !depth && /^\s*[\w\s]+\(/.test(src.slice(st, st + 200))) push(i + 1); }
+      else if (ch === ";" && !depth) push(i + 1); }
+    push(src.length);
+    const by = new Map();
+    list.forEach((c, i) => {
+      let m; if (/^#define\s+(\w+)/.test(c.t)) c.names = [RegExp.$1];
+      else if (c.t[0] !== "#" && c.t.endsWith("}") && (m = /^[\w\s]*?(\w+)\s*\(/.exec(c.t))) c.names = [m[1]];
+      else if (/^(const|uniform|struct)\b/.test(c.t)) c.names = [...c.t.matchAll(/([A-Za-z_]\w*)\s*(?=[=;,[{])/g)].map(x => x[1]);
+      if (!c.names.length || /^(#version|precision|in |out )/.test(c.t)) c.keep = true;
+      c.names.forEach(n => { if (!by.has(n)) by.set(n, []); by.get(n).push(i); }); });
+    list.forEach(c => { c.deps = [...new Set((c.t.match(/[A-Za-z_]\w*/g) || []).filter(w => by.has(w)).flatMap(w => by.get(w)))]; });
+    return { list, by };
+  }
+  const libs = new Map(), lib = t => { let l = libs.get(t); if (!l) libs.set(t, l = split(t)); return l; };
+  function head(prelude, code) {
+    const { list, by } = lib(prelude), on = new Uint8Array(list.length), st = [];
+    list.forEach((c, i) => { if (c.keep) st.push(i); });
+    (code.match(/[A-Za-z_]\w*/g) || []).forEach(w => { const l = by.get(w); if (l) l.forEach(i => { if (!on[i]) st.push(i); }); });
+    while (st.length) { const i = st.pop(); if (on[i]) continue; on[i] = 1; list[i].deps.forEach(j => { if (!on[j]) st.push(j); }); }
+    return list.filter((c, i) => on[i]).map(c => c.t).join("\n");
+  }
+  let timeRe = null;
+  function timed(code) {
+    if (!timeRe) { const { list } = lib(PRELUDE), hit = new Set(["uT"]); let n;
+      do { n = hit.size; const re = new RegExp("\\b(" + [...hit].join("|") + ")\\b"); list.forEach(c => { if (c.t.endsWith("}") && c.names.length === 1 && !hit.has(c.names[0]) && re.test(c.t.slice(c.t.indexOf("{")))) hit.add(c.names[0]); }); } while (hit.size > n);
+      timeRe = new RegExp("\\b(" + [...hit].join("|") + ")\\b"); }
+    return timeRe.test(code);
+  }
+  const full = new Map();   // lean source -> the same shader with the whole library: only used if the lean one does not compile
+  return { timed, head, full: s => { const f = full.get(s); return f && f(); },
+    make: (prelude, code) => { const s = head(prelude, code) + "\n" + code; if (full.size > 600) full.clear(); if (!full.has(s)) full.set(s, () => prelude + "\n" + code); return s; } };
 })();
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
@@ -1633,11 +1731,13 @@ function genSource(targetId, mode) {
   const outType = (n, o) => { if (n.type === "reroute") { const l = linkTo(n.id, "x"), a = l && node(l.from); return a ? outType(a, l.fo) : "f"; } return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; };
   const passes = [], uses = [], fxMemo = new Map(), rasterMemo = new Map(), stack = new Set(); let ntex = 0;
   const slotRef = (id, k) => { const s = slotOf(id, k); return s === undefined ? "0." : `uV[${s >> 2}].${"xyzw"[s & 3]}`; };
-  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map() });
+  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map(), moving: new Set() });   // moving: nodes whose code uses the time
   const useTex = (u, idx) => { if (!u.reads.has(idx)) { u.reads.add(idx); uses[idx] = (uses[idx] || 0) + 1; } };
   const finish = (u, body, light) => {
     const samp = [...u.samplers].map(id => `uniform ${DEFS[node(id).type].dataTex ? "highp " : ""}sampler2D uImg${id};`).concat([...u.reads].map(i => `uniform sampler2D uFx${i};`)).join("\n");
-    return { src: `${light ? FX_PRELUDE : PRELUDE}\nuniform vec4 uV[${uvLen()}];\n${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, samplers: [...u.samplers], reads: [...u.reads] };
+    const rest = `${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, used = [...new Set([...rest.matchAll(/\buV\[(\d+)\]\.([xyzw])/g)].map(m => +m[1] * 4 + "xyzw".indexOf(m[2])))];
+    const nv = used.reduce((a, i) => Math.max(a, (i >> 2) + 1), 1);   // v116: only as many numbers as this shader reads
+    return { src: LEAN.make(light ? FX_PRELUDE : PRELUDE, `uniform vec4 uV[${nv}];\n${rest}`), samplers: [...u.samplers], reads: [...u.reads], used, moving: [...u.moving], timed: LEAN.timed(body) };
   };
   function inExpr(u, id, name, to) {
     const n = node(id), inp = DEFS[n.type].inputs.find(i => i.n === name), l = linkTo(id, name);
@@ -1692,6 +1792,7 @@ function genSource(targetId, mode) {
       res = d.code({ id, node: n, hasImg: !!n.img || !!d.autoImg, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
     const vars = {}; if (res.pre) u.lines.push(res.pre);   // v115: a line shared by all the outputs of the node
+    if (LEAN.timed(typeof res === "string" ? res : Object.values(res).join(";"))) u.moving.add(id);
     d.outputs.forEach(o => {
       const expr = typeof res === "string" ? res : res[o.n];
       const vn = `n${id}_${o.n}`; u.lines.push(`${o.t === "v" ? "vec2" : o.t === "c4" ? "vec4" : "float"} ${vn} = ${expr};`); vars[o.n] = vn;
@@ -1829,6 +1930,7 @@ function makeGL(canvas) {
   gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
   return G;
 }
+let progUid = 0;
 function getProg(G, fs, sync) {
   const gl = G.gl; let e = G.cache.get(fs);
   if (!e) {
@@ -1836,7 +1938,7 @@ function getProg(G, fs, sync) {
     const mk = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
     const p = gl.createProgram(), vs = mk(gl.VERTEX_SHADER, VS), f = mk(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, vs); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, "aPos"); gl.linkProgram(p);
-    e = { p, vs, f, ready: false, err: null, used: 0, fence: null };
+    e = { p, vs, f, ready: false, err: null, used: 0, fence: null, uid: ++progUid };
     if (!sync && !G.ext) { gl.validateProgram(p); e.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }   // no parallel-compile extension: validateProgram makes the GPU side finish the (lazy) link before the fence signals, so the later LINK_STATUS check does not block
     if (G.cache.size > 160) { const now = performance.now(); [...G.cache.entries()].filter(([, v]) => !v.pin && (v.ready || v.err || now - v.used > 10000)).sort((a, b) => a[1].used - b[1].used).slice(0, 40).forEach(([k, v]) => { if (!v.ready) { gl.deleteShader(v.vs); gl.deleteShader(v.f); } if (v.fence) gl.deleteSync(v.fence); gl.deleteProgram(v.p); G.cache.delete(k); }); }   // pending for 10 s = abandoned (its graph changed): free it too
     G.cache.set(fs, e);
@@ -1846,10 +1948,13 @@ function getProg(G, fs, sync) {
   if (e.err) throw new Error(e.err);
   if (!sync && G.ext && !gl.getProgramParameter(e.p, G.ext.COMPLETION_STATUS_KHR)) return null;
   if (e.fence) { if (!sync && gl.clientWaitSync(e.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return null; gl.deleteSync(e.fence); e.fence = null; }   // still compiling: poll again next frame (never blocks)
-  if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) { e.err = gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(e.p) || "shader error"; throw new Error(e.err); }
+  if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) {
+    const whole = LEAN.full(fs); if (whole && !gl.isContextLost()) { console.warn("lean shader refused, whole library used:", gl.getShaderInfoLog(e.f)); try { const w = getProg(G, whole, true); Object.assign(e, { p: w.p, locs: w.locs, nv: 0, ready: true }); w.pin = e.pin = true; return e; } catch (x) {} }   // v116: never worse than before
+    e.err = gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(e.p) || "shader error"; throw new Error(e.err); }
   const locs = {}, n = gl.getProgramParameter(e.p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(e.p, i); locs[u.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(e.p, u.name); }
   gl.deleteShader(e.vs); gl.deleteShader(e.f);
+  const nv = /uniform vec4 uV\[(\d+)\]/.exec(fs); e.nv = nv ? +nv[1] : 0;
   e.locs = locs; e.ready = true; return e;
 }
 const compileProg = (G, fs) => getProg(G, fs, true);
@@ -1894,11 +1999,11 @@ function imgTex(G, n) {
   im.src = n.img; return null;
 }
 /* v115: a table of numbers computed by the node itself from its settings (Path Stroke), sent again only when one of them changed */
-function dataTex(G, n, data) {
+function dataTex(G, n, data, t) {   // time(v, t): what changes in the table over the animation (Lightning: the number of the bolt)
   const D = DEFS[n.type].dataTex, gl = G.gl, v = k => { const s = slotOf(n.id, k); return s === undefined || s >= data.length ? 0 : data[s]; };
-  const sig = n.type + D.keys.map(v).join(); let e = G.tabs.get(n.id); if (e && e.sig === sig) return e.tex;
+  const step = D.time ? D.time(v, t) : 0, sig = n.type + D.keys.map(v).join() + "|" + step; let e = G.tabs.get(n.id); if (e && e.sig === sig) return e.tex;
   if (!e) { e = { tex: gl.createTexture() }; G.tabs.set(n.id, e); }
-  e.sig = sig; gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, D.w, D.h, 0, gl.RGBA, gl.FLOAT, D.bake(v));
+  e.sig = sig; gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, D.w, D.h, 0, gl.RGBA, gl.FLOAT, D.bake(v, step));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return e.tex;
 }
@@ -1907,9 +2012,9 @@ function bindCommon(G, prog, t, data, samplers) {
   gl.useProgram(prog.p);
   if (L.uT) gl.uniform1f(L.uT, t);
   if (L.uLoop) gl.uniform1f(L.uLoop, P.mode === "loop" ? 1 : 0);
-  if (L.uV) gl.uniform4fv(L.uV, data);
+  if (L.uV) { if (prog.nv) gl.uniform4fv(L.uV, data, 0, Math.min(data.length, prog.nv * 4)); else gl.uniform4fv(L.uV, data); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); if (L.uRamp) gl.uniform1i(L.uRamp, 0);
-  samplers.forEach((id, i) => { gl.activeTexture(gl.TEXTURE1 + i); const nd = eNode(id), tex = (nd && DEFS[nd.type].dataTex ? dataTex(G, nd, data) : imgTex(G, nd)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
+  samplers.forEach((id, i) => { gl.activeTexture(gl.TEXTURE1 + i); const nd = eNode(id), tex = (nd && DEFS[nd.type].dataTex ? dataTex(G, nd, data, t) : imgTex(G, nd)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
 }
 
 /* ---- Multi-pass : pool de textures intermédiaires (réutilisées), exécution du plan d'un genSource ---- */
@@ -1955,11 +2060,48 @@ const allSrcs = b => [b.src, ...b.plan.passes.flatMap(p => [p.src, ...(p.subs ||
 let curCell = null;   // atlas cell being rendered (its own random values), also for the earlier moments of Echo and Feedback
 const dataAt = t => { const d = uniformsAt(t); return curCell === null ? d : varySeeds(d, curCell); };
 let fxT = 0;   // time of the plan being run (read by c.val for animated pass counts)
-function runPlan(G, built, progs, t, data, base) {
+/* v116: filter steps already drawn are kept and used again. A step is recognised by what it is made of (its shader, the numbers it reads, its
+   images, the steps before it), so nothing can be out of date: another value = another key. In the sheet only what does not move is kept
+   (a blur of a still shape is drawn once instead of 64 times); in the node previews everything of the current frame is (a chain of filters
+   was drawn again for each node after it). Memory is limited, the least recently used goes first. */
+const fxFree = e => { if (e && !e.kept) e.busy = false; };
+const PASSES = {
+  stats: { hit: 0, miss: 0 }, off: false, uid: 0, max: () => (AF.phone() ? 32 : 256) * 1048576,
+  store(G) { return G.passes || (G.passes = { map: new Map(), ids: new Map(), bytes: 0, t: null }); },
+  still(id) { const n = eNode(id); if (!n || AF.anim.has(n)) return false; const z = STILL_IF[n.type]; return z ? z.every(k => +n.p[k] === 0) : false; },
+  keys(G, built, progs, t, data, R, nested) {
+    const out = new Array(built.plan.ntex).fill(0); if (PASSES.off) return out;
+    const S = PASSES.store(G), live = G === T && !nested, base = uniformCache;
+    if (live && S.t !== t) { S.t = t; for (const [k, e] of [...S.map]) if (e.moving) PASSES.drop(S, k); }   // another moment: the moving steps are of no use any more
+    if (S.ids.size > 6000) { S.ids.clear(); for (const k of [...S.map.keys()]) PASSES.drop(S, k); }
+    built.plan.passes.forEach((ps, i) => {
+      if (ps.subs || ps.dt || !ps.used) return;
+      let moving = ps.timed || ps.moving.some(id => !PASSES.still(id)); const rd = [];
+      for (const r of ps.reads) { const k = out[r]; if (!k) return; rd.push(k); if (S.mov && S.mov.has(k)) moving = true; }
+      if (moving && !live) return;
+      let vals = ""; for (const j of ps.used) { const v = data[j]; if (v !== base[j]) { if (!live) return; moving = true; } vals += v + ","; }
+      let imgs = ""; for (const id of ps.samplers) { const n = eNode(id); if (!n) return; if (DEFS[n.type].dataTex) { dataTex(G, n, data, t); const e = G.tabs.get(id); if (!live && AF.anim.has(n)) return; if (AF.anim.has(n)) moving = true; imgs += e.sig + ";"; } else { if (!imgTex(G, n)) return; const e = G.imgs.get(id); imgs += (e.uid || (e.uid = ++PASSES.uid)) + ";"; } }
+      const size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, it = ps.iters ? ps.iters(R).map(a => Array.from(a).join(",")).join(";") : "";
+      const k = [progs[i].uid, size, ps.fmt, P.mode, moving ? t : "", vals, rd.join(","), imgs, it].join("|");
+      let id = S.ids.get(k); if (!id) S.ids.set(k, id = ++PASSES.uid); out[ps.out] = id; if (moving) (S.mov || (S.mov = new Set())).add(id); });
+    if (S.mov && S.mov.size > 8000) S.mov.clear(), S.ids.clear();
+    return out; },
+  need(G, built, keys) { const S = PASSES.store(G), L = built.plan.passes, on = new Set(built.reads), r = new Array(L.length).fill(false);
+    for (let i = L.length - 1; i >= 0; i--) if (on.has(L[i].out)) { r[i] = true; if (!S.map.has(keys[L[i].out])) { L[i].reads.forEach(x => on.add(x)); (L[i].srcIdx || []).forEach(x => on.add(x)); } }
+    return r; },
+  get(G, k) { if (!k) return null; const S = PASSES.store(G), e = S.map.get(k); if (!e) { PASSES.stats.miss++; return null; } S.map.delete(k); S.map.set(k, e); PASSES.stats.hit++; e.tex.used = performance.now(); return e.tex; },
+  put(G, k, tex) { if (!k) return; const S = PASSES.store(G); tex.kept = true; const b = tex.size * tex.size * (tex.fmt === "float" ? 16 : 8); S.map.set(k, { tex, b, moving: !!(S.mov && S.mov.has(k)) }); S.bytes += b; },
+  drop(S, k) { const e = S.map.get(k); if (!e) return; S.map.delete(k); S.bytes -= e.b; e.tex.kept = false; e.tex.busy = false; },
+  trim(G) { const S = G.passes; if (S) for (const k of S.map.keys()) { if (S.bytes <= PASSES.max()) break; PASSES.drop(S, k); } }   // called once a picture is finished: never frees a step in use
+};
+function runPlan(G, built, progs, t, data, base, nested) {
   const plan = built.plan; if (!plan.passes.length) return null; fxT = t;
   const gl = G.gl, phys = new Array(plan.ntex), left = plan.uses.slice(), R = { base: Math.min(base, FX_MAX) };
-  const free = idx => { if (--left[idx] <= 0 && phys[idx]) phys[idx].busy = false; };
+  const free = idx => { if (--left[idx] <= 0) fxFree(phys[idx]); };
+  const keys = PASSES.keys(G, built, progs, t, data, R, nested), need = PASSES.need(G, built, keys);
   plan.passes.forEach((ps, i) => {
+    if (!need[i]) { ps.reads.forEach(free); return; }   // nobody reads it this time
+    const kept = PASSES.get(G, keys[ps.out]); if (kept) { phys[ps.out] = kept; ps.reads.forEach(free); return; }   // v116: already drawn with the same numbers
     if (ps.subs) { phys[ps.out] = runFeedback(G, ps, progs[i], t, R); dataAt(t); fxT = t; if (!plan.uses[ps.out]) phys[ps.out].busy = false; return; }
     const prog = progs[i], size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, iters = ps.iters ? ps.iters(R) : [FX_ZERO];
     const out = fxAcquire(G, size, ps.fmt), scratch = iters.length > 1 ? fxAcquire(G, size, ps.fmt) : null;
@@ -1975,7 +2117,7 @@ function runPlan(G, built, progs, t, data, base) {
       gl.drawArrays(gl.TRIANGLES, 0, 3); cur = tgt;
     }
     if (scratch) scratch.busy = false;
-    phys[ps.out] = out; if (!plan.uses[ps.out]) out.busy = false;
+    phys[ps.out] = out; PASSES.put(G, keys[ps.out], out); if (!plan.uses[ps.out]) fxFree(out);
     ps.reads.forEach(free);
   });
   return phys;
@@ -1992,9 +2134,9 @@ function runFeedback(G, ps, pr, t, R) {
   let B = fxAcquire(G, size, "half"); const src = ps.subs.map(() => fxAcquire(G, size, "half")), done = ps.subs.map(() => false);
   for (let k = from; k <= k1; k++) {
     const x = (k + rest) * dt, tt = loop ? ((x % 1) + 1) % 1 : Math.max(0, x), data = dataAt(tt);
-    ps.subs.forEach((b, j) => { if (done[j] && b.still) return; done[j] = true; const ph = runPlan(G, b, pr.subs[j].progs, tt, data, size);
+    ps.subs.forEach((b, j) => { if (done[j] && b.still) return; done[j] = true; const ph = runPlan(G, b, pr.subs[j].progs, tt, data, size, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, src[j].fb); gl.viewport(0, 0, size, size); bindCommon(G, pr.subs[j].prog, tt, data, b.samplers); if (ph) bindFx(G, pr.subs[j].prog, b.reads, ph, 1 + b.samplers.length, null);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); if (ph) b.reads.forEach(i => { if (ph[i]) ph[i].busy = false; }); });
+      gl.drawArrays(gl.TRIANGLES, 0, 3); if (ph) b.reads.forEach(i => fxFree(ph[i])); });
     const M0 = pr.main, tex = []; ps.srcIdx.forEach((i, j) => { tex[i] = src[j]; }); tex[ps.prevIdx] = A;
     gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, size, size); bindCommon(G, M0, tt, data, ps.samplers); bindFx(G, M0, ps.reads, tex, 1 + ps.samplers.length, null);
     if (M0.locs.uArg) gl.uniform4f(M0.locs.uArg, k - k0, k1 - k0 + 1, dt, 0); if (M0.locs.uDst) gl.uniform2f(M0.locs.uDst, size, size);
@@ -2007,7 +2149,7 @@ function runFeedback(G, ps, pr, t, R) {
   } else B.busy = false;
   src.forEach(e => { e.busy = false; }); return A;
 }
-function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phys[i]) phys[i].busy = false; }); fxTrim(G, 20000); } }
+function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => fxFree(phys[i])); PASSES.trim(G); fxTrim(G, 20000); } }
 
 /* Contexte principal : la planche du flipbook */
 const glc = document.createElement("canvas");
@@ -2095,9 +2237,10 @@ function prepareOutput(sync) {
   if (!prog || !progs) return null;
   outErr = null; return { built, prog, progs, out };
 }
+let glcVer = -1;   // version of the last frame drawn on the sheet
 function ensureSheet() {
   const { W, H } = sheetDims(), sig = sheetSig();
-  if (glc.width !== W || glc.height !== H) { glc.width = W; glc.height = H; }
+  if (glc.width !== W || glc.height !== H) { glc.width = W; glc.height = H; glcVer = -1; }
   if (sig !== sheetKey || cellVer.length !== frameCount()) { sheetKey = sig; cellVer = new Array(frameCount()).fill(-1); }
 }
 function cellTurn(f) {   // random atlas: which quarter-turn / mirror this cell gets (0 = as drawn). Never on normal maps or packed data: it would scramble their directions
@@ -2105,6 +2248,7 @@ function cellTurn(f) {   // random atlas: which quarter-turn / mirror this cell 
   return 1 + Math.floor((Math.abs(Math.sin((f + 1) * 91.345 + (P.varySeed || 0) * 47.13) * 43758.5453) % 1) * 7);
 }
 function renderCell(f, c) {
+  glcVer = version;
   const { H } = sheetDims(), cell = P.cell, ss = effSS(P.quality || 2), big = cell * ss; lastSS = ss;
   ensureHi(big);
   gl.bindVertexArray(M.vao); gl.disable(gl.BLEND);
@@ -2149,6 +2293,9 @@ function varyValue(n, k, pf, f) {
   return v;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
+/* v116: while a setting is being dragged only the frame on screen is drawn, at once and in full quality. The rest of the sheet waits for a
+   short pause: before, up to 64 frames were started at every step of the slider, and thrown away by the next one. */
+let lastEdit = -1e9; const dragging = () => performance.now() - lastEdit < 170;
 function pumpSheet(budget) {
   if (frame >= frameCount() || frame < 0) frame = 0;
   ensureSheet();
@@ -2159,7 +2306,7 @@ function pumpSheet(budget) {
   syncRamp(M, c.out);
   const n = frameCount(); let done = 0;
   if (cellVer[frame] !== version) { renderCell(frame, c); done++; }
-  for (let k = 1; k < n && done < budget; k++) { const f = (frame + k) % n; if (cellVer[f] !== version) { renderCell(f, c); done++; } }
+  if (!dragging()) for (let k = 1; k < n && done < budget; k++) { const f = (frame + k) % n; if (cellVer[f] !== version) { renderCell(f, c); done++; } }
   const all = !cellVer.some(v => v !== version); if (done && !all) gpuMark(M, M.lastProg !== c.prog); M.lastProg = c.prog;
   return all;
 }
@@ -2180,7 +2327,7 @@ const T = makeGL(tc);
 /* v105d: if Windows resets the GPU (driver timeout, sleep, driver update), the node previews get their context back instead of staying empty */
 if (T) {
   tc.addEventListener("webglcontextlost", e => { e.preventDefault(); thumbReads.length = 0; thumbPbos.length = 0; });
-  tc.addEventListener("webglcontextrestored", () => { Object.assign(T, makeGL(tc)); thumbSrc.clear(); markDown(null); });
+  tc.addEventListener("webglcontextrestored", () => { Object.assign(T, makeGL(tc), { fxPool: null, fxFmt: null, passes: null, fbMemo: null }); thumbSrc.clear(); markDown(null); });
 }
 const thumbMiss = new Map();   // id -> previews that came back empty in a row (a render the GPU dropped): drawn again, the last image stays meanwhile
 const thumbReads = [];   // { pbo, fence, copies, rows, ts }: batches on their way back from the GPU (at most 2: one is drawn while the other comes back)
@@ -2211,10 +2358,24 @@ function putThumbRead(R) {
       if (!any) { const m = (thumbMiss.get(id) || 0) + 1; thumbMiss.set(id, m); if (m <= 4) { dirtyThumbs.add(id); continue; } }
       else thumbMiss.delete(id);
     }
+    if (animSet.has(id) && sheetDone) REPLAY.keep(id, R.frame, R.ver, im);
+    if (R.frame !== frame && playing && !dragging()) { const c = REPLAY.map.get(id + ":" + frame); if (c && c.bm) continue; }   // late, and the right picture is already on screen
     if (ctx.canvas.width !== TS) ctx.canvas.width = ctx.canvas.height = TS;
     if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TS, TS, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
   }
 }
+/* v116: once the sheet is finished, the previews of a frame are kept: from the second turn of the playback on, nothing is drawn on the GPU or
+   read back any more, the pictures are only shown again. Any change (version) forgets them all. */
+const REPLAY = { map: new Map(), bytes: 0, ver: -1, hits: 0, max: () => (AF.phone() ? 32 : 192) * 1048576,
+  sync() { if (REPLAY.ver !== version) { REPLAY.map.forEach(e => e.bm && e.bm.close()); REPLAY.map.clear(); REPLAY.bytes = 0; REPLAY.ver = version; } },
+  keep(id, f, ver, im, opaque) { if (ver !== version || typeof createImageBitmap !== "function") return; REPLAY.sync(); const k = id + ":" + f, b = im.width * im.height * 4, old = REPLAY.map.get(k);
+    if (old) { if (old.ts === im.width) return; if (old.bm) old.bm.close(); REPLAY.map.delete(k); REPLAY.bytes -= old.b; }
+    if (REPLAY.bytes + b > REPLAY.max()) return; const e = { ts: im.width, b, bm: null }; REPLAY.map.set(k, e); REPLAY.bytes += b;
+    createImageBitmap(im).then(bm => { if (REPLAY.map.get(k) === e) e.bm = bm; else bm.close(); }, () => { if (REPLAY.map.get(k) === e) { REPLAY.map.delete(k); REPLAY.bytes -= b; } }); },
+  show(id) { const e = REPLAY.map.get(id + ":" + frame), n = e && e.bm && node(id), ctx = n && thumbCtx.get(id); if (!ctx || DEFS[n.type].domain !== "texture" || e.ts !== thumbTier(n)) return false;
+    if (ctx.canvas.width !== e.ts) ctx.canvas.width = ctx.canvas.height = e.ts;
+    if (n.type === "output") { bgFill(ctx, e.ts, e.ts, "checker"); ctx.drawImage(e.bm, 0, 0); } else { ctx.globalCompositeOperation = "copy"; ctx.drawImage(e.bm, 0, 0); ctx.globalCompositeOperation = "source-over"; }
+    REPLAY.hits++; return true; } };
 const thumbCtx = new Map(); // id -> 2d ctx
 const dirtyThumbs = new Set(), thumbSrc = new Map();
 let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = 32;
@@ -2242,7 +2403,8 @@ function thumbSource(n) {
 function pumpThumbs(ts) {
   if (!T || T.gl.isContextLost()) return;
   computeAnim();
-  if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
+  /* v116: while the sheet is being drawn it has the GPU for itself, the previews move again right after */
+  if (frame !== lastThumbFrame && (sheetDone || !playing || outErr)) { lastThumbFrame = frame; REPLAY.sync(); animSet.forEach(id => { if (REPLAY.show(id)) dirtyThumbs.delete(id); else dirtyThumbs.add(id); }); }   // live: every frame of the playback, like the main preview
   if (!finishThumbRead()) return;   // the previous previews are still on the GPU
   const tz = view.z + ":" + P.cell + ":" + window.devicePixelRatio;
   if (P.kind === "texture" && tz !== lastTierZ) { lastTierZ = tz; tierCheck = performance.now() + 180; }   // zoom: sharpen once it settles
@@ -2292,7 +2454,7 @@ function pumpThumbs(ts) {
     tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TS * 4, tg.STREAM_READ);
     tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TS, tc.width, rows * TS, tg.RGBA, tg.UNSIGNED_BYTE, 0);
     tg.bindBuffer(tg.PIXEL_PACK_BUFFER, null);
-    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows, ts: TS });
+    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows, ts: TS, frame, ver: version });
   }
   if (drawn) gpuMark(T, newProgs > 0);
 }
@@ -2556,7 +2718,7 @@ function structChanged(touched) {
   allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint(); if (SUBG) SUBG.bar();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
 }
-function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
+function paramChanged(rebuildDrawer, nodeId) { version++; lastEdit = performance.now(); markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
 /* ---- Quick controls: settings pinned from any node (right-click a setting's name), like Substance's exposed graph parameters ---- */
 let quickQ = 0;
 function queueQuick() { if (quickQ) return; quickQ = requestAnimationFrame(() => { quickQ = 0; renderQuick(); }); }
@@ -2746,11 +2908,11 @@ graph.addEventListener("pointermove", e => {
     nodeEls.forEach((el, k) => el.classList.toggle("sel", sel.has(k)));
   }
 });
-graph.addEventListener("pointerup", e => {
-  if (!drag) return;
+const endDrag = e => {
+  if (!drag) return; const lost = e.type === "pointercancel" || e.afLost;   // lost: the release was not seen, so nothing opens and nothing is connected
   const d = drag; drag = null; graph.classList.remove("panning");
   const m = graph.querySelector(".marquee"); if (m) m.remove();
-  if (d.kind === "pan" && !d.moved && d.button === 2) {
+  if (d.kind === "pan" && !d.moved && d.button === 2) { if (lost) return;
     if (d.nodeId) openNodeMenu(e.clientX, e.clientY, d.nodeId); else openSearch(e.clientX, e.clientY, null);
   } else if (d.kind === "move") {
     if (d.insG) { d.insG.classList.remove("ins"); const l = P.links[+d.insG.dataset.i]; if (l && insertOnWire(d.start[0].id, l)) return; }
@@ -2760,6 +2922,7 @@ graph.addEventListener("pointerup", e => {
   else if (d.kind === "wire") {
     tempWire = null;
     if (lastTargetEl) { lastTargetEl.classList.remove("target"); lastTargetEl.closest(".node").classList.remove("drop-target"); lastTargetEl = null; }
+    if (lost) { if (d.pushed) structChanged(d.freed ? [d.freed] : null); else renderWires(); return; }
     const tgt = findTarget(e.clientX, e.clientY, d);
     if (tgt) {
       if (!d.pushed) beginEdit();
@@ -2772,7 +2935,8 @@ graph.addEventListener("pointerup", e => {
       if (!(over && over.closest && over.closest(".node"))) openSearch(e.clientX, e.clientY, d); else renderWires();
     }
   }
-});
+};
+graph.addEventListener("pointerup", endDrag); graph.addEventListener("pointercancel", endDrag);
 graph.addEventListener("dblclick", e => {
   const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;   // le graphe capture la souris : on retrouve l'élément sous le curseur
   const fh = t.closest && !t.closest(".node") && t.closest(".gframe .fh"); if (fh && !t.closest("[data-fact]")) { editFrameTitle(fh.parentNode.dataset.id); return; }
@@ -3399,12 +3563,17 @@ $("dClose").onclick = () => { sel.clear(); nodeEls.forEach(el => el.classList.re
 const pv = $("pv"), sh = $("sh"), pctx = pv.getContext("2d"), sctx = sh.getContext("2d");
 let frame = 0, playing = true, lastTick = 0, lastTs = 0, infoVer = -1, sheetDone = false;
 const patterns = new WeakMap();
+function darkOutput() {   // every color of the ramp is dark, on a transparent background: ink, soot, shadows
+  const o = P && P.kind !== "mesh" ? outputNode() : null; if (!o || o.p.alphaMode !== "color" || !Array.isArray(o.p.ramp) || !o.p.ramp.length) return false;
+  const l = linkTo(o.id, "value"); return !!l && !linkTo(o.id, "rgba") && o.p.ramp.every(([, c]) => { const v = parseInt(String(c).slice(1), 16); return (v >> 16) * 0.3 + (v >> 8 & 255) * 0.59 + (v & 255) * 0.11 < 80; });
+}
 function bgFill(ctx, w, h, force) {
+  if (!force && $("bg").value === "white") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h); return; }
   const mode = force || $("bg").value;
   if (mode === "black") { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h); return; }
   if (mode === "grey") { ctx.fillStyle = "#565b6b"; ctx.fillRect(0, 0, w, h); return; }
-  let pat = patterns.get(ctx);
-  if (!pat) { const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d"); x.fillStyle = "#29292e"; x.fillRect(0, 0, 24, 24); x.fillStyle = "#181b25"; x.fillRect(0, 0, 12, 12); x.fillRect(12, 12, 12, 12); pat = ctx.createPattern(c, "repeat"); patterns.set(ctx, pat); }
+  const ink = darkOutput(), key = ink ? "ink" : "dark", pats = patterns.get(ctx) || patterns.set(ctx, {}).get(ctx); let pat = pats[key];   // v117: black ink on a dark checker is invisible: a dark image gets a paper-colored one
+  if (!pat) { const c = document.createElement("canvas"); c.width = c.height = 24; const x = c.getContext("2d"); x.fillStyle = ink ? "#ece7dc" : "#29292e"; x.fillRect(0, 0, 24, 24); x.fillStyle = ink ? "#dfd9cb" : "#181b25"; x.fillRect(0, 0, 12, 12); x.fillRect(12, 12, 12, 12); pat = pats[key] = ctx.createPattern(c, "repeat"); }
   ctx.fillStyle = pat; ctx.fillRect(0, 0, w, h);
 }
 function fitCanvas(c, aw, ah) {
@@ -3424,7 +3593,8 @@ const shCache = document.createElement("canvas"), shx = shCache.getContext("2d")
 function drawViews() {
   // redraw only when something visible changed (frame, sheet content, background, sizes, errors)
   const st1 = pv.parentElement, st2 = sh.parentElement;
-  const key = [frame, version, frontKey, sheetKey, cellVer.reduce((n, v) => n + (v === version), 0), $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
+  const nDone = cellVer.reduce((n, v) => n + (v === version), 0), hasSheet = frontKey.endsWith("|" + sheetKey), step = hasSheet ? "" : Math.ceil(nDone * 6 / cellVer.length);   // v116: a cell finished elsewhere in the sheet does not redraw the views (reading the GPU's canvas is slow on a phone). First sheet: 6 updates while it fills
+  const key = [frame, version, frontKey, sheetKey, cellVer[frame] === version, step, $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
   if (key === viewKey) return; viewKey = key;
   const { W, H } = sheetDims(), cell = P.cell;
   fitCanvas(pv, 1, 1); bgFill(pctx, pv.width, pv.height);
@@ -3436,13 +3606,13 @@ function drawViews() {
   if (chv) pvDraw(chv, 0, 0, chv.width, chv.height); else
   pvDraw(pvSrc, col * cell, row * cell, cell, cell);   // the 2D copy once it is current: no WebGL snapshot every frame
   if (PFX.length) runPostFx({ canvas: pv, ctx: pctx, src: pvSrc, complete: pvSrc === front, glCanvas: glc, sheetW: W, sheetH: H, cols: GC(), rows: GR(), cell, frame, frames: frameCount(), t: frameT(frame), version, sheetKey,
-    doneCells: cellVer.reduce((n, v) => n + (v === version), 0), image: isImg(), loop: P.mode === "loop", playing, fps: P.fps, previewing: !!previewTarget() });   // src: the sheet (front = complete 2D copy, else the WebGL sheet canvas glc, raw RGBA)
+    doneCells: nDone, image: isImg(), loop: P.mode === "loop", playing, fps: P.fps, previewing: !!previewTarget() });   // src: the sheet (front = complete 2D copy, else the WebGL sheet canvas glc, raw RGBA)
   if (outErr) { pctx.fillStyle = "#ff6f8a"; pctx.font = "13px Manrope, sans-serif"; pctx.fillText("Shader error: check the node outlined in red", 14, 24); }
   fitCanvas(sh, W, H);
   // la planche affichée est la dernière planche complète : pas de mélange ancien / nouveau pendant un calcul
   const src = frontKey.endsWith("|" + sheetKey) && front.width === W && front.height === H ? front : glc;
   const cw = sh.width / GC(), chh = sh.height / GR();
-  const sk = [src === front ? "f" + frontKey : "g" + version + ":" + cellVer.reduce((n, v) => n + (v === version), 0), sheetKey, $("bg").value, $("grid").checked, sh.width, sh.height].join("|");
+  const sk = [src === front ? "f" + frontKey : "g" + version + ":" + step, sheetKey, $("bg").value, $("grid").checked, sh.width, sh.height].join("|");
   if (sk !== shKey) {   // sheet content, background, grid or size changed: scale it once into the cache
     shKey = sk; if (shCache.width !== sh.width || shCache.height !== sh.height) { shCache.width = sh.width; shCache.height = sh.height; }
     bgFill(shx, sh.width, sh.height); shx.imageSmoothingQuality = "high"; shx.drawImage(src, 0, 0, W, H, 0, 0, sh.width, sh.height);
@@ -3459,14 +3629,18 @@ function drawViews() {
   if (isImg()) { $("fcount").textContent = `t ${P.stillT.toFixed(2)}`; if (fr.max !== "200") fr.max = 200; const v = Math.round(P.stillT * 200); if (+fr.value !== v) { fr.value = v; paintRange(fr); } }
   else { $("fcount").textContent = `${frame + 1} / ${frameCount()}`; if (+fr.max !== frameCount() - 1) fr.max = frameCount() - 1; if (+fr.value !== frame) { fr.value = frame; paintRange(fr); } }
 }
-let meshTlKey = "";
+let meshTlKey = "", progKey = "";
+const progBar = document.createElement("i"); progBar.className = "rprog"; pv.parentElement.appendChild(progBar);
+const cellsDone = () => cellVer.reduce((n, v) => n + (v === version), 0);
+function progress() { const n = cellVer.length, d = sheetDone ? n : cellsDone(), k = d + "/" + n; if (k === progKey) return; progKey = k; progBar.classList.toggle("on", !sheetDone && n > 1 && !dragging()); progBar.style.transform = `scaleX(${(d / n).toFixed(3)})`; }
 function tick(ts) {
   const dt = ts - lastTs; lastTs = ts;
-  if (dt > 40) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
+  if (dt > 40 && dt < 100) cellsPerTick = Math.max(1, cellsPerTick - 1); else if (dt > 0 && dt < 22) cellsPerTick = Math.min(16, cellsPerTick + 1);
   if (playing && ts - lastTick >= 1000 / Math.max(0.25, P.fps * (UI8.speed || 1))) { lastTick = ts; const nf = nFrames();
     if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
     else frame = V111.next(frame, nf); }
-  if (swapped || (AF.effect && AF.effect.on)) { GUARD.watch(ts, !swapped); requestAnimationFrame(tick); return; }   // v111: the Effect workspace covers the graph and the views
+  if (closeStart && !swapped) { GUARD.watch(ts, true); return; }   // v116: the start screen covers everything, the project waits (a heavy one cannot slow the choice down, nor close the app before it)
+  if (swapped || (AF.effect && AF.effect.on)) { GUARD.watch(ts, !swapped); return; }   // v111: the Effect workspace covers the graph and the views
   syncAnimRows(false);
   if (P.kind === "mesh") {
     if (infoVer !== version) { infoVer = version; updateInfo(); }
@@ -3474,21 +3648,24 @@ function tick(ts) {
     if (meshTlKey !== frame + "|" + P.meshFrames) { meshTlKey = frame + "|" + P.meshFrames; const fr = $("frame"); $("fcount").textContent = `${frame + 1} / ${P.meshFrames}`; if (+fr.max !== P.meshFrames - 1) fr.max = P.meshFrames - 1; if (+fr.value !== frame) fr.value = frame; paintRange(fr); }
     try { AF.meshView && AF.meshView.pump && AF.meshView.pump(ts); } catch (e) { console.error(e); }
     $("busy").classList.remove("on"); GUARD.watch(ts, true);
-    requestAnimationFrame(tick); return;
+    return;
   }
-  if (exporting) { requestAnimationFrame(tick); return; }   // an export owns the sheet canvas and the GPU: views and thumbnails wait (they keep their last image)
+  if (exporting) return;   // an export owns the sheet canvas and the GPU: views and thumbnails wait (they keep their last image)
   try { sheetDone = pumpSheet(cellsPerTick); } catch (e) { console.error(e); outErr = e.message; sheetDone = false; }
   if (sheetDone) {
     const key = version + "|" + sheetKey;
     if (frontKey !== key) { const { W, H } = sheetDims(); if (front.width !== W || front.height !== H) { front.width = W; front.height = H; } else fctx.clearRect(0, 0, W, H); fctx.drawImage(glc, 0, 0); frontKey = key; }
   }
   if (infoVer !== version) { infoVer = version; updateInfo(); }
-  $("busy").classList.toggle("on", !sheetDone);
+  $("busy").classList.toggle("on", !sheetDone); progress();
   try { pumpThumbs(ts); } catch (e) { console.error(e); }
   GUARD.watch(ts, (sheetDone || !!outErr) && !mainPending);
   drawViews();
-  requestAnimationFrame(tick);
 }
+AF.loop.busy(() => !closeStart && !swapped && (exporting || playing && !(P.kind !== "mesh" && isImg() && !PFX.some(f => !f.active || f.active())) || version !== infoVer
+  || (P.kind === "mesh" ? !!(AF.meshView && AF.meshView.busy && AF.meshView.busy()) : (!sheetDone && !outErr) || mainPending || tierCheck || thumbReads.length || dirtySeen())) && !(AF.effect && AF.effect.on));
+/* previews waiting to be drawn, except those out of sight (they stay in the list until the graph moves) */
+const dirtySeen = () => { if (dirtyThumbs.size !== dirtySeen.n) { dirtySeen.n = dirtyThumbs.size; dirtySeen.t = performance.now(); } return dirtyThumbs.size > 0 && performance.now() - dirtySeen.t < 1500; };
 let infoSig = "";
 function updateInfo() {
   const o0 = outputNode(), sig = [P.kind, P.output, P.cell, P.cols, P.rows, lastSS, o0 && o0.p.alphaMode, AF.pack && AF.pack.isPacked(), P.meshFrames, P.meshLoop].join("|");
@@ -3549,6 +3726,7 @@ let libThumbs = null;
 /* lib-thumbs.js ships a preview of every example (made when the version is built): the Library shows them as soon as it opens.
    Previews captured in this browser (your own presets, examples added later) come on top. */
 const libBuiltin = () => AF.libThumbsBuiltin || {};
+window.addEventListener("DOMContentLoaded", () => { libThumbs = null; });   // v116: the pictures (lib-thumbs*.js) arrive after the tool itself
 const libLoad = () => { if (!libThumbs) { let st = {}; try { st = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) {} libThumbs = Object.assign({}, st, libBuiltin()); } return libThumbs; };
 const FAVKEY = "atelier-flipbook-lib-favs";
 const libFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(FAVKEY) || "[]")); } catch (e) { return new Set(); } };
@@ -4037,26 +4215,29 @@ function gifEncode(w, h, frames, delayCs) {   // frames: Uint8Array RGB (w*h*3) 
   const cache = new Int16Array(32768).fill(-1);
   const near = k => { let c = cache[k]; if (c >= 0) return c; const r = ((k >> 10) << 3) | 4, g = (((k >> 5) & 31) << 3) | 4, b = ((k & 31) << 3) | 4; let bd = 1e9;
     for (let i = 0; i < 256; i++) { const p = prgb[i], d = (p[0] - r) ** 2 + (p[1] - g) ** 2 + (p[2] - b) ** 2; if (d < bd) { bd = d; c = i; } } cache[k] = c; return c; };
-  const out = []; const B = (...a) => a.forEach(x => out.push(x & 255)); const W16 = v => B(v, v >> 8); const S = t => { for (const ch of t) out.push(ch.charCodeAt(0)); };
+  let out = new Uint8Array(1 << 20), on = 0; const grow = k => { if (on + k > out.length) { const o = new Uint8Array(Math.max(out.length * 2, on + k)); o.set(out); out = o; } };   // v119: byte arrays instead of lists of numbers
+  const B = (...a) => { grow(a.length); for (const x of a) out[on++] = x & 255; }; const W16 = v => B(v, v >> 8); const S = t => { B(...[...t].map(ch => ch.charCodeAt(0))); };
   S("GIF89a"); W16(w); W16(h); B(0xF7, 0, 0); prgb.forEach(p => B(p[0], p[1], p[2]));
   B(0x21, 0xFF, 11); S("NETSCAPE2.0"); B(3, 1, 0, 0, 0);
+  const dict = new Uint16Array(4096 * 256), used = new Uint32Array(4096), bytes = new Uint8Array(w * h * 2 + 64), idx = new Uint8Array(w * h); let nu = 0;   // dict: (code, next color) -> code, 0 = none; only the used entries are cleared
+  const clear = () => { for (let i = 0; i < nu; i++) dict[used[i]] = 0; nu = 0; };
   for (const f of frames) {
     B(0x21, 0xF9, 4, 0x04, delayCs & 255, delayCs >> 8, 0, 0);
     B(0x2C); W16(0); W16(0); W16(w); W16(h); B(0);
-    const idx = new Uint8Array(w * h); for (let i = 0, j = 0; i < idx.length; i++, j += 3) idx[i] = near(((f[j] >> 3) << 10) | ((f[j + 1] >> 3) << 5) | (f[j + 2] >> 3));
+    for (let i = 0, j = 0; i < idx.length; i++, j += 3) idx[i] = near(((f[j] >> 3) << 10) | ((f[j + 1] >> 3) << 5) | (f[j + 2] >> 3));
     // LZW, min code size 8
-    B(8); const bytes = []; let cur = 0, nb = 0; const put = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes.push(cur & 255); cur >>= 8; nb -= 8; } };
-    let dict = new Map(), size = 9, next = 258; put(256, size);
+    B(8); let bn = 0, cur = 0, nb = 0; const put = (code, size) => { cur |= code << nb; nb += size; while (nb >= 8) { bytes[bn++] = cur & 255; cur >>= 8; nb -= 8; } };
+    clear(); let size = 9, next = 258; put(256, size);
     let pfx = idx[0];
-    for (let i = 1; i < idx.length; i++) { const c = idx[i], key = pfx * 256 + c, hit = dict.get(key);
-      if (hit !== undefined) { pfx = hit; continue; }
-      put(pfx, size); if (next < 4096) { dict.set(key, next++); if (next > (1 << size) && size < 12) size++; } else { put(256, size); dict = new Map(); size = 9; next = 258; }
+    for (let i = 1; i < idx.length; i++) { const c = idx[i], key = pfx * 256 + c, hit = dict[key];
+      if (hit) { pfx = hit; continue; }
+      put(pfx, size); if (next < 4096) { dict[key] = next++; used[nu++] = key; if (next > (1 << size) && size < 12) size++; } else { put(256, size); clear(); size = 9; next = 258; }
       pfx = c; }
-    put(pfx, size); put(257, size); if (nb > 0) bytes.push(cur & 255);
-    for (let i = 0; i < bytes.length; i += 255) { const n = Math.min(255, bytes.length - i); B(n); for (let k = 0; k < n; k++) out.push(bytes[i + k]); }
+    put(pfx, size); put(257, size); if (nb > 0) bytes[bn++] = cur & 255;
+    grow(bn + Math.ceil(bn / 255) + 1); for (let i = 0; i < bn; i += 255) { const n = Math.min(255, bn - i); out[on++] = n; out.set(bytes.subarray(i, i + n), on); on += n; }
     B(0);
   }
-  B(0x3B); return new Blob([new Uint8Array(out)], { type: "image/gif" });
+  B(0x3B); return new Blob([out.subarray(0, on)], { type: "image/gif" });
 }
 async function exportGif(size, job) {
   while (exporting) await new Promise(r => setTimeout(r, 50));
@@ -4240,7 +4421,8 @@ void main(){
   const DRAW = [(cv, ...a) => drawFlip(cv.getContext("2d"), ...a), drawTex, (cv, ...a) => drawMesh(cv.getContext("2d"), ...a), (cv, ...a) => drawFx(cv.getContext("2d"), ...a)], tm = [0, 0, 0, 0];
   let raf = 0, last = performance.now(), alive = true;
   const loop = now => {
-    if (!alive) return; const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (!alive) return; if (now - last < 30) { raf = requestAnimationFrame(loop); return; }   // v119: 30 images per second are enough for these cards
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
     cvs.forEach((cv, i) => { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
       if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
       speed[i] += (hov[i] ? 2.2 : 1) - speed[i] > 0 ? Math.min(dt * 3, (hov[i] ? 2.2 : 1) - speed[i]) : Math.max(-dt * 3, (hov[i] ? 2.2 : 1) - speed[i]);
@@ -4316,6 +4498,34 @@ function bakeTexture(d) {   // the sheet of a flipbook or a texture, small enoug
     return { canvas: c, cols: GC(), rows: GR(), frames: frameCount(), fps: P.fps, vary: !!P.vary && !isImg(), mode: outputNode().p.alphaMode, waitImages: P.nodes.some(n => n.img) }; }
   finally { back(); }
 }
+/* v119: the same sheet, a few frames at a time: the Effect workspace stays alive while its layers are rendered, and a phone's GPU never gets a
+   whole sheet at once. Between two steps the open project is back in place; the baked one keeps its own versions and shader slots, so nothing is
+   compiled or replayed twice. step() → the finished sheet, or null: call it again a little later. */
+function bakeSteps(d) {
+  let mine = null, f = 0, batch = 1, fence = null, at = 0; const gl = M.gl;
+  const enter = () => {
+    const keep = { P, uid, frame, previewId, seedShift, swapped, slots, freeSlots, slotTop, outCache, uniformCache, uniformVer, outErr };
+    if (!mine) { mine = { v: version + 1, sv: structVer + 1, slots: new Map(), freeSlots: [], slotTop: 0, outCache: { key: "", built: null }, uniformCache: null, uniformVer: -1 }; version += 2; structVer += 2; }
+    keep.version = version; keep.structVer = structVer; swapped = true; frame = 0; previewId = null; seedShift = 0;
+    P = mine.P || (mine.P = normalize(JSON.parse(JSON.stringify(d)))); if (SUBG) SUBG.register(P);
+    ({ slots, freeSlots, slotTop, outCache, uniformCache, uniformVer } = mine); version = mine.v; structVer = mine.sv; animVer++; allocSlots();
+    return () => { Object.assign(mine, { slots, freeSlots, slotTop, outCache, uniformCache, uniformVer }); ({ P, uid, frame, previewId, seedShift, swapped, slots, freeSlots, slotTop, outCache, uniformCache, uniformVer, outErr, version, structVer } = keep);
+      if (SUBG) { SUBG.register(P); SUBG.dirty(); } animVer++; };
+  };
+  const sync = () => { P.quality = 1; P.cell = isImg() ? 512 : [256, 128, 64].find(c => c * Math.max(GC(), GR()) <= 2048) || 64; };
+  return { free: () => { if (fence) { gl.deleteSync(fence); fence = null; } }, step() {
+    if (fence) { if (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return null; gl.deleteSync(fence); fence = null; const ms = performance.now() - at; batch = ms < 40 ? batch * 2 : ms > 110 ? Math.max(1, batch >> 1) : batch; }
+    const back = enter();
+    try { sync(); const n = frameCount(); if (f && glcVer !== version) f = 0;   // something else was drawn on the sheet meanwhile: start again
+      if (f < n) {
+        ensureSheet(); const c = prepareOutput(false); if (!c) { if (outErr || gl.isContextLost()) throw new Error(outErr || "the GPU stopped"); if (!outputNode()) throw new Error("Nothing is plugged into the Output."); return null; }   // its shaders are still compiling: the page is not blocked
+        syncRamp(M, c.out); at = performance.now();
+        for (let k = 0; k < batch && f < n; k++, f++) renderCell(f, c);
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); return null; }
+      const { W, H } = sheetDims(), c2 = document.createElement("canvas"); c2.width = W; c2.height = H; c2.getContext("2d").drawImage(glc, 0, 0);
+      return { canvas: c2, cols: GC(), rows: GR(), frames: n, fps: P.fps, vary: !!P.vary && !isImg(), mode: outputNode().p.alphaMode, waitImages: P.nodes.some(q => q.img) }; }
+    finally { back(); } } };
+}
 function meshAt(t) { const out = P.nodes.find(n => n.type === "meshout"), l = out && P.links.find(k => k.to === out.id && k.ti === "mesh"), r = AF.evalMeshGraph({ nodes: P.nodes, links: P.links }, DEFS, { t, loop: P.meshLoop !== false });
   const v = l && r.values.get(l.from), m = v && v[l.fo]; if (l && r.errors.get(l.from)) throw new Error(r.errors.get(l.from)); if (!AF.mesh.isMesh(m) || !m.indices.length) throw new Error("the mesh is empty"); return m; }
 const meshMoves = () => { const a = meshAt(0), b = meshAt(0.37); return a.positions.length !== b.positions.length || a.positions.some((v, i) => Math.abs(v - b.positions[i]) > 1e-3); };
@@ -4334,7 +4544,7 @@ AF.heightTex = { key: HTEX.key, get: HTEX.get, list: () => FXHOST.presetList(fal
 function bakeMesh(d) { const back = swapProject(d); try { if (!meshMoves()) return [meshAt(0)]; const n = Math.min(P.meshFrames, 32); return Array.from({ length: n }, (_, i) => meshAt(i / (P.meshLoop === false ? n - 1 : n))); } finally { back(); } }
 const presetFn = k => k.startsWith("tex:") ? (AF.texturePresets || {})[k.slice(4)] : k.startsWith("mesh:") ? AF.meshPresets[k.slice(5)] : PRESETS[k];
 const FXHOST = {
-  busy: () => swapped || !!exporting, fieldRow, gifEncode, persist: schedulePersist, bakeTexture, bakeMesh,
+  busy: () => swapped || !!exporting, fieldRow, gifEncode, persist: schedulePersist, bakeTexture, bakeSteps, bakeMesh,
   presetProject: k => { const f = presetFn(k); if (!f) return null; return Object.assign(k.startsWith("tex:") ? { output: "image", cell: 1024 } : k.startsWith("mesh:") ? { kind: "mesh", name: f().name, meshName: f().name } : {}, f()); },
   presetName: k => { const f = presetFn(k); return f ? String(f().name || k) : k; },
   presetList: mesh => mesh ? Object.keys(AF.meshPresets).map(k => ({ key: "mesh:" + k, name: AF.meshPresets[k]().name, tag: "mesh" }))
@@ -4372,7 +4582,7 @@ try { AF.effect && AF.effect.mount(AF.app, FXHOST); } catch (e) { console.error(
 try { AF.motionvec && AF.motionvec.mount && AF.motionvec.mount(AF.app); } catch (e) { console.error("motion vectors", e); }
 showStart(); if (GUARD.fresh) GUARD.dialog();
 window.__atelier = { get P() { return P; }, get view() { return view; }, applyView: () => applyView(), sheetPNG, exportAt, flushSheet, genSource, fitAll, get version() { return version; }, cellStatus: () => cellVer.filter(v => v === version).length, progCount: () => M.cache.size, thumbProgCount: () => T ? T.cache.size : 0 };
-requestAnimationFrame(tick);
+AF.loop.add(tick);
 
 /* ---------- resizable graph / result column ---------- */
 (() => {
@@ -4490,14 +4700,14 @@ const UI8 = {};
   app.appendChild(sb);
   let tAvg = 16, tLast = performance.now(), savedAt = null, lastDirty = null, sbT = 0;
   UI8.frame = () => {
-    const now = performance.now(), dt = now - tLast; tLast = now; if (dt < 500) tAvg += (dt - tAvg) * 0.05;
+    const now = performance.now(), dt = now - tLast; tLast = now; if (dt < 100) tAvg += (dt - tAvg) * 0.05;
     if (now - sbT < 250) return; sbT = now;
     const mesh = P.kind === "mesh", busy = !mesh && $("busy").classList.contains("on");
-    sb.classList.toggle("sb-busy", !!(busy || exporting)); $("sbState").textContent = exporting ? "Exporting…" : busy ? "Rendering…" : "Ready";
+    sb.classList.toggle("sb-busy", !!(busy || exporting)); $("sbState").textContent = exporting ? "Exporting…" : busy ? (cellVer.length > 1 ? `Rendering ${cellsDone()} / ${cellVer.length}` : "Rendering…") : "Ready";
     $("sbTime").textContent = `${tAvg.toFixed(1)} ms / frame`;
     if (mesh) { const m = $("meshInfo").textContent; $("sbSheet").textContent = m ? "Mesh · " + m : "Mesh"; $("xcInfo").textContent = (AF.meshView && $("meshInfo").textContent) || "FBX · VAT"; $("xcFileT").textContent = "File"; }
     else { const { W, H } = sheetDims(); $("sbSheet").textContent = isImg() ? `Texture ${W} × ${H}` : `Sheet ${W} × ${H} · ${GC()} × ${GR()}`; $("xcInfo").textContent = `${fileBase()} · ${W} × ${H}`; $("xcFileT").textContent = "PNG"; }
-    $("sbNodes").textContent = `${P.nodes.length} node${P.nodes.length > 1 ? "s" : ""}`;
+    $("sbNodes").textContent = `${P.nodes.length} node${P.nodes.length > 1 ? "s" : ""} · zoom ${Math.round(view.z * 100)} %`;
     if (lastDirty === true && !dirty) savedAt = Date.now(); lastDirty = dirty;
     $("sbSave").textContent = dirty ? "● Unsaved changes" : savedAt ? "Saved " + new Date(savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Saved"; $("sbSave").classList.toggle("dirty", dirty);
   };
@@ -4560,10 +4770,11 @@ const UI8 = {};
     const id = sel.size === 1 ? [...sel][0] : null, el = id != null ? nodeEls.get(id) : null, n = id != null ? node(id) : null;
     if (!el || !n || n.type === "reroute" || document.body.classList.contains("dragging")) { if (!mb.hidden) mb.hidden = true; mbKey = ""; return; }
     const r = el.getBoundingClientRect(), g = gw.getBoundingClientRect();
-    const x = Math.round(r.left - g.left + r.width / 2), y = Math.round(r.top - g.top - 8), k = x + "|" + y + "|" + id + "|" + previewId + "|" + !!n.bypass;
+    const x = Math.round(r.left - g.left + r.width / 2), up = Math.round(r.top - g.top - 8), low = Math.round(r.bottom - g.top + 8);
+    const below = up < 98 && low + 40 < g.height && !AF.phone(), y = below ? low : up, k = x + "|" + y + "|" + id + "|" + previewId + "|" + !!n.bypass;
     if (k === mbKey) return; mbKey = k;
     const out = y < 40 || x < 0 || x > g.width; mb.hidden = out; if (out) return;
-    mb.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+    mb.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${below ? 0 : -100}%)`;   // v116: under the node when the tool bar is in the way
     mb.querySelector('[data-nb="pv"]').classList.toggle("on", previewId === id);
     const bp = mb.querySelector('[data-nb="byp"]'); bp.classList.toggle("on", !!n.bypass); bp.hidden = P.kind === "mesh" || n.type === "output";
     mb.querySelector('[data-nb="pv"]').hidden = DEFS[n.type] && DEFS[n.type].isOutput;
@@ -4620,7 +4831,7 @@ const UI8 = {};
     ["Library", "Panels", () => $("libBtn").click(), "Shift+L"], ["Assets panel", "Panels", () => toggleAssets(), "Shift+A"], ["Nodes guide", "Panels", () => $("railGuide").click(), "Shift+G"], ["History", "Panels", () => hBtn.click()],
     ["Frame all", "View", () => $("fitBtn").click(), "Home"], ["Minimap", "View", () => $("mapBtn").click(), "Shift+M"], ["Play / pause", "View", () => $("play").click(), "Space"],
     ["Tidy graph", "Edit", () => V111.tidy(), "Shift+Q"], ["VFX Check", "Export", () => $("vfxCheck").click()],
-    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Reset panel layout", "View", () => DOCK.reset()], ["Guided tour", "Help", () => tour(true)]
+    ["Undo", "Edit", () => undo(), "Ctrl+Z"], ["Redo", "Edit", () => redoFn(), "Ctrl+Y"], ["Keyboard shortcuts", "Help", () => $("helpBtn").click()], ["Reset panel layout", "View", () => DOCK.reset()], ...(AF.phone() ? [] : DOCK.layouts().map(n => ["Layout: " + n, "View", () => DOCK.use(n)])), ["Guided tour", "Help", () => tour(true)]
   ].map(([l, g, run, k]) => ({ l, g, run, k }));
   let cpItems = [], cpIdx = 0;
   const cpDraw = () => {
@@ -4685,8 +4896,8 @@ const UI8 = {};
   UI8.tour = tour;
 
   /* one light loop for the mini-bar, the transport and the status bar */
-  const loop = () => { try { if (typeof DOCK !== "undefined" && DOCK.refresh) DOCK.refresh(); UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } requestAnimationFrame(loop); };
-  requestAnimationFrame(loop);
+  const loop = () => { try { if (typeof DOCK !== "undefined" && DOCK.refresh && !AF.press.held && performance.now() - AF.press.up > 260) DOCK.refresh();   /* v124: no panel opens under a button that is down, nor between the two clicks of a double-click */ UI8.minibar(); UI8.transport(); UI8.frame(); } catch (e) { console.error(e); } };
+  AF.loop.add(loop);
 })();
 /* ======================= v111: VFX Check, Tidy graph, loop range ======================= */
 const V111 = {};
@@ -4790,7 +5001,7 @@ const V111 = {};
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   V111.next = (f, n) => { const a = Math.round(rg[0] * (n - 1)), b = Math.round(rg[1] * (n - 1)); return f + 1 > b || f + 1 < a ? a : f + 1; };
   V111.setRange = (a, b) => { rg = [a, b]; put(); };
-  AF.v111 = V111;
+  AF.v111 = V111; AF.perf = { PASSES, REPLAY, LEAN, sheet: glc };   // v116: read by the tests
 })();
 /* ======================= v110: dockable panels (Julien: « comme dans Photoshop / Substance Designer ») =======================
    Every panel has a tab. Drag a tab onto another panel: its middle = stack as a tab, its edges = put it to the left / right /
@@ -4811,9 +5022,14 @@ const DOCK = {};
     time:   { t: "Timeline", el: () => q(".timeline"), on: () => true, compact: true },
     export: { t: "Export", el: () => q(".xcard"), on: () => true, compact: true }
   };
-  const DEF = () => ({ d: "row", c: [
-    { s: ["graph"], w: 52 }, { s: ["insp"], w: 20 },
-    { d: "col", w: 28, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d"], w: 64 }, { s: ["sheet", "uv"], w: 36 }, { s: ["time"], w: 1 }, { s: ["export"], w: 1 }] }] });
+  /* v116: ready-made layouts. Standard gives the result about twice the surface it had: the timeline runs under the graph, the one-line panels are slim */
+  const LAYOUTS = [
+    ["Standard", () => ({ d: "row", c: [{ d: "col", w: 65, c: [{ d: "row", w: 1, c: [{ s: ["graph"], w: 71 }, { s: ["insp"], w: 29 }] }, { s: ["time"], w: 1 }] }, { d: "col", w: 35, c: [{ s: ["out"], w: 1 },
+      ...(innerHeight < 800 ? [{ s: ["result", "v3d", "sheet", "uv"], w: 100 }] : [{ s: ["result", "v3d"], w: 60 }, { s: ["sheet", "uv"], w: 40 }]), { s: ["export"], w: 1 }] }] })],   // low window: one picture at a time, as tabs, instead of two tiny ones
+    ["Big preview", () => ({ d: "row", c: [{ d: "col", w: 50, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d", "sheet", "uv"], w: 1 }, { s: ["time"], w: 1 }] }, { d: "col", w: 50, c: [{ d: "row", w: 1, c: [{ s: ["graph"], w: 62 }, { s: ["insp"], w: 38 }] }, { s: ["export"], w: 1 }] }] })],
+    ["Big graph", () => ({ d: "row", c: [{ d: "col", w: 75, c: [{ s: ["graph"], w: 1 }, { s: ["time"], w: 1 }] }, { d: "col", w: 25, c: [{ s: ["result", "v3d", "sheet", "uv"], w: 45 }, { s: ["insp"], w: 55 }, { s: ["out"], w: 1 }, { s: ["export"], w: 1 }] }] })],
+    ["Classic", () => ({ d: "row", c: [{ s: ["graph"], w: 52 }, { s: ["insp"], w: 20 }, { d: "col", w: 28, c: [{ s: ["out"], w: 1 }, { s: ["result", "v3d"], w: 64 }, { s: ["sheet", "uv"], w: 36 }, { s: ["time"], w: 1 }, { s: ["export"], w: 1 }] }] })]];
+  const DEF = LAYOUTS[0][1];
   /* ---- tree helpers ---- */
   const ids = t => t.s ? t.s.slice() : t.c.flatMap(ids);
   const valid = t => { try { const a = ids(t).sort(), b = Object.keys(PANELS).sort(); return a.length === b.length && a.every((x, i) => x === b[i]); } catch (e) { return false; } };
@@ -4850,10 +5066,10 @@ const DOCK = {};
       if (t.s) {
         const vis = t.s.filter(avail); if (!vis.length) return null;
         if (!t.a || !vis.includes(t.a)) t.a = vis[0];
-        const st = document.createElement("div"); st.className = "dstack" + (vis.every(id => PANELS[id].compact) ? " compact" : ""); st._t = t;
+        const thin = vis.every(id => PANELS[id].compact), st = document.createElement("div"); st.className = "dstack" + (thin ? " compact" : "") + (thin && vis.length === 1 && !mode && dir === "col" ? " slim" : ""); st._t = t;
         const bar = document.createElement("div"); bar.className = "dtabbar";
-        vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t;
-          b.dataset.tip = "Drag this tab to move the panel: onto another panel's middle to stack it there, onto its edge to put it beside it. Right-click: reset the layout."; bar.appendChild(b); });
+        vis.forEach(id => { const b = document.createElement("button"); b.type = "button"; b.className = "dtab" + (id === t.a ? " on" : ""); b.dataset.p = id; b.textContent = PANELS[id].t; b.setAttribute("aria-label", PANELS[id].t);
+          b.dataset.tip = PANELS[id].t + ": drag to move the panel. Onto another panel's middle: stack it there. Onto its edge: put it beside it. Right-click: layouts."; bar.appendChild(b); });
         if (mode) bar.querySelectorAll(".dtab").forEach(b => { delete b.dataset.tip; });
         const body = document.createElement("div"); body.className = "dbody";
         const el = PANELS[t.a].el(); if (el) body.appendChild(el);
@@ -4869,8 +5085,12 @@ const DOCK = {};
     };
     const top = build(tree, null); if (top) { top.style.flex = "1 1 0"; root.appendChild(top); }
     requestAnimationFrame(() => { viewKey = shKey = ""; window.dispatchEvent(new Event("resize"));   // canvases moved: draw them again
-      if (fitLater && graph.clientWidth) { fitLater = false; fitAll(false); } });
+      const gw = graph.clientWidth, shrunk = graphW && gw && gw < graphW; if (gw) graphW = gw;
+      if (fitLater && gw) { fitLater = false; fitAll(false); }
+      else if (shrunk && !mode && sel.size === 1) { const el = nodeEls.get([...sel][0]); if (el) {   // v124: the Inspector opened over the node just clicked: slide the graph so the node stays in sight
+        const g = graph.getBoundingClientRect(), r = el.getBoundingClientRect(), over = r.right - (g.right - 24), room = r.left - (g.left + 24); if (over > 0 && r.left < g.right + gw && room > 0) { view.x -= Math.min(over, room); applyView(); } } } });
   }
+  let graphW = graph.clientWidth;
   DOCK.refresh = () => { const s = Object.keys(PANELS).map(avail).join(""); if (s !== sig) { sig = s; render(); } };
   DOCK.show = id => { const f = findStack(tree, id); if (!f || f.st.a === id || !avail(id)) return; f.st.a = id; sig = ""; DOCK.refresh(); };
   DOCK.phone = m => { if (m === mode) return; if (!mode) desk = tree; const keep = mode && m ? ids(tree).filter(id => (findStack(tree, id) || {}).st.a === id) : [];
@@ -4889,7 +5109,7 @@ const DOCK = {};
   });
   root.addEventListener("dblclick", e => { const g = e.target.closest(".dgut"); if (!g || g._a.el.dataset.compact || g._b.el.dataset.compact) return; const s = ((g._a.k.w || 1) + (g._b.k.w || 1)) / 2; g._a.k.w = g._b.k.w = s; save(); sig = ""; DOCK.refresh(); });
   /* ---- tabs: click = show, drag = move ---- */
-  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (mode) return; if (confirm("Reset the panel layout to the default one?")) DOCK.reset(); });
+  root.addEventListener("contextmenu", e => { if (!e.target.closest(".dtab")) return; e.preventDefault(); if (mode) return; layMenu(e.clientX, e.clientY); });
   root.addEventListener("pointerdown", e => {
     const tab = e.target.closest(".dtab"); if (!tab || e.button !== 0 || mode) return;
     const id = tab.dataset.p, x0 = e.clientX, y0 = e.clientY; let drag = false, drop = null;
@@ -4945,6 +5165,27 @@ const DOCK = {};
     save(); sig = ""; DOCK.refresh();
   }
   DOCK.move = (id, targetId, side) => { const t = targetId ? (findStack(tree, targetId) || {}).st : null; move(id, t, side); };
+  /* ---- v116: layouts menu: the ready-made ones and yours, drawn as small plans ---- */
+  const LKEY = "atelier-flipbook-layouts", mine = () => { try { return JSON.parse(localStorage.getItem(LKEY) || "[]").filter(l => l && l.n && valid(l.t)); } catch (e) { return []; } }, keepMine = l => { try { localStorage.setItem(LKEY, JSON.stringify(l)); } catch (e) { toast("This browser's storage is full: the layout was not saved."); } };
+  const shape = t => t.s ? t.s.join() : t.d + "(" + t.c.map(k => shape(k) + ":" + (k.s && k.s.every(id => PANELS[id].compact) ? "" : Math.round(k.w * 100 / t.c.reduce((a, b) => a + (b.w || 1), 0)))).join(";") + ")";
+  const mini = (t, col) => t.s ? (t.s.every(id => PANELS[id].compact) && col ? '<i class="k"></i>' : `<i class="${t.s.includes("result") ? "r" : t.s.includes("sheet") ? "s" : ""}" style="flex-grow:${t.w || 1}"></i>`) : `<div class="${t.d === "col" ? "c" : ""}" style="flex:${t.w || 1} 1 0">${t.c.map(k => mini(k, t.d === "col")).join("")}</div>`;
+  DOCK.set = t => { if (mode || !valid(t)) return false; tree = JSON.parse(JSON.stringify(t)); save(); sig = ""; fitLater = true; DOCK.refresh(); return true; };
+  DOCK.layouts = () => LAYOUTS.map(l => l[0]).concat(mine().map(l => l.n));
+  DOCK.use = n => { const l = LAYOUTS.find(l => l[0] === n), m = mine().find(l => l.n === n); return DOCK.set(l ? l[1]() : m && m.t); };
+  const lm = document.createElement("div"); lm.className = "laym"; lm.hidden = true; lm.setAttribute("role", "dialog"); lm.setAttribute("aria-label", "Panel layouts"); document.body.appendChild(lm);
+  const layBtn = document.createElement("button"); layBtn.type = "button"; layBtn.className = "btn icon"; layBtn.id = "layBtn"; layBtn.setAttribute("aria-label", "Panel layouts"); layBtn.dataset.tip = "Panel layouts: ready-made ones, and your own.";
+  layBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="1.8" y="2.5" width="12.4" height="11" rx="2"/><path d="M9.2 2.5v11M9.2 8h5"/></svg>'; $("histBtn").after(layBtn);
+  function layMenu(x, y) {
+    const cur = shape(tree), L = mine(), card = (n, t, i) => `<button type="button" class="lb${shape(t) === cur ? " on" : ""}" data-l="${i}"><span class="mini">${mini(Object.assign({}, t, { w: 1 }), false)}</span><span>${escH(n)}</span></button>`;
+    lm.innerHTML = `<h4>Layouts</h4><div class="lg">${LAYOUTS.map((l, i) => card(l[0], l[1](), "b" + i)).join("")}</div>` + (L.length ? `<h4>Mine</h4><div class="lg">${L.map((l, i) => `<div style="position:relative;display:grid">${card(l.n, l.t, "m" + i)}<button type="button" class="lx" data-del="${i}" aria-label="Delete ${escH(l.n)}">×</button></div>`).join("")}</div>` : "") + `<form class="ls"><input type="text" maxlength="24" placeholder="Name of the current layout" aria-label="Name of the current layout"><button class="btn">Save</button></form>`;
+    lm.hidden = false; lm.style.left = Math.max(8, Math.min(x, innerWidth - lm.offsetWidth - 8)) + "px"; lm.style.top = Math.max(8, Math.min(y, innerHeight - lm.offsetHeight - 8)) + "px";
+    lm.querySelector("form").onsubmit = e => { e.preventDefault(); const n = lm.querySelector("input").value.trim(); if (!n) { lm.querySelector("input").focus(); return; } if (LAYOUTS.some(l => l[0] === n)) return toast("This name is already used by a ready-made layout."); keepMine(mine().filter(l => l.n !== n).concat([{ n, t: DOCK.tree() }]).slice(-12)); toast(`Layout “${n}” saved`); layMenu(x, y); };
+    lm.onclick = e => { const d = e.target.closest("[data-del]"), b = e.target.closest("[data-l]"); if (d) { const l = mine(); l.splice(+d.dataset.del, 1); keepMine(l); layMenu(x, y); } else if (b) { const i = +b.dataset.l.slice(1); DOCK.set(b.dataset.l[0] === "b" ? LAYOUTS[i][1]() : mine()[i].t); lm.hidden = true; } };
+  }
+  layBtn.onclick = () => { if (!lm.hidden) { lm.hidden = true; return; } const r = layBtn.getBoundingClientRect(); layMenu(r.right - 316, r.bottom + 8); };
+  document.addEventListener("pointerdown", e => { if (!lm.hidden && !lm.contains(e.target) && !layBtn.contains(e.target)) lm.hidden = true; }, true);
+  window.addEventListener("keydown", e => { if (lm.hidden) return; if (e.key === "Escape") { lm.hidden = true; e.stopImmediatePropagation(); } else if (lm.contains(e.target)) e.stopImmediatePropagation(); }, true);
+  DOCK.menu = () => layBtn.click();
   DOCK.tree = () => JSON.parse(JSON.stringify(tree));
   AF.dock = DOCK;
   DOCK.phone(AF.phone()); DOCK.refresh();

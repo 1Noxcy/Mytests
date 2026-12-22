@@ -268,10 +268,21 @@
   /* Memo: a node is pure (type + settings + animation (+ time when animated) + its input objects), so an unchanged node
      keeps its previous result object: a slider on the last node re-runs that node only, and unchanged meshes keep their identity. */
   const memo = new Map();   // id -> { sig, ins, out, err, up }
+  /* v119: a node that moves also keeps its result for each frame of the loop, so a second turn of the loop computes nothing. Bounded memory:
+     when it is full, only results nobody used for 10 s make room (a loop too long for it keeps the frames it already has). */
+  const FR = AF.meshFrames = { map: new Map(), bytes: 0, max: (AF.phone && AF.phone() ? 16 : 64) * 1048576, hits: 0, off: false,
+    size: out => { let b = 200; for (const k in out) { const v = out[k]; if (v && typeof v === "object") for (const q in v) { const a = v[q]; if (a && a.length !== undefined && typeof a !== "string") b += a.byteLength !== undefined ? a.byteLength : a.length * 8; } } return b; },
+    get: k => { const e = FR.off ? null : FR.map.get(k); return e || null; },
+    use: (k, e) => { FR.hits++; e.at = performance.now(); FR.map.delete(k); FR.map.set(k, e); },
+    drop: k => { const e = FR.map.get(k); if (e) { FR.map.delete(k); FR.bytes -= e.bytes; } },
+    put: (k, e) => { if (FR.off) return; FR.drop(k); const at = performance.now(); e = Object.assign({ at, bytes: FR.size(e.out) }, e);
+      while (FR.bytes + e.bytes > FR.max && FR.map.size) { const [k0, e0] = FR.map.entries().next().value; if (at - e0.at < 10000) return; FR.drop(k0); }
+      if (e.bytes <= FR.max) { FR.map.set(k, e); FR.bytes += e.bytes; } },
+    clear: () => { FR.map.clear(); FR.bytes = 0; } };
   AF.evalMeshGraph = function (graph, defs, info) {
     const values = new Map(), errors = new Map(), upstream = new Set(), byId = new Map(graph.nodes.map(n => [n.id, n]));
     const linkTo = (id, pin) => graph.links.find(l => l.to === id && l.ti === pin);
-    const tt = info && info.t || 0, lp = !info || info.loop !== false;
+    const tt = info && info.t || 0, lp = !info || info.loop !== false, timed = new Set();   // timed: nodes whose result changes with the time
     function ev(id, stack) {
       if (values.has(id)) return values.get(id);
       if (stack.has(id)) throw new Error("loop in the graph");
@@ -284,8 +295,12 @@
         if (d.memoKey) sig += "|" + d.memoKey(n, tt);   // v113: reads something outside the graph, but can say when it changed (Displace by Texture)
         if (d.volatile) sig = null;   // reads state outside the graph: never memoized
       } catch (e) { ins = null; sig = null; }   // (a loop): no memo, the normal path below reports it as before
-      const mm = sig !== null && memo.get(id);
-      if (mm && mm.sig === sig && mm.ins.length === ins.length && mm.ins.every((x, i) => x === ins[i])) {
+      const moves = A.has(n) || ((d.animated || d.anim) && !(d.still && d.still(n))) || d.inputs.some(inp => { const l = linkTo(id, inp.n); return l && timed.has(l.from); });
+      if (moves) timed.add(id);
+      const same = m => m && m.sig === sig && m.ins.length === ins.length && m.ins.every((x, i) => x === ins[i]), fk = id + "|" + tt;
+      let mm = sig !== null && memo.get(id);
+      if (!same(mm) && moves && sig !== null) { const f = FR.get(fk); if (same(f)) { FR.use(fk, f); memo.set(id, f); mm = f; } }
+      if (same(mm)) {
         Object.assign(out, mm.out); if (mm.err != null) errors.set(id, mm.err); if (mm.up) upstream.add(id);
         stack.delete(id); values.set(id, out); return out;
       }
@@ -309,7 +324,7 @@
         if (d.outputs.length === 1 && !(r && typeof r === "object" && !M.isMesh(r) && !M.isCurve(r) && d.outputs[0].n in r)) out[d.outputs[0].n] = r;
         else Object.assign(out, r || {});
       } catch (e) { errors.set(id, e.message || String(e)); if (e.upstream) upstream.add(id); }
-      if (sig !== null) memo.set(id, { sig, ins, out, err: errors.get(id), up: upstream.has(id) });
+      if (sig !== null) { const e = { sig, ins, out, err: errors.get(id), up: upstream.has(id) }; memo.set(id, e); if (moves) FR.put(fk, e); }
       stack.delete(id); values.set(id, out); return out;
     }
     graph.nodes.forEach(n => { if (defs[n.type] && defs[n.type].domain === "mesh") ev(n.id, new Set()); });

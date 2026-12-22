@@ -198,12 +198,14 @@ void main(){
       if (quads && m.indices.length > 120000 && performance.now() - (R.setAt || 0) < 300) {
         if (R.wireFor === m) return; quads = false; clearTimeout(R.wireT); R.wireT = setTimeout(() => { R.wireFor = null; dirty = true; }, 320);
       }
-      R.wireFor = m; R.wireQ = !!quads;
-      const idx = m.indices, seen = new Set(), out = [], nv = m.positions.length / 3, qd = quads ? AF.mesh.quadPairs(m) : null;
+      const idx = m.indices, out = [], nv = m.positions.length / 3;
+      if (!quads && R.wireQ === false && R.wireNv === nv && sameList(R.wireIdx, idx)) { R.wireFor = m; return; }   // v119: only the vertices moved, the edges are the same
+      R.wireFor = m; R.wireQ = !!quads; R.wireIdx = idx; R.wireNv = nv;
+      const qd = quads ? AF.mesh.quadPairs(m) : null, seen = edgeSet(nv, idx.length);
       for (let i = 0; i + 2 < idx.length; i += 3) for (let k = 0; k < 3; k++) {
         if (qd && qd.diag[i / 3] === k) continue;   // quad view: hide the diagonal
-        const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a;
-        if (!seen.has(key)) { seen.add(key); out.push(a, b); }
+        const a = idx[i + k], b = idx[i + (k + 1) % 3];
+        if (seen(a, b)) out.push(a, b);
       }
       gl.bindVertexArray(R.vaoW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(out), gl.DYNAMIC_DRAW); gl.bindVertexArray(null);
       R.nWire = out.length;
@@ -227,8 +229,8 @@ void main(){
       gl.disableVertexAttribArray(2); gl.vertexAttrib2f(2, 0, 0); gl.disableVertexAttribArray(3); gl.vertexAttrib4f(3, 1, 1, 1, 1);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bI); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, m.indices instanceof Uint32Array ? m.indices : Uint32Array.from(m.indices), gl.STATIC_DRAW);
       gl.bindVertexArray(null);
-      g.wire = () => { if (g.nW) return; const idx = m.indices, seen = new Set(), out = [], nv = m.positions.length / 3;
-        for (let i = 0; i + 2 < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3], key = a < b ? a * nv + b : b * nv + a; if (!seen.has(key)) { seen.add(key); out.push(a, b); } }
+      g.wire = () => { if (g.nW) return; const idx = m.indices, out = [], seen = edgeSet(m.positions.length / 3, idx.length);
+        for (let i = 0; i + 2 < idx.length; i += 3) for (let k = 0; k < 3; k++) { const a = idx[i + k], b = idx[i + (k + 1) % 3]; if (seen(a, b)) out.push(a, b); }
         gl.bindVertexArray(g.vaoW); gl.bindBuffer(gl.ARRAY_BUFFER, g.bP); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, g.bW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Uint32Array.from(out), gl.STATIC_DRAW); gl.bindVertexArray(null); g.nW = out.length; };
       ghostBuf.set(m, g); return g;
@@ -297,6 +299,13 @@ void main(){
     return R;
   }
   const toF32 = a => a instanceof Float32Array ? a : Float32Array.from(a);
+  /* v119: same numbers in both lists? */
+  const sameList = (a, b) => { if (a === b) return true; if (!a || !b || a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  /* each edge once: seen(a, b) is true the first time. Chained lists in typed arrays, about ten times faster than a Set of keys */
+  function edgeSet(nv, max) {
+    const head = new Int32Array(nv).fill(-1), next = new Int32Array(max), other = new Uint32Array(max); let n = 0;
+    return (a, b) => { const lo = a < b ? a : b, hi = a < b ? b : a; for (let e = head[lo]; e >= 0; e = next[e]) if (other[e] === hi) return false; other[n] = hi; next[n] = head[lo]; head[lo] = n++; return true; };
+  }
 
   /* ======================= generated textures ======================= */
   let checkerCv = null, gridCv = null;
@@ -496,6 +505,7 @@ void main(){
     animated = P.nodes.some(n => { const d = app.DEFS[n.type]; return d && d.domain === "mesh" && (((d.animated || d.anim) && !(d.still && d.still(n))) || (AF.anim && AF.anim.has(n))); });   // animated settings (node.anim) count too
     evCount++; evCost = performance.now() - t0;
   }
+  const okIdx = new WeakMap();
   function pickShown() {
     const P = app.P, res = lastEval;
     if (previewId != null && !P.nodes.some(n => n.id === previewId)) previewId = null;
@@ -516,11 +526,12 @@ void main(){
     let kind = kindOf(value);
     if (kind === "mesh") {
       const nv = value.positions.length / 3, idx = value.indices; let bad = false;
-      for (let i = 0; i < idx.length; i++) if (idx[i] >= nv) { bad = true; break; }
+      if (okIdx.get(idx) !== nv) { for (let i = 0; i < idx.length; i++) if (idx[i] >= nv) { bad = true; break; } if (!bad) okIdx.set(idx, nv); }   // checked once per result
       if (bad) { kind = "none"; value = null; msg = `<b>Invalid mesh</b><br>${esc(titleOf(id))} returned triangle indices past its vertex count.`; }
       else if (!idx.length && !msg) msg = "This mesh is empty (0 triangles).";
     } else if (kind === "none" && id != null && !msg) msg = `<b>${esc(titleOf(id))}</b> gives no mesh or curve.`;
-    shown = { id, value, kind, msg, isErr: (!!err && !waitOnly) || /Invalid/.test(msg) };
+    const was = shown, ghosts = AF.witnessList ? AF.witnessList(P, res.values).length : 0;
+    shown = { id, value, kind, msg, isErr: (!!err && !waitOnly) || /Invalid/.test(msg), ver: evVer, prev: previewId, ghosts };
     if (R) { if (kind === "mesh") { R.setMesh(value); R.setCurve(null); } else if (kind === "curve") { R.setMesh(null); R.setCurve(value); } else { R.setMesh(null); R.setCurve(null); } }
     // auto-frame: first mesh, preview change, or a new project whose mesh is far from the current view
     const key = previewId == null ? "out:" + id : String(previewId);
@@ -532,6 +543,7 @@ void main(){
       framedFor = key;
     }
     lastP = app.P;
+    if (was.ver === evVer && was.prev === previewId && was.value === value && was.msg === msg && was.id === id && !ghosts && !was.ghosts) { decorateErrors(); return; }   // v119: the part on screen does not move: nothing to draw again
     updateInfo(); updateMsg(); updatePill(); decorateErrors(); dirty = uvDirty = true;
   }
   /* "waiting": the node only needs an input (unplugged) or fails because an input node failed: grey, not red */
@@ -585,9 +597,10 @@ void main(){
     else if (!m && shown.kind === "mesh" && !shown.value.uvs && S.mat !== "solid") m = "This mesh has no UVs: shown as Solid.";
     msgEl.hidden = !m; msgEl.innerHTML = m || ""; msgEl.classList.toggle("err", !!shown.isErr);
   }
+  let pillKey = "";
   function updatePill() {
     if (!pill) return;
-    const on = previewId != null;
+    const on = previewId != null, k = previewId + "|" + evVer + "|" + app.nodeEls.size; if (k === pillKey) return; pillKey = k;
     pill.hidden = !on; if (on) pill.innerHTML = `Previewing: <b>${esc(titleOf(previewId))}</b> <span aria-hidden="true">✕</span>`;
     app.nodeEls.forEach((el, k) => el.classList.toggle("previewing", on && k === previewId));
   }
@@ -650,8 +663,10 @@ void main(){
       mp, gridParams(cam.target, cam.dist), gridAxisColors()));
     drawGizmo(m);
   }
+  let gizmoKey = "";
   function drawGizmo(m) {
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = Math.round(104 * dpr), H = Math.round(100 * dpr);
+    const k = [W, H, S.exp.front, ...m.right, ...m.up, ...m.back, document.fonts ? document.fonts.status : ""].join(); if (k === gizmoKey) return; gizmoKey = k;   // v119: only when the camera turns
     if (gz.width !== W || gz.height !== H) { gz.width = W; gz.height = H; }
     const x = gzx; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, 104, 100);
     const A = ueAxesInternal(S.exp.front), cx = 42, cy = 46, L = 25;
@@ -682,7 +697,7 @@ void main(){
     const tex = S.mat === "texture" && sheet.ok ? sheet.canvas : S.mat === "grid" ? gridCanvas() : checkerCanvas();
     const fb = S.mat === "texture" && sheet.ok ? { cols: sheet.cols, rows: sheet.rows } : null;
     const k = mesh && [mesh.uvs, mesh.indices, tex, S.mat === "texture" ? sheet.key : "", fb && fb.cols + "x" + fb.rows, uvViewSt, W, H, window.devicePixelRatio];
-    if (k && uvKey && k.every((v, i) => v === uvKey[i])) return;   // same picture as the one on screen
+    if (k && uvKey && k.every((v, i) => v === uvKey[i] || (i < 2 && sameList(v, uvKey[i])))) { uvKey = k; return; }   // same picture as the one on screen (v119: also when the mesh moves and its UVs do not)
     uvKey = k;
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.fillStyle = "#111113"; x.fillRect(0, 0, W, H);
     if (!mesh) { uvKey = null; x.fillStyle = "#6c6c75"; x.font = `${Math.round(12 * W / Math.max(1, uvCv.clientWidth))}px Manrope, sans-serif`; x.textAlign = "center"; x.fillText(shown.kind === "curve" ? "A curve has no UVs yet" : "No mesh", W / 2, H / 2); return; }
@@ -713,6 +728,10 @@ void main(){
   const TT = 160, TCOLS = 8, TROWS = 4, TSLOTS = TCOLS * TROWS;
   let thumbCv = null, RTpbos = [];
   const thumbReads = [];
+  /* v119: when the mesh moves, the picture of each result is kept with the result itself (mesh-core.js keeps the results of a loop): the second
+     turn of the loop shows them again, nothing is drawn nor read back from the graphics card. thumbSeq: a late read never covers a newer picture. */
+  const thumbKeep = new WeakMap(), thumbSeq = new WeakMap(); let seqN = 0;
+  let hiddenAt = -1e9; const hiddenNow = new Set();
   function graphRect() { const el = app.nodeEls.values().next().value, g = el && el.closest(".graph"); return g ? g.getBoundingClientRect() : null; }
   function finishReads() {
     if (!RT) return true; const gl = RT.gl;
@@ -720,11 +739,12 @@ void main(){
       const Rd = thumbReads.shift(); gl.deleteSync(Rd.fence); RTpbos.push(Rd.pbo);
       const Wc = thumbCv.width, Hr = Rd.rows * TT, px = new Uint8Array(Wc * Hr * 4);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, Rd.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      for (const [ctx, tx, ty, W, H] of Rd.copies) {
+      for (const [ctx, tx, ty, W, H, val, seq] of Rd.copies) {
         if (!ctx.canvas.isConnected) continue;
         const im = new ImageData(W, H), d = im.data, y0 = Hr - ty - H;
         for (let r = 0; r < H; r++) { const o = ((y0 + H - 1 - r) * Wc + tx) * 4; d.set(px.subarray(o, o + W * 4), r * W * 4); }   // GL rows go up
-        ctx.putImageData(im, 0, 0);
+        if (animated && val) thumbKeep.set(val, { im, front: S.exp.front });
+        if ((thumbSeq.get(ctx) || 0) <= seq) ctx.putImageData(im, 0, 0);
       }
     }
     return thumbReads.length < 2;
@@ -737,14 +757,18 @@ void main(){
       lastThumbScan = ts;
       app.thumbCtx.forEach((ctx, id) => { const d = thumbDrawn.get(id); if (!d || d !== ctx) thumbPending.add(id); });
     }
-    if (!finishReads() || !thumbPending.size) return;
-    const gr = graphRect(), t0 = performance.now(), copies = [];
+    const room = finishReads(); if (!thumbPending.size) return;
+    if (animated) for (const id of [...thumbPending]) { const ctx = app.thumbCtx.get(id), n = app.node(id), v = ctx && n && lastEval && !lastEval.errors.get(id) ? firstOut(lastEval.values, n) : null, k = v && typeof v === "object" ? thumbKeep.get(v) : null;
+      if (k && k.front === S.exp.front && k.im.width === Math.min(TT, ctx.canvas.width) && k.im.height === Math.min(TT, ctx.canvas.height)) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.putImageData(k.im, 0, 0); thumbSeq.set(ctx, ++seqN); thumbPending.delete(id); thumbDrawn.set(id, ctx); } }
+    if (!room || !thumbPending.size) return;
+    if (ts - hiddenAt > 400 || ts < hiddenAt || !animated) { hiddenAt = ts; hiddenNow.clear(); const gr = graphRect();   // which nodes are out of the graph window: measured when the graph changes, every 400 ms during the playback
+      if (gr) app.thumbCtx.forEach((c, id) => { const el = app.nodeEls.get(id); if (!el) return; const r = el.getBoundingClientRect(); if (r.right < gr.left || r.left > gr.right || r.bottom < gr.top || r.top > gr.bottom || !r.width) hiddenNow.add(id); }); }
+    const t0 = performance.now(), copies = [];
     for (const id of [...thumbPending]) {
       if (copies.length >= TSLOTS) break;
       const ctx = app.thumbCtx.get(id), n = app.P.nodes.find(k => k.id === id), d = n && app.DEFS[n.type];
       if (!ctx || !d || d.domain !== "mesh") { thumbPending.delete(id); if (ctx) thumbDrawn.set(id, ctx); continue; }
-      const el = app.nodeEls.get(id);
-      if (gr && el) { const r = el.getBoundingClientRect(); if (r.right < gr.left || r.left > gr.right || r.bottom < gr.top || r.top > gr.bottom || !r.width) { thumbPending.delete(id); thumbDrawn.set(id, "hidden"); continue; } }
+      if (hiddenNow.has(id)) { thumbPending.delete(id); thumbDrawn.set(id, "hidden"); continue; }
       if (ts - lastEditTs < 250) { const v = firstOut(lastEval && lastEval.values, n); if (v && v.positions && v.positions.length > 60000) continue; }   // big mesh while a value is being dragged: later
       drawThumb(ctx, n, copies); thumbPending.delete(id); thumbDrawn.set(id, ctx);
       if (performance.now() - t0 > 10) break;   // time budget per frame
@@ -759,7 +783,8 @@ void main(){
     }
   }
   function drawThumb(ctx, n, copies) {
-    const W = Math.min(TT, ctx.canvas.width), H = Math.min(TT, ctx.canvas.height), err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v);
+    const W = Math.min(TT, ctx.canvas.width), H = Math.min(TT, ctx.canvas.height), err = lastEval && lastEval.errors.get(n.id), v = firstOut(lastEval && lastEval.values, n), kind = kindOf(v), q = ++seqN;
+    thumbSeq.set(ctx, q);
     if (!RT) { thumbCv = document.createElement("canvas"); thumbCv.width = TCOLS * TT; thumbCv.height = TROWS * TT; try { RT = makeRenderer(thumbCv, true); } catch (e) { RT = null; } }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (err || kind === "none" || !RT) {
@@ -774,7 +799,7 @@ void main(){
     const m = camMatrices(tc, W / H);
     RT.draw(Object.assign({ vp: m.vp, eye: m.eye, light: m.light, twoSided: true, face: false, wire: false, normals: false, bg: BG, rect: [tx, thumbCv.height - ty - H, W, H] },
       matParams(RT, true), gridParams(tc.target, tc.dist), gridAxisColors()));
-    copies.push([ctx, tx, ty, W, H]);
+    copies.push([ctx, tx, ty, W, H, v, q]);
     RT.setMesh(null); RT.setCurve(null);
   }
 
@@ -784,7 +809,7 @@ void main(){
     try { R = makeRenderer(cv, false); } catch (e) { console.error(e); R = null; }
     if (!R) { glFailed = true; msgEl.hidden = false; msgEl.classList.add("err"); msgEl.innerHTML = "<b>WebGL 2 is not available</b><br>The 3D view needs WebGL 2. Export still works."; return; }
     cv.addEventListener("webglcontextlost", e => { e.preventDefault(); }, false);
-    cv.addEventListener("webglcontextrestored", () => { R = null; glFailed = false; init(); evVer = -1; }, false);
+    cv.addEventListener("webglcontextrestored", () => { R = null; glFailed = false; init(); evVer = -1; shown.ver = null; }, false);
   }
   function pump(ts) {
     if (!app || !cv) return;
@@ -1225,6 +1250,7 @@ void main(){
     mount, pump, setPreview, exportDialog,
     resetUVView() { uvViewSt = null; uvDirty = true; framedFor = null; },   // also reframes the 3D view on the next mesh   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
-    _debug: { buildExport, buildVAT, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
+    busy: () => thumbPending.size > 0 || thumbReads.length > 0 || dirty || uvDirty || sizeDirty,   // v119: something still to draw (AF.loop stays at full speed)
+    _debug: { evalGraph: t => evaluate(t), buildExport, buildVAT, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
 })();

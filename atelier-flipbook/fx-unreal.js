@@ -165,10 +165,11 @@
         `Sprite Renderer > Sub UV > Sub Image Size: X = ${c.cols}, Y = ${c.rows}`,
         `Sprite Renderer > Sub UV > Sub UV Blending Enabled: off (cells are not frames)`,
         `Particle Update > Sub UV Animation: SubUV Animation Mode = Random, Random Change Interval = 0 (keeps the same cell for the whole life; names to verify on your UE version).`,
+        ...subUvLines(c, false),
         `Simpler alternative: Particle Spawn > Set "Particles.SubImageIndex" = Random Range Integer 0..${n - 1}, and no Sub UV Animation module.`,
         `Material: Particle SubUV node, Blend unticked.`],
         json: { spriteRenderer: { subImageSize: { x: c.cols, y: c.rows }, subUVBlendingEnabled: false },
-                subUVAnimation: { module: "Sub UV Animation", subUVAnimationMode: "Random", randomChangeInterval: 0, toVerify: true },
+                subUVAnimation: { module: "Sub UV Animation", subUVAnimationMode: "Random", randomChangeInterval: 0, useStartFrame: true, startFrame: 0, useEndFrame: true, endFrame: n - 1, defineSubUVSetupManually: "Manual", manualSubImageSize: { x: c.cols, y: c.rows }, isSubUVBlendingEnabledOnRenderer: false, toVerify: true },
                 alternative: { parameter: "Particles.SubImageIndex", value: `random int 0..${n - 1}`, at: "Particle Spawn" } } });
     }
     if (!c.isImg && !vary) {
@@ -182,12 +183,13 @@
         `Sprite Renderer > Sub UV > Sub UV Blending Enabled: ${blend ? "on (smoother playback; also tick Blend on the Particle SubUV node)" : "see the motion-vector section"}`,
         `Particle Update > Sub UV Animation:`,
         `  SubUV Animation Mode: Linear (plays the frames once over the particle's life)`,
-        `  Start Frame: 0   End Frame: ${n - 1}`,
+        ...subUvLines(c, blend),
         `  Particle Lifetime for the speed you see here: ${f2(dur)} s (Initialize Particle > Lifetime)`,
         c.loop ? `  Long-lived looping particle: SubUV Animation Mode = Infinite Loop at ${c.fps} frames per second (mode and input names to verify on your UE version).` : `  One-shot: keep Linear; a shorter Lifetime plays it faster.`,
         `Mesh renderer instead of sprites: Mesh Renderer > Sub UV > Sub Image Size has the same meaning (to verify).`],
         json: { spriteRenderer: { subImageSize: { x: c.cols, y: c.rows }, subUVBlendingEnabled: blend },
-                subUVAnimation: { module: "Sub UV Animation", group: "Particle Update", subUVAnimationMode: "Linear", startFrame: 0, endFrame: n - 1,
+                subUVAnimation: { module: "Sub UV Animation", group: "Particle Update", subUVAnimationMode: "Linear", useStartFrame: true, startFrame: 0, useEndFrame: true, endFrame: n - 1,
+                                  defineSubUVSetupManually: "Manual", manualSubImageSize: { x: c.cols, y: c.rows }, isSubUVBlendingEnabledOnRenderer: blend,
                                   loopAlternative: c.loop ? { subUVAnimationMode: "Infinite Loop", framesPerSecond: c.fps, toVerify: true } : null },
                 particleLifetimeSeconds: +dur.toFixed(4) } });
     }
@@ -239,11 +241,15 @@
     secs.forEach(s => { json[s.id || s.title] = s.json != null ? s.json : s.lines; });
     return { txt, json: JSON.stringify(json, null, 2) };
   }
+  /* v120: seen in UE 5.8.4: End Frame is 63 until Use End Frame is ticked, and the Automatic setup stays on frame 0 when its Sprite Renderer field is empty */
+  const subUvLines = (c, blend) => [`  Tick Use Start Frame, Start Frame: 0`, `  Tick Use End Frame, End Frame: ${c.frames - 1}   (it stays at 63 otherwise)`,
+    `  Define SubUV Setup Manually: Manual, Manual SubImage Size: ${c.cols}, ${c.rows}, Is SubUV Blending Enabled On Renderer: ${blend ? "ticked" : "unticked"}`, `  (in Automatic mode with an empty Sprite Renderer field, the particle stays on the first image)`];
   function niagaraText(g) {
     const n = g.frames, dur = g.fps > 0 ? n / g.fps : 0;
+    const man = b => [`Use Start Frame: on, Start Frame: 0`, `Use End Frame: on, End Frame: ${n - 1} (63 by default)`, `Define SubUV Setup Manually: Manual, Manual SubImage Size: ${g.cols}, ${g.rows}`, `Is SubUV Blending Enabled On Renderer: ${b ? "on" : "off"}`];
     if (g.isImg) return `Texture (not a flipbook): no Sub UV settings needed.`;
-    if (AF.app && AF.app.P && AF.app.P.vary) return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: off`, `Sub UV Animation > SubUV Animation Mode: Random (Random Change Interval 0)`, `or Particles.SubImageIndex = random int 0..${n - 1} at spawn`].join("\n");
-    return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: on`, `Sub UV Animation > SubUV Animation Mode: Linear`, `Start Frame: 0, End Frame: ${n - 1}`, `Particle Lifetime: ${f2(dur)} s (${n} frames at ${g.fps} fps${g.loop ? ", loops" : ""})`].join("\n");
+    if (AF.app && AF.app.P && AF.app.P.vary) return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: off`, `Sub UV Animation > SubUV Animation Mode: Random (Random Change Interval 0)`, ...man(false), `or Particles.SubImageIndex = random int 0..${n - 1} at spawn`].join("\n");
+    return [`Sub Image Size: X ${g.cols}, Y ${g.rows}`, `Sub UV Blending Enabled: on`, `Sub UV Animation > SubUV Animation Mode: Linear`, ...man(true), `Particle Lifetime: ${f2(dur)} s (${n} frames at ${g.fps} fps${g.loop ? ", loops" : ""})`].join("\n");
   }
 
   /* ---------------- mesh export: machine-readable hints ---------------- */
@@ -471,14 +477,43 @@
       "    build_material()"];
   }
   const spriteMaterialVars = o => [`MAT_NAME = ${JSON.stringify(o.name)}`, `MAIN_FILE = ${JSON.stringify(o.file)}`, `FLIPBOOK = ${o.flip ? "True" : "False"}`, `ADDITIVE = ${o.add ? "True" : "False"}`,
-    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`];
+    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`,
+    `FADE = ${o.fade || 0}   # Depth Fade in cm: the sprite melts where it touches the ground or a wall (0 = no Depth Fade)`];
+  /* v120: every wire is checked. connect_material_expressions returns False without any message when a pin name is unknown, which gave a material
+     that did not compile, or compiled and stayed black. A failed wire is now tried again, then written in the Output Log and counted in PROBLEMS. */
+  function wiringDef() {
+    return [
+      "PROBLEMS = []   # wires and files that failed: the end of the Output Log tells it",
+      "def problem(text):",
+      "    PROBLEMS.append(text)",
+      "    unreal.log_warning(\"VFX All-in-One: \" + text)",
+      "def wiring(mel, mat_name):",
+      "    # returns link(from, output, to, input) and pin(from, output, material property), both checked",
+      "    def attempt(connect, expr, out):",
+      "        if connect(out):",
+      "            return True",
+      "        try:",
+      "            mel.get_material_expression_output_names(expr)   # a new node can have outputs without a name until they are asked for",
+      "        except Exception:",
+      "            pass",
+      "        return bool(connect(out) or (out == \"RGB\" and connect(\"\")))   # the first output is the color",
+      "    def link(a, ao, b, bi):",
+      "        if not attempt(lambda o: mel.connect_material_expressions(a, o, b, bi), a, ao):",
+      "            problem(mat_name + \": wire not made, \" + type(a).__name__ + \" \" + ao + \" -> \" + type(b).__name__ + \" \" + bi)",
+      "    def pin(a, ao, prop):",
+      "        if not attempt(lambda o: mel.connect_material_property(a, o, prop), a, ao):",
+      "            problem(mat_name + \": material pin not wired, \" + str(prop))",
+      "    return link, pin",
+      ""];
+  }
   /* v111: def build_material(), shared with the Effect workspace (several materials in one script) */
   function spriteMaterialDef() {
     return [
+      ...wiringDef(),
       "def build_material():",
       "    tex = IMPORTED.get(MAIN_FILE)",
       "    if tex is None:",
-      "        unreal.log_warning(\"VFX All-in-One: \" + MAIN_FILE + \" was not imported, no material made.\")",
+      "        problem(MAIN_FILE + \" was not imported, no material made.\")",
       "        return",
       "    mel = unreal.MaterialEditingLibrary",
       "    tools = unreal.AssetToolsHelpers.get_asset_tools()",
@@ -493,12 +528,12 @@
       "    mat.set_editor_property(\"used_with_niagara_sprites\", True)",
       "    def node(cls, x, y):",
       "        return mel.create_material_expression(mat, cls, x, y)",
-      "    def comment(text, x, y, w, h):",
-      "        c = node(unreal.MaterialExpressionComment, x, y)",
-      "        c.set_editor_property(\"text\", text)",
-      "        c.set_editor_property(\"size_x\", w)",
-      "        c.set_editor_property(\"size_y\", h)",
-      "    link = mel.connect_material_expressions",
+      "    def note(expr, text):   # the explanation is written on the node (Desc): the size of a comment box cannot be set from Python",
+      "        try:",
+      "            expr.set_editor_property(\"desc\", text)",
+      "        except Exception:",
+      "            pass",
+      "    link, pin = wiring(mel, MAT_NAME)",
       "",
       "    # texture (one sample)",
       "    if FLIPBOOK:",
@@ -511,7 +546,6 @@
       "    shape = \"R\" if GRAY else \"RGB\"",
       "",
       "    # Emissive Color = EmissiveStrength x (Particle Color.RGB x texture)",
-      "    comment(\"Emissive Color\", -1340, -440, 1200, 420)",
       "    strength = node(unreal.MaterialExpressionScalarParameter, -1000, -380)",
       "    strength.set_editor_property(\"parameter_name\", \"EmissiveStrength\")",
       "    strength.set_editor_property(\"default_value\", 1.0)",
@@ -522,18 +556,29 @@
       "    m2 = node(unreal.MaterialExpressionMultiply, -700, -250)",
       "    link(strength, \"\", m2, \"A\")",
       "    link(m1, \"\", m2, \"B\")",
-      "    mel.connect_material_property(m2, \"\", unreal.MaterialProperty.MP_EMISSIVE_COLOR)",
+      "    note(m2, \"Emissive Color\")",
+      "    pin(m2, \"\", unreal.MaterialProperty.MP_EMISSIVE_COLOR)",
       "",
       "    # Opacity = texture alpha (or the mask) x Particle Color.A. Additive too: without it the fades of Scale Color do nothing",
-      "    comment(\"Opacity\", -1340, 160, 1200, 300)",
       "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 300)",
       "    if ADDITIVE and GRAY:",
-      "        mel.connect_material_property(pca, \"A\", unreal.MaterialProperty.MP_OPACITY)",
+      "        op, oo = pca, \"A\"",
       "    else:",
-      "        ma = node(unreal.MaterialExpressionMultiply, -700, 200)",
-      "        link(ts, \"R\" if GRAY else \"A\", ma, \"A\")",
-      "        link(pca, \"A\", ma, \"B\")",
-      "        mel.connect_material_property(ma, \"\", unreal.MaterialProperty.MP_OPACITY)",
+      "        op, oo = node(unreal.MaterialExpressionMultiply, -700, 200), \"\"",
+      "        link(ts, \"R\" if GRAY else \"A\", op, \"A\")",
+      "        link(pca, \"A\", op, \"B\")",
+      "        note(op, \"Opacity\")",
+      "    if FADE > 0:",
+      "        fd = node(unreal.MaterialExpressionScalarParameter, -700, 420)",
+      "        fd.set_editor_property(\"parameter_name\", \"DepthFadeDistance\")",
+      "        fd.set_editor_property(\"default_value\", FADE)",
+      "        df = node(unreal.MaterialExpressionDepthFade, -400, 220)",
+      "        df.set_editor_property(\"fade_distance_default\", FADE)",
+      "        link(op, oo, df, \"\")   # first input = Opacity",
+      "        link(fd, \"\", df, \"FadeDistance\")",
+      "        note(df, \"Soft contact with the ground and the walls\")",
+      "        op, oo = df, \"\"",
+      "    pin(op, oo, unreal.MaterialProperty.MP_OPACITY)",
       "",
       "    mel.recompile_material(mat)",
       "    unreal.EditorAssetLibrary.save_asset(path)",
@@ -584,5 +629,5 @@
   }
 
   AF.exportUI = { mount, exportSimple, patternFor };
-  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, basicMaterialPy, spriteMaterialVars, spriteMaterialDef, resolveName, exportSimple, patternFor, _last: null };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, basicMaterialPy, spriteMaterialVars, spriteMaterialDef, wiringDef, resolveName, exportSimple, patternFor, _last: null };
 })();

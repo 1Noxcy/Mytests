@@ -81,14 +81,14 @@
     geoKids.push(N("Layer", [["I", 0]], layer0)); if (d.uv2) geoKids.push(N("Layer", [["I", 1]], layer1));
 
     const GEO = 1000001, MOD = 1000002, MAT = 1000003, mat = "M_" + String(base).replace(/^SM_/, "");
-    const now = new Date(), pad = (v, k) => String(v).padStart(k || 2, "0");
+    const now = new Date();
     const stamp = N("CreationTimeStamp", [], [N("Version", [["I", 1000]]), N("Year", [["I", now.getFullYear()]]), N("Month", [["I", now.getMonth() + 1]]), N("Day", [["I", now.getDate()]]),
       N("Hour", [["I", now.getHours()]]), N("Minute", [["I", now.getMinutes()]]), N("Second", [["I", now.getSeconds()]]), N("Millisecond", [["I", 0]])]);
     const I = (k, v) => P(k, "int", "Integer", "", ["I", v]), Dd = (k, v) => P(k, "double", "Number", "", ["D", v]);
     const doc = [
       N("FBXHeaderExtension", [], [N("FBXHeaderVersion", [["I", 1003]]), N("FBXVersion", [["I", 7400]]), N("EncryptionType", [["I", 0]]), stamp, N("Creator", [["S", "VFX All-in-One"]])]),
       N("FileId", [["R", new Uint8Array([0x28, 0xb3, 0x2a, 0xeb, 0xb6, 0x24, 0xcc, 0xc2, 0xbf, 0xc8, 0xb0, 0x2a, 0xa9, 0x2b, 0xfc, 0xf1])]]),
-      N("CreationTime", [["S", `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}:000`]]),
+      N("CreationTime", [["S", "1970-01-01 10:00:00:000"]]),   // v119: FileId and the end of the file are computed from this very date: with another one Unreal refuses the file
       N("Creator", [["S", "VFX All-in-One"]]),
       N("GlobalSettings", [], [N("Version", [["I", 1000]]), N("Properties70", [], [
         I("UpAxis", 1), I("UpAxisSign", 1), I("FrontAxis", 2), I("FrontAxisSign", 1), I("CoordAxis", 0), I("CoordAxisSign", 1), I("OriginalUpAxis", 1), I("OriginalUpAxisSign", 1),

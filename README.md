@@ -4,7 +4,135 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 115** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 124** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v124 : un nœud ne suit plus la souris (22 décembre 2026)
+
+- **Le bug** : un clic sur un nœud ouvre l'**Inspector**, qui prend une partie du graphe. Quand il s'ouvrait avant la fin du clic, le graphe ne voyait pas le bouton se relâcher. Après un réglage, le nœud suivait alors la souris. Cela arrivait surtout au nœud **Output**, tout à droite, mais aussi aux autres.
+- **Corrigé partout** (Flipbook, Texture, Mesh) : l'**Inspector** attend la fin du clic pour s'ouvrir, et un relâchement manqué arrête toujours le déplacement.
+- **Le nœud cliqué reste visible** : si l'**Inspector** s'ouvre par-dessus, le graphe se décale juste assez pour le montrer. Un double-clic sur un nœud de droite n'est plus coupé en deux par le panneau.
+
+- Vérifié dans Chromium : le bug est reproduit sur la v123 dans les trois espaces et a disparu dans la v124 (nouveau test `tests/drag-release-check.js`), plus les tests d'interface sur PC et téléphone.
+- **Pas encore testé** : l'exe Windows 1.35.0, construit mais pas lancé ici.
+
+## Nouveautés v123 : la bonne couleur pour les Rocks (22 décembre 2026)
+
+Seul l'export d'un effet change. Tout vient des essais de la v121 et de la v122 dans UE 5.8.4.
+
+- **Rocks, Crystals** : dans Unreal, ils s'affichaient violets et rouges. Le matériau `MI_<effet>_Lit` multipliait la couleur par les **Vertex Colors** du mesh, qui sont des masques. Il n'utilise plus que **Particle Color**, comme l'app.
+- **Notice, Update Mesh Orientation** : l'axe s'appelle **Rotation Vector**, et sa valeur donne maintenant la bonne vitesse (les Rocks tournaient 28 % trop vite).
+- **Notice, Rotate Around Point** : **Rotation Rate** en tours par seconde.
+- **Notice, fumée sombre** : elle paraît plus sombre dans Unreal que dans l'app, à cause du **Tone Mapper**. La notice dit quoi monter.
+
+- Confirmé dans UE 5.8.4 sur la v121 et la v122 : `Sword slash` orienté et déroulé comme dans l'app, fumée et feu adoucis au sol, **DepthFadeDistance**, érosion du Packed VFX mask, orientation au hasard des Rocks. La couleur des Rocks y a été essayée sur une copie du matériau.
+- **Pas encore testé** : les fichiers sortis de la v123 dans Unreal, `Heal aura` complet, un vrai téléphone. L'exe Windows 1.34.0 est construit mais n'a pas été lancé ici.
+
+## Nouveautés v122 : rotations des meshs justes dans les notices Niagara (22 décembre 2026)
+
+Seule la notice `_Niagara.txt` d'un effet change. Les unités ont été mesurées dans UE 5.8.4.
+
+- **Mesh orienté** (la lame de `Sword slash`) : l'angle se saisit maintenant dans **Mesh Renderer > Meshes > Rotation**, en degrés. Avant, la notice le mettait dans **Initial Mesh Orientation**, qui compte en tours : la lame partait de travers.
+- **Mesh au hasard** (`Rocks`, `Crystals`) : **Initial Mesh Orientation** avec **Use Rotation Vector** coché, et des valeurs en tours.
+- **Update Mesh Orientation** : **Rotation Rate** est donné en tours par seconde (420 °/s = 1.167).
+
+- Vérifié dans Unreal par saisie directe : l'angle de la lame et l'unité de **Rotation Rate**. Vérifié ici : les notices des 9 effets prêts.
+- **Pas encore testé** : le tirage au hasard de l'orientation, et l'unité de **Rotate Around Point** (la notice donne les degrés et les tours). L'exe Windows 1.33.0 est construit mais n'a pas été lancé ici.
+
+## Nouveautés v121 : effets plus proches de l'app dans Unreal, encre sans liseré (22 décembre 2026)
+
+- **Fumée et feu au sol** : dans l'export d'un effet, les matériaux de sprites ont un **Depth Fade**. Le sprite s'adoucit au contact du sol au lieu d'être coupé net. La distance se règle dans l'instance de matériau avec **DepthFadeDistance** (en centimètres). Les calques à plat sur le sol n'en ont pas, sinon ils disparaîtraient : leur matériau finit par `_Ground`.
+- **Rocks, Crystals et autres meshs opaques** : le script crée `MI_<effet>_Lit`, un matériau **Default Lit** prévu pour les particules mesh, avec la couleur donnée par **Particle Color**. Avant, il fallait en fabriquer un. La notice donne son nom.
+- **Encre** : plus de liseré bleuté sur fond sombre. La couleur des exemples d'encre est maintenant le même noir jusqu'aux bords transparents (avant, les bords étaient plus clairs et bleutés). Un projet déjà enregistré garde ses anciennes couleurs : recharge l'exemple, ou mets la première couleur de la rampe de **Flipbook Output** aussi sombre que la dernière.
+
+- Vérifié dans Chromium : `scripts/check.sh`, `tests/ink-check.js`, et les scripts des 9 effets prêts avec un **faux** module `unreal`.
+- **Pas encore testé** : ces trois changements dans Unreal, un vrai téléphone. L'exe Windows 1.32.0 est construit mais n'a pas été lancé ici.
+
+## Nouveautés v120 : scripts d'import Unreal plus sûrs (22 décembre 2026)
+
+Rien ne change dans les images ni dans les meshs. Seuls les scripts et les notices exportés changent.
+
+- **Matériaux des meshs dans Effect** (`Sword slash` : `M_Soft_Glow_Mesh`, `M_Trail_Gradient_Mesh`) : ils ne compilaient pas dans UE 5.8.4, car le fil **Param1** du **Dynamic Parameter** n'était pas branché. Corrigé.
+- **Texture Packed avec un canal Erosion** : même défaut, trouvé en relisant le script. L'érosion n'était donc pas reliée à **Param1**, sans aucun message. Corrigé. (Déduit du même défaut, pas constaté dans Unreal.)
+- **Plus d'échec muet** : chaque fil est vérifié. S'il ne se branche pas, le script réessaie, puis l'écrit dans l'**Output Log**. À la fin, l'export d'un effet affiche « ready » seulement si tout est branché, sinon la liste des problèmes.
+- **Nanite** : Unreal l'active tout seul sur un mesh importé, or il ne dessine pas les matériaux translucides ou additifs. Le script d'un effet le désactive sur ses meshs. Pour un FBX exporté seul, désactive-le à la main.
+- **Notices Niagara** : pour **Sub UV Animation**, elles demandent maintenant de cocher **Use Start Frame** et **Use End Frame** (sinon End Frame reste à 63), et de passer **Define SubUV Setup Manually** sur **Manual** avec **Manual SubImage Size** (sinon l'animation peut rester sur la première image).
+
+- Vérifié avec un **faux** module `unreal`, qui refuse maintenant le nom **Param1** comme le vrai : les 9 effets prêts, un flipbook et la texture Packed, sans aucun avertissement.
+- Essayé dans UE 5.8.4 sur une copie du script : la correction de **Param1** fait compiler les 2 matériaux de `Sword slash`.
+- **Pas encore testé** : les fichiers sortis de la v120 dans Unreal, le déplacement de la texture par **Param1** à l'image, la désactivation de **Nanite** par le script, un vrai téléphone. L'exe Windows 1.31.0 est construit mais n'a pas été lancé ici.
+
+## Nouveautés v119 : Mesh, Effect et Lightning plus légers (22 décembre 2026)
+
+Aucun réglage ne change. Ce qui est plus rapide :
+
+- **Lightning** : le nœud le plus lourd de l'outil. Chaque pixel recalculait tout le tracé de l'éclair ; il est maintenant calculé une seule fois par éclair. Environ 10 fois moins de travail pour la carte graphique.
+- **Espace Effect** : les textures des calques se calculent par petits morceaux. La page ne se fige plus pendant ce temps (0,4 s au lieu de 3,5 s au pire sur l'exemple `Portal`, mesuré sans carte graphique), et changer d'effet arrête le calcul de l'ancien. Un téléphone ne reçoit plus une planche entière d'un coup.
+- **Espace Mesh** : pendant la lecture, le mesh, les images des nœuds et la vue des UVs déjà calculés sont gardés et rejoués aux tours suivants. Le fil de fer (**Wire**) d'un mesh animé n'est plus reconstruit à chaque image.
+- **Au repos** : quand rien ne joue et que rien ne bouge, l'outil passe de 60 à 8 vérifications par seconde, et se réveille au premier geste. Environ 3 fois moins de processeur en pause (7 fois dans Effect) : moins de batterie sur téléphone.
+- **GIF preview** : fichier identique, écrit 2 à 3 fois plus vite. **Écran d'accueil** : cartes à 30 images par seconde au lieu de 60.
+
+Deux exports corrigés, trouvés en testant la v118 dans **UE 5.8.4** :
+
+- **Script `_import_unreal.py`** : il s'arrêtait avant de créer les matériaux (la taille des boîtes de commentaire n'est pas accessible en Python). Il n'y a plus de boîtes : l'explication est dans le champ **Desc** des nœuds de fin de chaque groupe.
+- **FBX** : Unreal refusait le fichier (« Cannot open FBX file »). La date écrite dans le fichier ne correspondait pas à son identifiant. C'est corrigé.
+
+- Vérifié dans Chromium, sans carte graphique : 118 exemples Flipbook et Texture comparés à la v117, aucune différence ; 40 exemples Mesh (géométrie, UVs, normales, FBX, OBJ, VAT), aucune différence. Pour **Lightning**, comparé à la v118, le tracé est le même ; quelques pixels au bord des traits diffèrent, de 2 niveaux sur 255 au plus sur les exemples et de 5 avec des réglages extrêmes (arrondis). Nouveau test : `tests/v119-check.js`.
+- **Pas encore testé** : une vraie carte graphique, un vrai téléphone. Les deux corrections ont été essayées dans UE 5.8.4 sur des fichiers de la v118 modifiés à la main ; les fichiers sortis de la v119 (avec **Desc**) y restent à tester. L'exe Windows 1.30.0 est construit mais n'a pas été lancé ici.
+
+## Nouveautés v118 : une encre propre jusqu'à la dernière image (22 décembre 2026)
+
+- **Ink Smoke** : en fin de vie, les filaments se repliaient jusqu'à devenir du grain. Maintenant ils s'élargissent, s'adoucissent et pâlissent, comme de l'encre qui fond dans l'eau. Nouveau réglage **Soft end** (groupe **Ink**) : 0 = filaments fins et nets jusqu'au bout, 1 = très doux. Il vaut 0.7 par défaut, donc un projet fait en v117 change un peu d'aspect à la fin ; mets-le à 0 pour garder des filaments nets.
+- `Ink puff` et `Ink shockwave` ont moins de petits plis.
+- Nouvel exemple `Ink wisps atlas 4×4` : 16 volutes d'encre toutes différentes dans une seule texture de 2048 px, à tirer au hasard par particule.
+
+**Dans Niagara, une seule texture suffit** : la planche exportée, un matériau **Translucent**, et **Sub Image Size** égal à la grille dans le **Sprite Renderer** (8 et 4 pour `Ink dash`, 4 et 4 pour l'atlas). Pour un flipbook, ajoute le module **Sub UV Animation**. Pour l'atlas, donne à **SubImage Index** un nombre au hasard entre 0 et 15 à la naissance de la particule.
+
+- Vérifié dans Chromium, sans carte graphique : `scripts/check.sh` (67 flipbooks, 52 textures, 40 meshes, 188 types de nœuds), `tests/ink-check.js` (réglages, boucles, axes, **VFX Check** sans remarque sur les exemples d'encre), `tests/perf-check.js`, `tests/effect-check.js` sur `Ink dash` (script Python contrôlé avec un **faux** module `unreal`), `tests/ui-v108.js`, `tests/phone-check.js` (un seul échec, le double toucher sur le Subgraph déjà noté en v117). Les dernières images de chaque encre ont été comparées à l'œil avec la v117.
+- **Pas encore testé** : Unreal, un vrai téléphone, une vraie carte graphique. L'exe Windows 1.29.0 est construit mais n'a pas été lancé.
+
+## Nouveautés v117 : l'encre, en fumée, en taches et au pinceau (22 décembre 2026)
+
+Quatre nouveaux nœuds (espaces Flipbook et Texture), chacun avec sa fiche dans le guide **Nodes** :
+
+- **Ink Smoke** : de l'encre qui se comporte comme une fumée fine. Elle est épaisse là où elle est fraîche, puis se déchire en filaments. **Form** : Dash, Burst, Ring, ou n'importe quelle forme branchée dans **Shape** (une rune, un slash). **Life** : apparaît puis se dissout (One-shot), ou coule sans fin (Loop, pour une traînée). Réglages principaux : **Curl**, **Stretch**, **Wispy**, **Threads**. Les sorties **Body** et **Threads** permettent de colorer séparément la masse et les filaments.
+- **Ink Splat** : taches d'encre, avec pointes, gouttes, coulures (**Drips**) et jet dans une direction (**Throw**). Change **Seed** pour une autre tache. Le nœud **Splash** reste là pour la peinture, le sang et l'eau.
+- **Brush Stroke** : un coup de pinceau, chargé d'encre au départ et sec à la fin, droit ou courbe (**Bend**), qui peut se dessiner tout seul.
+- **Ink Bleed** : n'importe quel masque bu par du papier mouillé.
+
+Prêts à charger dans la **Library** :
+
+- 9 flipbooks : `Ink dash`, `Ink trail, flows forever`, `Ink rising like smoke`, `Ink puff`, `Ink shockwave`, `Ink slash that turns to smoke`, `Rune dissolving into ink`, `Ink stains atlas 2×2`, `Ink stain that hits a wall and drips`.
+- 3 textures : `Ink stain with drips`, `Dry brush stroke`, `Ensō circle on wet paper`.
+- 1 mesh : `Dash cards along X`, deux plans croisés vers +X pour porter un dash visible de tous les côtés.
+- Espace **Effect**, bouton **Ready-made** : `Ink dash`, un effet complet (dash, filaments, explosion d'encre au départ, tache au sol).
+
+Voir l'encre noire : l'aperçu passe tout seul sur un damier clair quand l'image est sombre, le menu de fond a un choix **White**, et l'espace Effect un fond **Paper**.
+
+**Dans Unreal, l'encre noire demande un matériau Translucent** : en Additive, le noir est invisible. L'export choisit déjà Translucent pour ces exemples.
+
+- Vérifié dans Chromium, sans carte graphique : `scripts/check.sh` (66 flipbooks, 52 textures, 40 meshes, 188 types de nœuds), `tests/ink-check.js` (chaque réglage dessine quelque chose, les boucles se ferment, axes et angles, **VFX Check** sans remarque sur les exemples), `tests/perf-check.js`, `tests/effect-check.js` sur `Ink dash`, `tests/phone-check.js`, `tests/ui-v108.js`, `tests/layouts-check.js`. Le script Python exporté pour l'effet `Ink dash` passe son contrôle avec un **faux** module `unreal`.
+- Un contrôle de `tests/phone-check.js` échoue, déjà en v116 : juste après le chargement de `Campfire`, la carte graphique simulée est trop lente et le double toucher qui ouvre le Subgraph n'est pas vu. Une fois la planche dessinée, il marche.
+- **Pas encore testé** : Unreal, un vrai téléphone, une vraie carte graphique. L'exe Windows 1.28.0 (v116 et v117 réunies) est construit mais n'a pas été lancé.
+
+## Nouveautés v116 : un outil plus rapide et un aperçu plus grand (22 décembre 2026)
+
+**Vitesse** (les images ne changent pas) :
+
+- **Shaders allégés** : chaque nœud envoyait toute la bibliothèque de fonctions à la carte graphique (80 Ko à chaque fois). Il n'envoie plus que ce qu'il utilise. Sur 4 exemples mesurés : environ 30 fois moins de code, préparé 7 à 13 fois plus vite.
+- **Curseurs** : pendant qu'on tire un réglage, seule l'image affichée est calculée, en pleine qualité. Le reste de la planche suit dès qu'on s'arrête.
+- **Lecture** : les aperçus des nœuds déjà dessinés sont gardés et rejoués, au lieu d'être recalculés à chaque tour. Les étapes de filtres qui ne bougent pas (le flou d'une forme fixe, par exemple) ne sont calculées qu'une fois.
+- **Écran d'accueil** : le projet ne se calcule plus derrière. Les miniatures de la Library et les polices se chargent après l'outil.
+- Les flous derrière les barres et les fenêtres sont remplacés par des fonds sombres unis.
+
+**Interface** (mêmes couleurs) :
+
+- **Aperçu et planche agrandis sur PC** : dans une fenêtre de 1600 × 900, Result passe d'environ 170 à 310 pixels de côté et Sheet d'environ 60 à 150. La lecture passe sous le graphe. Output settings, Timeline et Export tiennent sur une bande fine : on les déplace par la poignée en pointillés à gauche.
+- **Bouton Panel layouts** (en haut, à côté de History, ou clic droit sur un onglet) : **Standard**, **Big preview**, **Big graph**, **Classic** (l'ancienne disposition), et les tiennes avec un nom et **Save**. Une disposition déjà personnalisée n'est pas touchée : choisir **Standard** pour voir la nouvelle.
+- Ref, Snap, Emitter, Blend et les canaux R G B A apparaissent quand la souris est sur l'aperçu, au lieu de le couvrir. Une barre dorée et « Rendering 12 / 64 » montrent où en est la planche. Le zoom du graphe est dans la barre du bas.
+- **Sur téléphone, la disposition ne change pas.**
+
+- Vérifié dans Chromium, sans carte graphique : `tests/perf-check.js` (105 exemples, 4 réglages chacun : planche identique à 1 niveau sur 255 près, avec et sans les étapes gardées), comparaison avec la v115 sur 106 exemples, `tests/layouts-check.js`, `scripts/check.sh` (57 flipbooks, 49 textures, 39 meshes, 184 types de nœuds), `tests/phone-check.js`, `ui-v108.js`, `path-guard-check.js`, `subgraph-check.js`, `v111-check.js`, `nodes-check.js`, `effect-check.js`, `export-simple.js`. Mesuré sur 2 exemples en 4 × 4 cases de 128 px : curseur de 8 à 33 et de 1 à 12 images par seconde ; processeur pendant la lecture, 3 et 5 fois moins sollicité.
+- **Pas encore testé** : un vrai téléphone et une vraie carte graphique (les gains y seront différents). L'espace Mesh n'a pas été optimisé. Les exports n'ont pas changé. L'exe Windows de cette version n'est pas construit : il viendra avec la version suivante (encre).
 
 ## Nouveautés v115 : Path Stroke ne doit plus faire planter le téléphone (22 décembre 2026)
 

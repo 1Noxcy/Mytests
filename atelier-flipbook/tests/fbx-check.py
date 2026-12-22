@@ -7,6 +7,7 @@ D = sys.argv[1]; ok = True
 def say(c, s):
     global ok; ok &= bool(c); print(("PASS " if c else "FAIL ") + s)
 for f in sorted(glob.glob(D + '/*/*.fbx')):
+    say(b'1970-01-01 10:00:00:000' in open(f, 'rb').read(), f"{os.path.relpath(f, D)}: CreationTime is the date its FileId was made for (Unreal refuses the file otherwise)")
     sc = ufbx.load_file(f); ms = [m for m in sc.meshes]
     say(len(ms) == 1 and ms[0].num_faces > 0, f"ufbx reads {os.path.relpath(f, D)}: {len(ms)} mesh, {ms[0].num_faces if ms else 0} faces, {ms[0].num_vertices if ms else 0} points")
 def load(path):

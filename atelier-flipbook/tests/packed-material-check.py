@@ -10,7 +10,9 @@ nodes, links, props, assets = [], [], {}, {}
 class Obj:
     def __init__(self, name=""):
         self.p = {}; self.name = name
-    def set_editor_property(self, k, v): self.p[k] = v
+    def set_editor_property(self, k, v):
+        if k in ("size_x", "size_y"): raise Exception("Failed to find property '%s'" % k)   # like UE 5.8.4: not readable from Python
+        self.p[k] = v
     def get_editor_property(self, k): return self.p.get(k, [])
 
 class Expr(Obj):
@@ -47,15 +49,19 @@ u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=lambda: Tools())
 u.EditorAssetLibrary = types.SimpleNamespace(load_asset=lambda p: assets[p], save_asset=lambda p: True, does_asset_exist=lambda p: p in assets)
 def create_expr(mat, cls, x, y):
     e = cls(); e.x, e.y = x, y; nodes.append(e); return e
+named, warnings = set(), []
+def out_names(e):
+    named.add(id(e)); return []
 def connect(a, ao, b, bi):
     assert a in nodes and b in nodes, "wire to a node that was not made"
+    if type(a).__name__ == "MaterialExpressionDynamicParameter" and ao and id(a) not in named: return False   # like UE 5.8.4: no output name on a new node
     links.append((a, ao, b, bi)); return True
 def connect_prop(a, ao, prop):
     assert prop not in props, "material pin wired twice: " + prop
     props[prop] = (a, ao); return True
 u.MaterialEditingLibrary = types.SimpleNamespace(create_material_expression=create_expr, connect_material_expressions=connect, connect_material_property=connect_prop,
-    recompile_material=lambda m: None, delete_all_material_expressions=lambda m: None, set_material_instance_parent=lambda mi, m: mi.set_editor_property("parent", m))
-u.log = lambda s: print("  [unreal]", s); u.log_warning = lambda s: print("  [unreal warning]", s)
+    get_material_expression_output_names=out_names, recompile_material=lambda m: None, delete_all_material_expressions=lambda m: None, set_material_instance_parent=lambda mi, m: mi.set_editor_property("parent", m))
+u.log = lambda s: print("  [unreal]", s); u.log_warning = lambda s: (warnings.append(s), print("  [unreal warning]", s))
 sys.modules["unreal"] = u
 
 zp = sys.argv[1]
@@ -104,6 +110,7 @@ def cross(s, t):
     return d(p1, p2, p3) * d(p1, p2, p4) < 0 and d(p3, p4, p1) * d(p3, p4, p2) < 0
 cr = [(i, j) for i, j in itertools.combinations(range(len(seg)), 2) if cross(seg[i], seg[j])]
 check(not cr, f"no crossing wires ({len(seg)} wires)" + (f": {len(cr)} crossings" if cr else ""))
+check(not warnings, "no warning from the script" + (": " + " | ".join(warnings) if warnings else ""))
 if len(sys.argv) > 2:   # optional: draw the layout as an SVG to look at it
     X0, Y0 = -2400, -800
     out = ['<svg xmlns="http://www.w3.org/2000/svg" width="2700" height="1600" style="background:#1b1b1b;font:13px sans-serif">']
