@@ -4,7 +4,25 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 111** (21 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 112** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v112 : tous les préréglages redessinés (22 décembre 2026)
+
+Tous les exemples fournis avec l'outil ont été refaits pour être plus beaux, **sauf la petite flamme de Julien** (« Flame · drop minus circles »), qui n'a pas changé d'un pixel.
+
+- **50 flipbooks** : fumées et poussières avec du volume et de la lumière, feu et explosions avec des croûtes sombres et un cœur chaud, éclairs ramifiés, portails, impacts, slashes, boucliers, glace, pétales. La plupart passent en **8×4 cases de 256 px** (planche 2048×1024, puissance de deux).
+- **47 textures** en 1024 px : flashs, traînées, éclaboussures, glace, lave, pavés, pierres, eau, cercles magiques. Les masques restent en gris, et les textures qui se répètent se répètent toujours. `Ice floor layers` garde ses canaux (R fissures de surface, G fractures profondes, B bulles, A hauteur) pour le matériau parallax.
+- **35 meshes** : slashes en deux ou trois couches, onde de choc avec une couronne, dômes avec un anneau, éclair avec des branches, débris plus variés. **Les formes qui partent vers l'avant (Muzzle Cone, X-Cards, Beam, Beam double helix, Lightning Bolt, Trail Ribbon) sont maintenant orientées vers +X**, l'avant d'Unreal ; elles partaient sur l'axe Y. Le papillon garde ses 50 sommets.
+- **Les 8 effets prêts** de l'espace Effect utilisent ces nouvelles images ; trois calques ont été réglés de nouveau (Fireball, Slash, Arcs).
+- Les nœuds de chaque exemple sont rangés en colonnes, comme avec le bouton **Tidy**. Les vignettes de la **Library** sont refaites.
+- Un projet déjà enregistré ne change pas : seuls les exemples chargés à partir de maintenant sont nouveaux.
+- Restent simples exprès, parce que ce sont des points de départ : « Texture », « Empty project » et « Mesh ».
+- Dans le code : les exemples sont regroupés dans `presets-flipbook.js`, `presets-texture.js` et `presets-mesh.js` ; `presets-layout.js` (position des nœuds) est écrit par `tests/layout-presets.js`.
+
+- Vérifié dans Chromium (rendu logiciel) : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), **VFX Check** sur tous les flipbooks et textures, `tests/effect-check.js` sur les 8 effets, `tests/ui-v108.js`, `tests/v111-check.js`, `tests/axes-check.js` (47/47), `tests/debris-check.js`, `tests/export-simple.js`. Les scripts Python exportés passent leurs contrôles avec un **faux** module `unreal`.
+- **Pas encore testé dans Unreal** : aucun de ces nouveaux exemples n'y a été importé. L'exe Windows 1.24.0 n'a pas été lancé.
+- Il reste quelques croisements de fils dans les graphes les plus chargés (7 dans les deux exemples de feuilles, 4 au maximum ailleurs).
+- Repéré, pas corrigé ici : le nœud Beam / Trail ne boucle proprement que si Speed est un multiple de Detail, et Magic Circle seulement si Spin = 0.
 
 ## Nouveautés v111 : l'espace Effect, pour voir l'effet entier avant Unreal (21 décembre 2026)
 

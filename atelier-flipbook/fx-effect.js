@@ -109,14 +109,14 @@
     explosion: { name: "Explosion", dur: 2.2, layers: [
       { name: "Flash", tex: "tex:impactFlash", life: 0.14, size: 520, s0: 0.5, s1: 1.1, pz: 90, bright: 5, c0: "#fff0d0", c1: "#ff9a3c", fout: 0.7 },
       { name: "Sparks", tex: "tex:sparkStreak", count: 46, life: 0.75, lifeVar: 0.4, size: 9, stretch: 6, sizeVar: 0.4, s1: 0.2, ease: "lin", pz: 70, vel: "cone", cone: 200, speed: 950, speedVar: 0.6, drag: 2.2, grav: -900, align: "vel", bright: 9, c0: "#ffd890", c1: "#ff5a1c", fout: 0.4 },
-      { name: "Fireball", tex: "fireballBlast", count: 7, life: 0.65, lifeVar: 0.25, size: 250, sizeVar: 0.25, s0: 0.45, s1: 1.25, pz: 90, shape: "sphere", radius: 60, vel: "radial", speed: 190, drag: 2, rotRand: true, blend: "alpha", bright: 2.6, fout: 0.5 },
+      { name: "Fireball", tex: "fireballBlast", count: 7, life: 0.65, lifeVar: 0.25, size: 250, sizeVar: 0.25, s0: 0.45, s1: 1.25, pz: 90, shape: "sphere", radius: 60, vel: "radial", speed: 190, drag: 2, rotRand: true, blend: "alpha", bright: 4.2, fout: 0.5 },
       { name: "Shock ring", tex: "tex:shockwave", life: 0.42, size: 760, s0: 0.08, s1: 1, pz: 4, align: "ground", bright: 2.2, c0: "#ffd9a0", c1: "#ff7a30", fout: 0.8 },
       { name: "Rocks", mesh: "mesh:rockChunk", count: 14, life: 1.5, lifeVar: 0.3, mscale: 0.5, sizeVar: 0.6, s1: 0.5, ease: "in", pz: 40, vel: "cone", cone: 130, speed: 760, speedVar: 0.5, grav: -1400, rotRand: true, spin: 420, blend: "lit", c0: "#6b5c50", c1: "#6b5c50", fout: 0 },
       { name: "Smoke", tex: "smokeAtlas", count: 13, delay: 0.08, life: 1.7, lifeVar: 0.3, size: 270, sizeVar: 0.35, s0: 0.45, s1: 1.45, pz: 90, shape: "sphere", radius: 70, vel: "radial", speed: 190, drag: 2.4, grav: 70, rotRand: true, spin: 22, blend: "alpha", c0: "#7a5c48", c1: "#2c2826", alpha: 0.85, fin: 0.12, fout: 0.65 },
       { name: "Scorch", tex: "tex:scorchDecal", life: 2.1, size: 420, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.08, fout: 0.3 } ] },
     slash: { name: "Sword slash", dur: 0.9, layers: [
       { name: "Edge", mesh: "mesh:crescentWide", tex: "tex:softGlow", life: 0.3, mscale: 2.25, s0: 1, s1: 1.05, py: 117, pz: -77, pitch: 32, yaw: 90, sweep: true, bright: 9, c0: "#f2faff", c1: "#6ab8ff", fout: 0.5 },
-      { name: "Slash", mesh: "mesh:crescentWide", tex: "tex:trail", life: 0.46, mscale: 2.2, s0: 1, s1: 1.07, py: 117, pz: -77, pitch: 32, yaw: 90, sweep: true, bright: 5, c0: "#9fd8ff", c1: "#1b4dff", fout: 0.55 },
+      { name: "Slash", mesh: "mesh:crescentWide", tex: "tex:trail", life: 0.56, mscale: 2.2, s0: 1, s1: 1.07, py: 117, pz: -77, pitch: 32, yaw: 90, sweep: true, bright: 11, c0: "#9fd8ff", c1: "#1b4dff", fout: 0.55 },
       { name: "Glint", tex: "tex:starGlint", delay: 0.1, life: 0.2, size: 220, s0: 0.4, s1: 1, px: 185, py: 20, pz: 105, bright: 5, c0: "#ffffff", c1: "#66b8ff", fout: 0.7 },
       { name: "Sparks", tex: "tex:sparkStreak", delay: 0.08, count: 22, life: 0.5, lifeVar: 0.4, size: 5, stretch: 7, s1: 0.1, ease: "lin", px: 110, pz: 105, shape: "sphere", radius: 60, vel: "conex", cone: 110, speed: 620, speedVar: 0.5, drag: 3, grav: -500, align: "vel", bright: 9, c0: "#cfeaff", c1: "#2f7dff" } ] },
     campfire: { name: "Campfire", dur: 2, loop: true, layers: [
@@ -133,7 +133,7 @@
     lightning: { name: "Lightning strike", dur: 1.6, layers: [
       { name: "Bolt", tex: "lightning", life: 0.34, size: 420, stretch: 1.5, pz: -45, bottom: true, bright: 14, c0: "#f0f6ff", c1: "#7d8cff", fout: 0.4 },
       { name: "Flash", tex: "tex:softGlow", life: 0.16, size: 620, pz: 40, bright: 1.1, c0: "#cfdcff", c1: "#5a6cff", fout: 0.9 },
-      { name: "Arcs", tex: "electricAtlas", count: 9, delay: 0.05, life: 0.3, lifeVar: 0.6, size: 170, sizeVar: 0.4, pz: 25, shape: "disc", radius: 90, rotRand: true, bright: 6, c0: "#e4ebff", c1: "#6a78ff", fout: 0.5 },
+      { name: "Arcs", tex: "electricAtlas", count: 9, delay: 0.05, life: 0.3, lifeVar: 0.6, size: 170, sizeVar: 0.4, pz: 25, shape: "disc", radius: 90, rotRand: true, bright: 2.6, c0: "#e4ebff", c1: "#6a78ff", fout: 0.5 },
       { name: "Sparks", tex: "tex:sparkStreak", count: 32, life: 0.65, lifeVar: 0.4, size: 5, stretch: 7, s1: 0.1, ease: "lin", pz: 5, vel: "cone", cone: 150, speed: 700, speedVar: 0.6, drag: 1.5, grav: -1200, align: "vel", bright: 10, c0: "#ffffff", c1: "#6f86ff" },
       { name: "Burning cracks", tex: "tex:groundCracks", life: 1.4, size: 380, s0: 0.75, s1: 1, pz: 1, align: "ground", bright: 3.4, c0: "#dfe6ff", c1: "#3a3cff", fout: 0.8 },
       { name: "Smoke", tex: "smokeAtlas", count: 9, delay: 0.05, life: 1.2, lifeVar: 0.3, size: 150, sizeVar: 0.3, s0: 0.4, s1: 1.4, pz: 20, shape: "ring", radius: 40, vel: "radial", flat: 1, speed: 260, drag: 3, grav: 60, rotRand: true, spin: 20, blend: "alpha", c0: "#4b5068", c1: "#1a1c26", alpha: 0.5, fin: 0.15, fout: 0.65 } ] },

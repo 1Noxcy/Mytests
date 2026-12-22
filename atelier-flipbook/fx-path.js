@@ -282,43 +282,4 @@ float sk_outline(sampler2D s, vec2 uv, vec4 A, vec4 B, float tile){ ivec2 sz=tex
         } }
     };
   });
-
-  /* ---------- examples (Texture tab + Flipbook tab) ---------- */
-  const pathNode = (id, x, y, shape, extra) => { const s = SHAPES[shape], p = { mirror: !!s.mirror, width: s.w, tension: 1, taperS: s.taperS || 0, taperE: s.taperE || 0, soft: 0, glowW: s.glowW || 0.006, glowA: s.glowA || 0, fillA: 0, mode: "0", draw: 1, speed: 1, dash: 0.25 };
-    setPts(p, s.pts); return { id, type: "sk_path", x, y, preview: true, p: Object.assign(p, extra || {}) }; };
-  const outNode = (id, x, ramp) => ({ id, type: "output", x, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: ramp || [[0, "#000000"], [1, "#ffffff"]] } });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  TP.pathArrow = () => ({ name: "Glowing arrow glyph (Path Stroke)", output: "image", cell: 1024, nodes: [pathNode(1, 0, 0, "Arrow"), outNode(2, 320)], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.pathGothic = () => ({ name: "Gothic ability frame (Path Stroke, mirrored)", output: "image", cell: 1024, nodes: [pathNode(1, 0, 0, "Gothic frame"), outNode(2, 320)], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.pathOutline = () => ({ name: "Neon outline of a shape (Outline)", output: "image", cell: 1024, nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "star", size: 0.3 } },
-      { id: 2, type: "sk_outline", x: 260, y: 0, preview: true, p: { w: 3, side: "2", soft: 0, glowW: 6, glowA: 0.6 } }, outNode(3, 520, [[0, "#000000"], [0.5, "#1d7bff"], [1, "#e8f6ff"]])],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.pathDrawArrow = () => ({ name: "Arrow drawing itself 4×4 (Path Stroke)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [pathNode(1, 0, 0, "Arrow", { mode: "1", speed: 1.2, glowA: 0.6 }), outNode(2, 320, [[0, "#000000"], [0.5, "#ff8a1f"], [1, "#fff6dc"]])], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.pathRuneDash = () => ({ name: "Energy running along a rune 4×4 (Path Stroke)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [pathNode(1, 0, 0, "Rune", { glowA: 0.25 }), pathNode(2, 0, 300, "Rune", { mode: "3", dash: 0.2, speed: 1, glowA: 0.8, width: 0.022 }),
-      { id: 3, type: "max", x: 300, y: 120, preview: true, p: {} }, outNode(4, 520, [[0, "#000000"], [0.4, "#3b1fa8"], [0.75, "#b98bff"], [1, "#ffffff"]])],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
-  /* v106: glowing arcs, random atlas 2×2 (electricity or runes for Niagara), after Julien's references: white strokes with a glow, gothic arch.
-     Every cell is its own variation: the arch points move (per-setting ranges), the noises get a new seed. */
-  const ARCS = [[0.8, 0.1, 0.3, 0], [0.82, 0.4, 1, 0], [0.74, 0.68, 1, 0], [0.5, 0.93, 0.6, S_ | BRK],
-    [0.66, 0.16, 0.2, 0], [0.66, 0.46, 0.8, 0], [0.58, 0.64, 0.8, 0], [0.5, 0.74, 0.4, S_ | BRK],
-    [0.5, 0.58, 1, S_], [0.56, 0.45, 1, S_], [0.5, 0.32, 1, S_ | BRK]];
-  FP.pathArcsAtlas = () => { const arc = pathNode(1, 0, 0, "Gothic frame", { width: 0.011, taperS: 0.3, taperE: 0, glowA: 0 }); setPts(arc.p, ARCS);
-    arc.vary = { y3: [0.84, 0.97, 0], x1: [0.7, 0.9, 0], x2: [0.6, 0.84, 0], y2: [0.58, 0.78, 0], x5: [0.58, 0.72, 0], y7: [0.66, 0.84, 0], y8: [0.5, 0.64, 0], x9: [0.53, 0.62, 0], width: [0.008, 0.014, 0] };
-    return { name: "Glowing arcs atlas 2×2 (Random atlas, Path Stroke)", cols: 2, rows: 2, cell: 512, mode: "loop", vary: true, stillT: 0.5, varyMoment: 0.3, varyTurn: false, fps: 12, quality: 2,
-      nodes: [arc,
-        { id: 2, type: "append", x: 260, y: 300, preview: false, p: {} },
-        { id: 3, type: "noise", x: 480, y: 300, preview: true, p: { kind: "fbm", freq: 8, oct: 2, evolve: 2, seed: 7 } },
-        { id: 4, type: "remap", x: 700, y: 300, preview: true, p: { lo: 0.25, hi: 0.6 } },
-        { id: 5, type: "mul", x: 920, y: 0, preview: true, p: {} },
-        { id: 6, type: "noise", x: 920, y: 300, preview: true, p: { kind: "fbm", freq: 16, oct: 4, evolve: 2, seed: 3 } },
-        { id: 7, type: "distort", x: 1160, y: 0, preview: true, p: { strength: 0.015, mode: "center", angle: 90 }, vary: { strength: [0.004, 0.03, 0] } },
-        { id: 8, type: "st_glow", x: 1400, y: 0, preview: true, p: { thr: 0.15, radius: 20, amt: 2.2, core: 1 } },
-        Object.assign(outNode(9, 1640), { y: 0 }, { p: Object.assign(outNode(9, 0).p, { alphaMode: "gray", edge: 0.03 }) })],
-      links: [{ from: 1, fo: "along", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" },
-        { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
-        { from: 5, fo: "out", to: 7, ti: "src" }, { from: 6, fo: "out", to: 7, ti: "map" }, { from: 7, fo: "out", to: 8, ti: "x" }, { from: 8, fo: "out", to: 9, ti: "value" }] }; };
 })();

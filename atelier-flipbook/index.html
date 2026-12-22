@@ -871,6 +871,8 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 <script src="mesh-fbx.js"></script>
 <script src="lib-thumbs.js"></script>
 <script src="mesh-view.js"></script>
+<script src="presets-layout.js"></script>
+<script src="presets-flipbook.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
 <script src="fx-motionvec.js"></script>
@@ -1309,39 +1311,7 @@ function build(meta, fn) {
 const FLAME_PRESET = {"cols":8,"rows":8,"cell":512,"mode":"loop","fps":30,"quality":2,"name":"Flame · drop minus circles","nodes":[{"id":1,"type":"uv","x":0,"y":40,"preview":true,"p":{"tileX":1,"tileY":1},"img":null},{"id":2,"type":"warp","x":220,"y":40,"preview":true,"p":{"strength":0.05,"wscale":3,"evolve":1,"scroll":-2,"in_amt":1},"img":null},{"id":3,"type":"shape","x":460,"y":0,"preview":true,"p":{"shape":"drop","size":0.22,"soft":0.003,"inner":1.1,"aspect":1,"tip":2.4,"thick":0.03,"starRf":0.45,"offX":0,"offY":-0.25,"scale":1,"rot":0,"tile":false},"img":null},{"id":5,"type":"particles","x":54,"y":606,"preview":true,"p":{"count":6,"mode":"zone","areaW":0.24,"areaH":0.1,"vx":0,"vy":0.95,"spread":0.1,"grav":0,"s0":0.126,"s1":0.108,"sizeRand":0,"soft":0.2,"inner":2,"fadeIn":0,"fadeOut":0,"wobA":0.096,"wobF":1,"cycles":2,"window":0.2,"life":0.7,"accum":"max","pease":"lin","seed":99,"tile":false,"offX":-0.33,"offY":-0.495,"scale":1,"rot":-25},"img":null},{"id":7,"type":"sub","x":900,"y":300,"preview":true,"p":{"in_a":1,"in_b":0},"img":null},{"id":8,"type":"panner","x":220,"y":900,"preview":true,"p":{"sx":0,"sy":-1},"img":null},{"id":9,"type":"noise","x":460,"y":900,"preview":true,"p":{"kind":"fbm","freq":4,"oct":3,"evolve":1,"seed":1},"img":null},{"id":10,"type":"remap","x":700,"y":900,"preview":true,"p":{"lo":0.15,"hi":0.85,"in_x":0},"img":null},{"id":11,"type":"lerp","x":900,"y":640,"preview":true,"p":{"in_a":1,"in_b":1,"in_alpha":0.4},"img":null},{"id":12,"type":"mul","x":1100,"y":380,"preview":true,"p":{"in_a":1,"in_b":1},"img":null},{"id":13,"type":"output","x":1300,"y":300,"preview":true,"p":{"lo":0.02,"hi":0.62,"gamma":1,"poster":3,"edge":0.045,"alphaMode":"color","acut":0.08,"ramp":[[0,"#3d0802"],[0.3,"#b8300a"],[0.58,"#ff7a1a"],[0.82,"#ffcf66"],[1,"#fff6dc"]]},"img":null},{"id":14,"type":"particles","x":40,"y":341,"preview":true,"p":{"count":6,"mode":"zone","areaW":0.24,"areaH":0.1,"vx":0,"vy":0.95,"spread":0.1,"grav":0,"s0":0.126,"s1":0.108,"sizeRand":0,"soft":0.2,"inner":2,"fadeIn":0,"fadeOut":0,"wobA":0.096,"wobF":1,"cycles":2,"window":0.2,"life":0.7,"accum":"max","pease":"lin","seed":99,"tile":false,"offX":0.33,"offY":-0.445,"scale":1,"rot":25},"img":null},{"id":15,"type":"add","x":604,"y":359,"preview":true,"p":{"in_a":0,"in_b":0},"img":null}],"links":[{"from":1,"fo":"out","to":2,"ti":"uv"},{"from":2,"fo":"out","to":3,"ti":"uv"},{"from":8,"fo":"out","to":9,"ti":"uv"},{"from":9,"fo":"out","to":10,"ti":"x"},{"from":10,"fo":"out","to":11,"ti":"b"},{"from":7,"fo":"out","to":12,"ti":"a"},{"from":11,"fo":"out","to":12,"ti":"b"},{"from":12,"fo":"out","to":13,"ti":"value"},{"from":3,"fo":"out","to":7,"ti":"a"},{"from":14,"fo":"out","to":15,"ti":"a"},{"from":5,"fo":"out","to":15,"ti":"b"},{"from":15,"fo":"out","to":7,"ti":"b"}]};
 const PRESETS = {
   flame: () => JSON.parse(JSON.stringify(FLAME_PRESET)),
-  smoke: () => build({ name: "Toon smoke", fps: 24 }, (add, link) => {
-    const balls = add("particles", 0, 0, { count: 22, areaW: 0.2, areaH: 0.05, offY: -0.33, vy: 0.6, spread: 0.14, s0: 0.09, s1: 0.2, soft: 0.003, cycles: 1, fadeIn: 0.08, fadeOut: 0.25, wobA: 0.03, wobF: 1, seed: 5 });
-    const shade = add("particles", 0, 300, { count: 22, areaW: 0.2, areaH: 0.05, offY: -0.36, vx: 0.03, vy: 0.6, spread: 0.14, s0: 0.06, s1: 0.15, soft: 0.003, cycles: 1, fadeIn: 0.08, fadeOut: 0.25, wobA: 0.03, wobF: 1, seed: 5 });
-    const b1 = add("blend", 260, 120, { bmode: "sub", in_op: 0.4 }); link(balls, b1, "a"); link(shade, b1, "b");
-    const pan = add("panner", 0, 620, { sx: 0, sy: 1 });
-    const cells = add("noise", 240, 600, { kind: "cells", freq: 5, evolve: 1, seed: 4 }); link(pan, cells, "uv");
-    const b2 = add("blend", 500, 300, { bmode: "sub", in_op: 0.22 }); link(b1, b2, "a"); link(cells, b2, "b");
-    const out = add("output", 740, 200, { lo: 0.05, hi: 1, poster: 3, edge: 0.05, acut: 0.3, alphaMode: "color", ramp: RAMPS.smoke }); link(b2, out, "value");
-  }),
-  impact: () => build({ name: "Energy impact", mode: "oneshot", cols: 6, rows: 6 }, (add, link) => {
-    const tr = add("transform", 0, 0, { scale: 0.6, scaleEnd: 5.2, ease: "out" });
-    const ring = add("shape", 230, 0, { shape: "ring", size: 0.08, thick: 0.03, soft: 0.004 }); link(tr, ring, "uv");
-    const fade = add("curve", 230, 300, { v0: 1, v1: 0, ease: "out" });
-    const m1 = add("mul", 470, 120); link(ring, m1, "a"); link(fade, m1, "b");
-    const tr2 = add("transform", 0, 420, { scale: 1, scaleEnd: 0.1, ease: "out" });
-    const flash = add("shape", 230, 450, { shape: "circle", size: 0.16, soft: 0.004, inner: 1 }); link(tr2, flash, "uv");
-    const m2 = add("mul", 470, 420); link(flash, m2, "a"); link(fade, m2, "b");
-    const sparks = add("particles", 230, 760, { mode: "radial", count: 40, areaW: 0.08, vy: 0.42, spread: 0.2, s0: 0.03, s1: 0, soft: 0.003, window: 0.08, life: 0.75, fadeIn: 0, fadeOut: 0.3, pease: "out", seed: 9 });
-    const a1 = add("add", 700, 260); link(m1, a1, "a"); link(m2, a1, "b");
-    const mx = add("max", 900, 400); link(a1, mx, "a"); link(sparks, mx, "b");
-    const out = add("output", 1100, 300, { lo: 0.05, hi: 0.55, edge: 0.04, alphaMode: "color", ramp: RAMPS.ice }); link(mx, out, "value");
-  }),
-  portal: () => build({ name: "Arcane portal" }, (add, link) => {
-    const ring = add("shape", 230, 0, { shape: "ring", size: 0.3, thick: 0.05, soft: 0.06 });
-    const wp = add("warp", 0, 0, { strength: 0.04, wscale: 4, evolve: 1 }); link(wp, ring, "uv");
-    const rotr = add("rotator", 0, 320, { turns: 1 });
-    const nz = add("noise", 230, 320, { kind: "ridged", freq: 6, oct: 3, evolve: 1 }); link(rotr, nz, "uv");
-    const lv = add("remap", 460, 320, { lo: 0.2, hi: 1 }); link(nz, lv, "x");
-    const m = add("mul", 680, 120); link(ring, m, "a"); link(lv, m, "b");
-    const core = add("gradient", 460, 620, { kind: "radial", scale: 0.6 });
-    const b = add("blend", 880, 300, { bmode: "add", in_op: 0.5 }); link(m, b, "a"); link(core, b, "b");
-    const out = add("output", 1100, 260, { lo: 0.25, hi: 0.75, gamma: 1.1, edge: 0.04, alphaMode: "color", ramp: RAMPS.arcane }); link(b, out, "value");
-  }),
+  smoke: 0, impact: 0, portal: 0,   // filled from presets-flipbook.js below: this line only keeps their place in the menu
   texture: () => build({ name: "Texture", output: "image", cell: 1024 }, (add, link) => {
     const uv = add("uv", 0, 60); const nz = add("noise", 240, 20, { kind: "fbm", freq: 4, oct: 5, evolve: 0 }); link(uv, nz, "uv");
     const out = add("output", 500, 40, { alphaMode: "gray", edge: 0, ramp: RAMPS.gray }); link(nz, out, "value");

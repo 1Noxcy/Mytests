@@ -662,34 +662,4 @@ vec2 gr_skew(vec2 uv, vec4 A, float amt){ vec2 d = uv - 0.5 - A.zw; vec2 t = tan
     };
   });
 
-  /* ======================= examples ======================= */
-  const N = (id, type, x, y, p, extra) => Object.assign({ id, type, x, y, p: p || {} }, extra || {});
-  const L = (from, to, ti) => ({ from, fo: "out", to, ti: ti || "mesh" });
-  const MP = AF.meshPresets = AF.meshPresets || {};
-  MP.pipeBulge = () => ({ name: "Pipe with water bulge (VAT)", nodes: [
-      N(1, "mcedit", 0, 40, { pts: [[-0.9, -0.5, 1], [-0.3, 0.3, 1], [0.3, -0.2, 1], [0.9, 0.5, 1]], mode: "smooth", res: 16, size: 300, plane: "xz", uePlane: true, closed: false }),
-      N(2, "msweep", 300, -150, { profile: "tube", radius: 10, segs: 160, sides: 16, shape: "const", facing: "follow", up: "Z" }),
-      N(3, "mbulge", 600, 40, { along: "auto", scale: 1.9, width: 0.16, motion: "auto", cycles: 1, count: 1, pin: 0.04 }),
-      N(4, "mxform", 900, 40, { uz: 40 }),
-      N(5, "meshout", 1200, 40)],
-    links: [L(1, 2, "curve"), L(1, 3, "path"), L(2, 3), L(3, 4), L(4, 5)] });
-  MP.vineWrap = () => ({ name: "Vines growing around a character (VAT)", nodes: [
-      N(1, "mcvine", 0, 200, { seed: 1, ua0: 0, turns: 2.2, crawl: 160 }),
-      N(2, "mcvine", 0, 660, { seed: 7, ua0: 180, turns: 2.6, r0: 38, r1: 20, h: 150, crawl: 120 }),
-      N(3, "msweep", 300, -30, { profile: "tube", radius: 3.2, segs: 200, sides: 8, shape: "ramp", wStart: 1.4, wEnd: 0.5, ease: "lin", facing: "follow", up: "Z" }),
-      N(4, "msweep", 300, 430, { profile: "tube", radius: 2.6, segs: 200, sides: 8, shape: "ramp", wStart: 1.4, wEnd: 0.5, ease: "lin", facing: "follow", up: "Z" }),
-      N(5, "mgrow", 600, 200, { motion: "grow", t0: 0, t1: 0.8, ease: "out", tip: 0.1, grow2: 0.35, thin: 0.55 }),
-      N(6, "mgrow", 600, 660, { motion: "grow", t0: 0.12, t1: 0.92, ease: "out", tip: 0.1, grow2: 0.35, thin: 0.55 }),
-      N(7, "mmerge", 900, 430),
-      N(8, "meshout", 1180, 430),
-      N(9, "mwitness", 1180, 560, { src: "man", alpha: 0.45 })],
-    links: [L(1, 3, "curve"), L(2, 4, "curve"), L(1, 5, "path"), L(2, 6, "path"), L(3, 5), L(4, 6), L(5, 7, "a"), L(6, 7, "b"), L(7, 8)] });
-  MP.rootTravel = () => ({ name: "Root crawling toward a target (VAT)", nodes: [
-      N(1, "mcline", 0, 40, { ux0: -300, uy0: 0, uz0: 0, ux1: 0, uy1: 0, uz1: 0, n: 64 }),
-      N(2, "mcnoise", 280, 40, { amt: 18, size: 70, seed: 3, pin0: 0.05, pin1: 0, n: 160 }),
-      N(3, "msweep", 560, -150, { profile: "tube", radius: 4, segs: 160, sides: 8, shape: "const", facing: "follow", up: "Z" }),
-      N(4, "mgrow", 840, 40, { motion: "travel", slen: 0.45, t0: 0, t1: 1, ease: "inout", tip: 0.12 }),
-      N(5, "meshout", 1120, 40),
-      N(6, "mwitness", 840, 300, { src: "man", alpha: 0.4 })],
-    links: [L(1, 2, "curve"), L(2, 3, "curve"), L(2, 4, "path"), L(3, 4), L(4, 5)] });
 })();
