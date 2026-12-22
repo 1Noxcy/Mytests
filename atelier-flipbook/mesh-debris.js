@@ -421,5 +421,5 @@
       N(2, "meshout", 300, 40)],
     links: [L(1, 2)] });
 
-  AF.debris = { chunkShape, finishChunk, icosphere };   // for tests
+  AF.debris = { chunkShape, finishChunk, icosphere, rng, randUnit, randRot, mul3, axisAngle, yawRot, place, lowY };   // also used by mesh-fracture.js and the tests
 })();

@@ -861,6 +861,10 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 <script src="fx-tools.js"></script>
 <script src="fx-path.js"></script>
 <script src="fx-more.js"></script>
+<script src="fx-motion.js"></script>
+<script src="fx-normal.js"></script>
+<script src="fx-code.js"></script>
+<script src="fx-subgraph.js"></script>
 <script src="node-guide.js"></script>
 <script src="fx-ref.js"></script>
 <script src="fx-emit.js"></script>
@@ -868,11 +872,14 @@ body.docking, body.docking * { cursor: grabbing !important; user-select: none; }
 <script src="mesh-uv.js"></script>
 <script src="mesh-grow.js"></script>
 <script src="mesh-debris.js"></script>
+<script src="mesh-fracture.js"></script>
 <script src="mesh-fbx.js"></script>
 <script src="lib-thumbs.js"></script>
+<script src="lib-thumbs-2.js"></script>
 <script src="mesh-view.js"></script>
 <script src="presets-texture.js"></script>
 <script src="presets-mesh.js"></script>
+<script src="ex-nodes.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
 <script src="fx-matprev.js"></script>
@@ -887,7 +894,7 @@ const $ = id => document.getElementById(id);
 const CATS = {
   coord: { name: "Coordinates", color: "var(--c-coord)" }, gen: { name: "Generators", color: "var(--c-gen)" },
   math: { name: "Math", color: "var(--c-math)" }, blend: { name: "Blend", color: "var(--c-blend)" },
-  time: { name: "Time", color: "var(--c-time)" }, fx: { name: "Filters", color: "var(--c-fx)" }, out: { name: "Output", color: "var(--c-out)" },
+  sub: { name: "Subgraphs", color: "var(--accent)" }, time: { name: "Time", color: "var(--c-time)" }, fx: { name: "Filters", color: "var(--c-fx)" }, out: { name: "Output", color: "var(--c-out)" },
   mprim: { name: "Mesh primitives", color: "var(--c-gen)" }, mcurve: { name: "Curves", color: "var(--pin-c)" }, mmod: { name: "Modifiers", color: "var(--c-math)" },
   muv: { name: "UV", color: "var(--c-coord)" }, mdebris: { name: "Debris", color: "var(--c-fx)" }, mscene: { name: "Scene (reference)", color: "var(--c-time)" }, mout: { name: "Mesh output", color: "var(--c-out)" }
 };
@@ -1172,6 +1179,17 @@ Object.values(DEFS).forEach(d => { d.domain = "texture"; });
 for (const [list, domain] of [[AF.textureNodeFactories || [], "texture"], [AF.meshNodeFactories || [], "mesh"]])
   list.forEach(f => { try { Object.entries(f(HELPERS)).forEach(([k, d]) => { DEFS[k] = Object.assign({ params: [], inputs: [], outputs: [], kw: "", desc: "" }, d, { domain }); }); } catch (e) { console.error("Extension nodes failed to load", e); } });
 Object.values(DEFS).forEach(d => { if (!CATS[d.cat]) CATS[d.cat] = { name: d.cat, color: "var(--c-gen)" }; });
+/* v113: subgraphs (fx-subgraph.js). The shaders are built from a flat copy of the graph, where every subgraph is replaced by its inner nodes.
+   eNodes / eNode / eLink = that flat graph (the graph itself when it has no subgraph) ; vid = id of an edited node in it. */
+const SUBG = AF.sub && AF.sub.attach ? AF.sub.attach({ get P() { return P; }, set P(v) { P = v; }, DEFS, defaults, get structVer() { return structVer; }, get uid() { return uid; }, nextId: () => uid++, minId: v => { uid = Math.max(uid, v + 1); },
+  normalizeGraph: (g, k) => normalizeGraph(g, k), cleanFrames: f => cleanFrames(f), beginEdit: () => beginEdit(), structChanged: t => structChanged(t), toast: m => toast(m), node: id => node(id), linkTo: (a, b) => linkTo(a, b), get sel() { return sel; }, set sel(v) { sel = v; },
+  get view() { return view; }, applyView: () => applyView(), fitAll: o => fitAll(o), resetPreview: () => { previewId = null; }, nodeTitle: n => nodeTitle(n), NODE_W: n => NODE_W(n), outType: (n, o) => outType(n, o), isAnim: n => ANIM_TYPES.has(n.type) || DEFS[n.type].anim || DEFS[n.type].animated || AF.anim.has(n), render: () => renderNodes(), drawer: () => renderDrawer(), graphEl: () => $("graph"), persist: () => schedulePersist(), addNode: (...a) => addNode(...a) }) : null;
+const eNodes = () => SUBG ? SUBG.flat().nodes : P.nodes;
+const eNode = id => SUBG ? SUBG.flat().byId.get(id) : node(id);
+const eLink = (id, pin) => SUBG ? SUBG.flat().linkOf(id, pin) : linkTo(id, pin);
+const eLinks = () => SUBG ? SUBG.flat().links : P.links;
+const vid = id => SUBG ? SUBG.vid(id) : id;
+const inSub = () => !!(P && P.subPath && P.subPath.length);
 const spawnTypeFor = k => { const e = Object.entries(DEFS).find(([, d]) => d.key && d.key.toLowerCase() === k && d.domain === P.kind); return e ? e[0] : null; };
 const SPAWN_KEYS = new Proxy({}, { get: (_, k) => typeof k === "string" ? spawnTypeFor(k) : undefined });
 
@@ -1204,10 +1222,11 @@ function normalize(d) {
   d.other = d.other && typeof d.other === "object" && !Array.isArray(d.other) ? d.other : {};
   Object.keys(d.other).forEach(k => { if (k !== "mesh" && k !== "texture" && k !== "alt") delete d.other[k]; });
   d.split = d.split === true; if (!d.split) delete d.other.alt;   // v104: Flipbook / Texture with their own graphs (other.alt = the graph of the other one)
+  if (SUBG) SUBG.cleanProject(d);   // v113: definitions first, their nodes become known types
   normalizeGraph(d, d.kind);
   Object.keys(d.other).forEach(k => { if (d.other[k]) normalizeGraph(d.other[k], k === "alt" ? "texture" : k); });
-  uid = Math.max(0, ...d.nodes.map(n => n.id), ...Object.values(d.other).flatMap(g => g ? g.nodes.map(n => n.id) : [])) + 1;
-  ensureOutput(d, d.kind);
+  uid = Math.max(0, ...d.nodes.map(n => n.id), ...Object.values(d.other).flatMap(g => g ? g.nodes.map(n => n.id) : []), ...(SUBG ? SUBG.ids(d) : [])) + 1;
+  ensureOutput(d.subPath && d.subPath.length ? d.subRoot : d, d.kind);
   d.activeOut = Number.isFinite(+d.activeOut) ? +d.activeOut : null;
   d.effect = AF.effect ? AF.effect.clean(d.effect) : d.effect;   // v111: the layers of the Effect workspace
   d.frames = cleanFrames(d.frames); Object.keys(d.other).forEach(k => { if (d.other[k]) d.other[k].frames = cleanFrames(d.other[k].frames); });
@@ -1222,6 +1241,7 @@ function cleanParams(type, raw) {
     else if (f.t === "select") { if (f.opts.some(o => o[0] === v)) p[f.k] = v; }
     else if (f.t === "check") p[f.k] = !!v;
     else if (f.t === "text") p[f.k] = String(v).slice(0, 200);
+    else if (f.t === "code") p[f.k] = String(v).slice(0, 6000);
     else if (f.t === "custom") { const ok = x => typeof x === "number" ? Number.isFinite(x) : typeof x === "boolean" || (Array.isArray(x) && x.length <= 4096 && x.every(ok)); if (ok(v)) p[f.k] = v; }   // custom fields: numbers / arrays only
   });
   d.inputs.forEach(i => { const k = "in_" + i.n; if (k in src && Number.isFinite(+src[k])) p[k] = +src[k]; });
@@ -1260,8 +1280,9 @@ function switchTab(tab) {
   const kind = tab === "mesh" ? "mesh" : "texture";
   if (kind === "mesh" && !DEFS.meshout) return toast("The mesh workspace is not available yet.");
   if (kind === P.kind && (kind === "mesh" || (tab === "image") === (P.output === "image"))) return;
-  beginEdit();
+  beginEdit(); if (SUBG) SUBG.leave();
   if (kind !== P.kind) {
+    if (kind === "mesh") HTEX.changed();   // v113: Displace by Texture reads the texture graph again
     P.other[P.kind] = { nodes: P.nodes, links: P.links, frames: P.frames || [], view: { ...view } };
     const g = P.other[kind] || defaultGraph(kind);
     P.nodes = g.nodes; P.links = g.links; P.frames = cleanFrames(g.frames); delete P.other[kind];
@@ -1283,11 +1304,12 @@ function switchTab(tab) {
 const imgTab = [], imgIdx = new Map();
 const imgOut = (k, v) => { if (k !== "img" || typeof v !== "string" || v.length < 512) return v; let i = imgIdx.get(v); if (i === undefined) { i = imgTab.length; imgTab.push(v); imgIdx.set(v, i); } return "@img:" + i; };
 const imgIn = (k, v) => k === "img" && typeof v === "string" && v.startsWith("@img:") ? (imgTab[+v.slice(5)] || null) : v;
-const snap = () => JSON.stringify(P, imgOut);
+const snap = () => { if (SUBG) SUBG.sync(); return JSON.stringify(P, imgOut); };
+const outerP = () => SUBG ? SUBG.outer(P) : P;   // the project as saved: the whole graph, also while a subgraph is open
 const imgChars = () => [P, ...Object.values(P.other || {})].reduce((s, g) => s + (g && g.nodes ? g.nodes.reduce((t, n) => t + (typeof n.img === "string" ? n.img.length : 0), 0) : 0), 0);
 let swapped = false;   // v111: P is another project for a moment (a layer of the Effect workspace being rendered)
-function persist() { if (swapped) return; const lite = () => localStorage.setItem(KEY, JSON.stringify(P, (k, v) => k === "img" ? null : v));   // same "lite" save as before, without the deep copy
-  try { if (imgChars() > 5.3e6) lite(); else localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) { try { lite(); } catch (e2) {} } }   // above the ~5 MB storage limit the full save always fails: go straight to lite
+function persist() { if (swapped) return; const lite = () => localStorage.setItem(KEY, JSON.stringify(outerP(), (k, v) => k === "img" ? null : v));   // same "lite" save as before, without the deep copy
+  try { if (imgChars() > 5.3e6) lite(); else localStorage.setItem(KEY, JSON.stringify(outerP())); } catch (e) { try { lite(); } catch (e2) {} } }   // above the ~5 MB storage limit the full save always fails: go straight to lite
 const hist = [], redo = []; let persistT;
 const histMeta = { done: [], undone: [] };   // v108: a label per history step (History panel)
 function beginEdit() { hist.push(snap()); if (hist.length > 80) hist.shift(); redo.length = 0; markDirty();
@@ -1513,8 +1535,9 @@ const PRELUDE = (() => {
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
 function allocSlots() {
+  if (SUBG) SUBG.dirty();
   const live = new Set();
-  for (const n of P.nodes) {
+  for (const n of eNodes()) {
     const d = DEFS[n.type], keys = [];
     d.params.forEach(f => { if (f.k && f.t !== "ramp") keys.push(f.k); });
     d.inputs.forEach(inp => { if (inp.def !== undefined) keys.push("in_" + inp.n); });
@@ -1524,13 +1547,13 @@ function allocSlots() {
   freeSlots.sort((a, b) => a - b);
   if (slotTop > UVLEN * 4) toast("Graph too big for this GPU: delete a few nodes.");
 }
-const slotOf = (id, k) => { const n = node(id); return n ? slots.get(id + ":" + n.type + ":" + k) : undefined; };
+const slotOf = (id, k) => { const n = eNode(id); return n ? slots.get(id + ":" + n.type + ":" + k) : undefined; };
 function uvLen() { return UVLEN; }
 let uniformCache = null, uniformVer = -1, animSlots = [], animBuf = null;
 function fillUniformData() {
   if (uniformCache && uniformVer === version) return uniformCache;
-  const arr = new Float32Array(UVLEN * 4); animSlots = [];
-  for (const n of P.nodes) {
+  const arr = new Float32Array(UVLEN * 4); animSlots = []; if (SUBG) SUBG.refresh();
+  for (const n of eNodes()) {
     const d = DEFS[n.type];
     if (n.anim) for (const k in n.anim) { const s = slotOf(n.id, k), f = AF.anim.fieldOf(d, k); if (s !== undefined && s < arr.length && f) animSlots.push({ s, spec: n.anim[k], f }); }
     const pre = n.id + ":" + n.type + ":", put = (k, v) => { const s = slots.get(pre + k); if (s !== undefined && s < arr.length) arr[s] = v; };   // = slotOf(n.id, k), without P.nodes.find
@@ -1558,14 +1581,25 @@ const conv = (e, from, to) => from === to ? e : (to === "v" ? `vec2(${e})` : `($
    Multi-pass : un node avec fx(c) fait rendre ses entrées dans des textures (passes), puis ses propres étapes.
    Retour : { src, samplers, reads (textures lues par le shader final), plan: { passes, uses, ntex } }.
    Pass = { src, samplers, reads, out, fmt, size?(R), iters?(R) } dans l'ordre d'exécution. */
+/* v113: does what arrives on this pin stay the same during the whole animation? (then a feedback renders it once) */
+const STILL_IF = { noise: ["evolve"], warp: ["evolve", "scroll"], rotator: ["turns"], panner: ["sx", "sy"], ax_cells: ["evolve"], ax_wnoise: ["evolve"] };
+function stillFrom(id, pin) {
+  const seen = new Set(), l0 = eLink(id, pin), st = l0 ? [l0.from] : [];
+  while (st.length) { const x = st.pop(); if (seen.has(x)) continue; seen.add(x); const n = eNode(x); if (!n) continue; const d = DEFS[n.type], z = STILL_IF[n.type];
+    if (AF.anim.has(n)) return false; if (z ? z.some(k => +n.p[k] !== 0) : d.still ? !d.still(n) : ANIM_TYPES.has(n.type) || d.anim || d.animated) return false;
+    eLinks().forEach(l => { if (l.to === x) st.push(l.from); }); }
+  return true;
+}
 function genSource(targetId, mode) {
+  const node = eNode, linkTo = eLink;   // v113: always the flat graph (subgraphs opened up)
+  const outType = (n, o) => { if (n.type === "reroute") { const l = linkTo(n.id, "x"), a = l && node(l.from); return a ? outType(a, l.fo) : "f"; } return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; };
   const passes = [], uses = [], fxMemo = new Map(), rasterMemo = new Map(), stack = new Set(); let ntex = 0;
   const slotRef = (id, k) => { const s = slotOf(id, k); return s === undefined ? "0." : `uV[${s >> 2}].${"xyzw"[s & 3]}`; };
-  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set() });
+  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map() });
   const useTex = (u, idx) => { if (!u.reads.has(idx)) { u.reads.add(idx); uses[idx] = (uses[idx] || 0) + 1; } };
   const finish = (u, body, light) => {
     const samp = [...u.samplers].map(id => `uniform sampler2D uImg${id};`).concat([...u.reads].map(i => `uniform sampler2D uFx${i};`)).join("\n");
-    return { src: `${light ? FX_PRELUDE : PRELUDE}\nuniform vec4 uV[${uvLen()}];\n${samp}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, samplers: [...u.samplers], reads: [...u.reads] };
+    return { src: `${light ? FX_PRELUDE : PRELUDE}\nuniform vec4 uV[${uvLen()}];\n${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, samplers: [...u.samplers], reads: [...u.reads] };
   };
   function inExpr(u, id, name, to) {
     const n = node(id), inp = DEFS[n.type].inputs.find(i => i.n === name), l = linkTo(id, name);
@@ -1587,10 +1621,15 @@ function genSource(targetId, mode) {
     const n = node(id), d = DEFS[n.type];
     const c = {
       id, p: k => slotRef(id, k), val: k => { const m = node(id); if (!m) return 0; const s = m.anim && m.anim[k]; return s ? AF.anim.sample(s, fxT, P.mode === "loop", AF.anim.fieldOf(DEFS[m.type], k)) : m.p[k]; },   // animated: value at the time being rendered
+      time: () => fxT, linked: name => { const l = linkTo(id, name); return !!(l && node(l.from)); },   // v113: time being rendered ; is this pin plugged
       input: name => rasterInput(id, name), tx: idx => "uFx" + idx,
       inputAt: (name, dt, k) => rasterInput(id, name, dt, id + "." + k),
       stage: (reads, body, opt) => { const u = unit(), idx = ntex++; reads.forEach(r => useTex(u, r));
         passes.push(Object.assign(finish(u, body, true), { out: idx, fmt: (opt && opt.fmt) || "half", size: opt && opt.size, iters: opt && opt.iters })); return idx; },
+      /* v113: feedback. The inputs `names` are rendered again at every step of the past, and the step shader reads its own previous result.
+         body(src, prev): src = texture of each input at that step, prev = the previous step. steps(loop) -> { steps for the whole animation, warm: animations played before the first frame of a loop }. uArg = step, count, time step, 0 */
+      feedback: (names, body, opt) => { const u = unit(), subs = names.map(nm => genSource(id, { input: nm })), src = names.map(() => ntex++), prev = ntex++, idx = ntex++;
+        [...src, prev].forEach(i => u.reads.add(i)); passes.push(Object.assign(finish(u, body(src.map(i => "uFx" + i), "uFx" + prev), true), { out: idx, fmt: "half", size: opt.size, steps: opt.steps, subs, srcIdx: src, prevIdx: prev })); return idx; },
       out: (reads, expr) => ({ reads, expr })
     };
     const r = d.fx(c); fxMemo.set(id, r); return r;
@@ -1611,7 +1650,8 @@ function genSource(targetId, mode) {
     else if (d.fx) { const r = fxNode(id); r.reads.forEach(x => useTex(u, x)); res = r.expr; }
     else {
       if (n.type === "image" || d.usesImage) u.samplers.add(id);   // usesImage: a module node that reads its own uploaded image (uImg<id>)
-      res = d.code({ id, hasImg: !!n.img, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
+      if (d.decl) u.decls.set(n.type + id, d.decl(n, id));   // v113: a GLSL function of its own (Custom Code)
+      res = d.code({ id, node: n, hasImg: !!n.img || !!d.autoImg, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
     const vars = {};
     d.outputs.forEach(o => {
@@ -1620,10 +1660,18 @@ function genSource(targetId, mode) {
     });
     stack.delete(id); u.done.set(id, vars); return vars;
   }
+  if (mode && mode.input) {   // v113: the raw value of one input pin (a source of a feedback)
+    const V = unit(), e = inExpr(V, targetId, mode.input, "f"), f = finish(V, `float v = ${e}; outC = vec4(v, v, v, 1.);`, false);
+    return { src: f.src, samplers: f.samplers, reads: f.reads, plan: { passes, uses, ntex }, still: stillFrom(targetId, mode.input) };
+  }
   const n = node(targetId), d = DEFS[n.type], U = unit();
   let tail, straight = false;   // straight: RGBA must survive where A = 0 (packed masks), see DOWN_FS
   const lp = n.type === "output" && AF.pack ? linkTo(n.id, "rgba") : null;
-  if (lp && node(lp.from)) { tail = AF.pack.tail(emit(U, lp.from)[lp.fo], slotRef(n.id, "edge")); straight = true; }   // Channel Pack (fx-pack.js)
+  if (lp && node(lp.from) && n.p.alphaMode === "normal") {   // v113: a normal map made in the graph (Height to Normal, Normal Blend), DirectX like Unreal
+    straight = true; tail = `vec3 nn = (${emit(U, lp.from)[lp.fo]}).rgb*2.-1.; if(${slotRef(n.id, "ngreen")}>0.5) nn.y=-nn.y; nn.z=max(nn.z,1e-3);
+  float edgeW = ${slotRef(n.id, "edge")}; if(edgeW>0.){ vec2 e=min(vUv,1.-vUv); nn=mix(vec3(0.,0.,1.),nn,smoothstep(0.,edgeW,min(e.x,e.y))); }
+  outC = vec4(normalize(nn)*0.5+0.5, 1.);`; }
+  else if (lp && node(lp.from)) { tail = AF.pack.tail(emit(U, lp.from)[lp.fo], slotRef(n.id, "edge")); straight = true; }   // Channel Pack (fx-pack.js)
   else if (n.type === "output" && n.p.alphaMode === "normal") {
     const A = rasterInput(n.id, "value"); useTex(U, A);
     const r = k => slotRef(n.id, k);
@@ -1735,6 +1783,13 @@ function uploadRamp(G, stops) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
 function imgTex(G, n) {
+  if (!n) return null;
+  const au = DEFS[n.type].autoImg; if (au) {   // v113: an image drawn by the node itself (Text / Glyph), sent to the GPU at once
+    const a = au(n); let e = G.imgs.get(n.id); if (!a) return null; if (e && e.src === a.key) return e.tex;
+    const gl = G.gl; if (e) gl.deleteTexture(e.tex); e = { src: a.key, tex: gl.createTexture(), ready: true, auto: true }; G.imgs.set(n.id, e);
+    gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, a.canvas); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return e.tex; }
   if (!n.img) return null;
   let e = G.imgs.get(n.id);
   if (e && e.src === n.img) return e.ready ? e.tex : null;
@@ -1743,7 +1798,7 @@ function imgTex(G, n) {
   const im = new Image();
   im.onload = () => { if (G.imgs.get(n.id) !== e) return; gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
-    e.ready = true; version++; markDown(n.id); };
+    e.ready = true; version++; markDown(typeof n.id === "number" && !inSub() ? n.id : null); };
   im.src = n.img; return null;
 }
 function bindCommon(G, prog, t, data, samplers) {
@@ -1753,7 +1808,7 @@ function bindCommon(G, prog, t, data, samplers) {
   if (L.uLoop) gl.uniform1f(L.uLoop, P.mode === "loop" ? 1 : 0);
   if (L.uV) gl.uniform4fv(L.uV, data);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); if (L.uRamp) gl.uniform1i(L.uRamp, 0);
-  samplers.forEach((id, i) => { const tex = imgTex(G, node(id)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
+  samplers.forEach((id, i) => { const tex = imgTex(G, eNode(id)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
 }
 
 /* ---- Multi-pass : pool de textures intermédiaires (réutilisées), exécution du plan d'un genSource ---- */
@@ -1789,23 +1844,29 @@ function bindFx(G, prog, reads, phys, unit0, first) {
 }
 /* programmes des passes (null tant qu'un n'est pas compilé ; lance toutes les compilations en parallèle) */
 function planProgs(G, built, sync) {
-  const ps = built.plan.passes.map(p => getProg(G, p.src, sync));
-  return ps.some(p => !p) ? null : ps;
+  let ok = true;
+  const ps = built.plan.passes.map(p => { const g = getProg(G, p.src, sync); if (!g) ok = false; if (!p.subs) return g;
+    return { main: g, subs: p.subs.map(b => { const pr = getProg(G, b.src, sync), ps2 = planProgs(G, b, sync); if (!pr || !ps2) ok = false; return { prog: pr, progs: ps2 }; }) }; });
+  return ok ? ps : null;
 }
 /* exécute les passes à la taille `base` et au temps t ; renvoie les textures lues par le shader final (à libérer avec fxDone) */
+const allSrcs = b => [b.src, ...b.plan.passes.flatMap(p => [p.src, ...(p.subs || []).flatMap(allSrcs)])];   // every shader of a plan, feedback sources included
+let curCell = null;   // atlas cell being rendered (its own random values), also for the earlier moments of Echo and Feedback
+const dataAt = t => { const d = uniformsAt(t); return curCell === null ? d : varySeeds(d, curCell); };
 let fxT = 0;   // time of the plan being run (read by c.val for animated pass counts)
 function runPlan(G, built, progs, t, data, base) {
   const plan = built.plan; if (!plan.passes.length) return null; fxT = t;
   const gl = G.gl, phys = new Array(plan.ntex), left = plan.uses.slice(), R = { base: Math.min(base, FX_MAX) };
   const free = idx => { if (--left[idx] <= 0 && phys[idx]) phys[idx].busy = false; };
   plan.passes.forEach((ps, i) => {
+    if (ps.subs) { phys[ps.out] = runFeedback(G, ps, progs[i], t, R); dataAt(t); fxT = t; if (!plan.uses[ps.out]) phys[ps.out].busy = false; return; }
     const prog = progs[i], size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, iters = ps.iters ? ps.iters(R) : [FX_ZERO];
     const out = fxAcquire(G, size, ps.fmt), scratch = iters.length > 1 ? fxAcquire(G, size, ps.fmt) : null;
     let cur = null;
     for (let k = 0; k < iters.length; k++) {   // ping-pong, la dernière itération écrit dans `out`
       const tgt = (iters.length - 1 - k) % 2 === 0 ? out : scratch;
       gl.bindFramebuffer(gl.FRAMEBUFFER, tgt.fb); gl.viewport(0, 0, size, size);
-      if (ps.dt) { const d = +ps.dt() || 0, tt = P.mode === "loop" ? ((t - d) % 1 + 1) % 1 : Math.max(0, t - d); bindCommon(G, prog, tt, uniformsAt(tt), ps.samplers); uniformsAt(t); }   // Echo: this copy is rendered earlier in time
+      if (ps.dt) { const d = +ps.dt() || 0, tt = P.mode === "loop" ? ((t - d) % 1 + 1) % 1 : Math.max(0, t - d); bindCommon(G, prog, tt, dataAt(tt), ps.samplers); dataAt(t); }   // Echo: this copy is rendered earlier in time
       else bindCommon(G, prog, t, data, ps.samplers);
       bindFx(G, prog, ps.reads, phys, 1 + ps.samplers.length, cur);
       if (prog.locs.uArg) gl.uniform4fv(prog.locs.uArg, iters[k]);
@@ -1817,6 +1878,33 @@ function runPlan(G, built, progs, t, data, base) {
     ps.reads.forEach(free);
   });
   return phys;
+}
+/* v113: feedback pass. Plays the past again, step by step: the inputs at that moment, then the step shader on top of its previous result.
+   Any frame can be rendered alone (scrubbing, export, atlas cells) and always gives the same image; when frames come in order, each one goes on from the one before. */
+function runFeedback(G, ps, pr, t, R) {
+  const gl = G.gl, size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, loop = P.mode === "loop", span = isImg() || P.vary ? 1 : Math.max(1, frameCount() - (loop ? 0 : 1));
+  const q = ps.steps(loop), sub = Math.max(1, Math.round(q.steps / span)), N = span > 1 ? sub * span : q.steps, dt = 1 / N;   // steps fall exactly on the frames of the flipbook
+  const k1 = Math.floor(t * N + 1e-4), rest = t * N - k1, k0 = loop ? -Math.ceil(N * q.warm) : 0, onGrid = Math.abs(rest) < 2e-3 && span > 1 && curCell !== null && !P.vary;
+  let A = null, from = k0; const memo = G.fbMemo || (G.fbMemo = []), key = version + "|" + seedShift + "|" + size;
+  if (onGrid) { const m = memo.find(m => m.ps === ps && m.key === key && m.k <= k1); if (m) { A = m.tex; from = m.k + 1; memo.splice(memo.indexOf(m), 1); } }   // the frame before was just rendered: go on from it
+  if (!A) { A = fxAcquire(G, size, "half"); gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
+  let B = fxAcquire(G, size, "half"); const src = ps.subs.map(() => fxAcquire(G, size, "half")), done = ps.subs.map(() => false);
+  for (let k = from; k <= k1; k++) {
+    const x = (k + rest) * dt, tt = loop ? ((x % 1) + 1) % 1 : Math.max(0, x), data = dataAt(tt);
+    ps.subs.forEach((b, j) => { if (done[j] && b.still) return; done[j] = true; const ph = runPlan(G, b, pr.subs[j].progs, tt, data, size);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, src[j].fb); gl.viewport(0, 0, size, size); bindCommon(G, pr.subs[j].prog, tt, data, b.samplers); if (ph) bindFx(G, pr.subs[j].prog, b.reads, ph, 1 + b.samplers.length, null);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); if (ph) b.reads.forEach(i => { if (ph[i]) ph[i].busy = false; }); });
+    const M0 = pr.main, tex = []; ps.srcIdx.forEach((i, j) => { tex[i] = src[j]; }); tex[ps.prevIdx] = A;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, size, size); bindCommon(G, M0, tt, data, ps.samplers); bindFx(G, M0, ps.reads, tex, 1 + ps.samplers.length, null);
+    if (M0.locs.uArg) gl.uniform4f(M0.locs.uArg, k - k0, k1 - k0 + 1, dt, 0); if (M0.locs.uDst) gl.uniform2f(M0.locs.uDst, size, size);
+    gl.drawArrays(gl.TRIANGLES, 0, 3); const s = A; A = B; B = s;
+  }
+  if (onGrid) {   // keep a copy for the next frame (at most 4 feedbacks at once)
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, A.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, B.fb); gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (let i = memo.length - 1; i >= 0; i--) if (memo[i].ps === ps || memo[i].key.split("|")[0] !== String(version)) { memo[i].tex.busy = false; memo.splice(i, 1); }
+    memo.push({ ps, key, k: k1, tex: B }); if (memo.length > 4) memo.shift().tex.busy = false;
+  } else B.busy = false;
+  src.forEach(e => { e.busy = false; }); return A;
 }
 function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phys[i]) phys[i].busy = false; }); fxTrim(G, 20000); } }
 
@@ -1855,7 +1943,8 @@ let lastSS = 1, outErr = null;
 /* Outputs (Substance Designer style): a texture graph can have several Output nodes. The active one is shown in the result views;
    Export saves the active one plus the others (as extra files). The node is called "Flipbook Output" or "Texture Output" after the tab. */
 let forcedOut = null;   // export of another output
-const texOutputs = () => P.kind === "texture" ? P.nodes.filter(n => n.type === "output") : [];
+const rootG = () => inSub() ? P.subRoot : P;   // v113: the whole graph, also while a subgraph is open
+const texOutputs = () => P.kind === "texture" ? rootG().nodes.filter(n => n.type === "output") : [];
 function outputNode() {
   if (P.kind !== "texture") return null;
   const outs = texOutputs();
@@ -1880,7 +1969,7 @@ const previewTarget = () => (previewId && node(previewId) && node(previewId).typ
 const sheetSig = () => `${GC()}x${GR()}@${P.cell}q${effSS(P.quality || 2)}t${isImg() ? P.stillT : ""}`;
 function outBuilt() {
   const pn = previewTarget(), out = outputNode(), key = structVer + ":" + (pn ? pn.id : "out" + (out ? out.id : ""));
-  if (outCache.key !== key) outCache = { key, built: pn ? genSource(pn.id, "preview") : (out ? genSource(out.id, "final") : null) };
+  if (outCache.key !== key) outCache = { key, built: pn ? genSource(vid(pn.id), "preview") : (out ? genSource(out.id, "final") : null) };
   return outCache.built;
 }
 function setPreview(id) {
@@ -1918,12 +2007,12 @@ function renderCell(f, c) {
   const { H } = sheetDims(), cell = P.cell, ss = effSS(P.quality || 2), big = cell * ss; lastSS = ss;
   ensureHi(big);
   gl.bindVertexArray(M.vao); gl.disable(gl.BLEND);
-  const t = frameT(f), data = varySeeds(uniformsAt(t), f), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
+  const t = frameT(f); curCell = f; const data = varySeeds(uniformsAt(t), f), phys = runPlan(M, c.built, c.progs, t, data, big);   // passes des filtres, au temps de cette image
   gl.bindFramebuffer(gl.FRAMEBUFFER, tH.fb); gl.viewport(0, 0, big, big);
   bindCommon(M, c.prog, t, data, c.built.samplers);
   if (phys) bindFx(M, c.prog, c.built.reads, phys, 1 + c.built.samplers.length, null);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  fxDone(M, c.built, phys);
+  fxDone(M, c.built, phys); curCell = null;
   const col = f % GC(), row = Math.floor(f / GC()), ox = col * cell, oy = H - (row + 1) * cell;
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(ox, oy, cell, cell);
   gl.useProgram(progD.p); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tH.tex);
@@ -1938,12 +2027,12 @@ let varyBuf = null;
 let seedShift = 0;   // export "Seed variations": every Seed param shifted by this
 function varySeeds(data, f) {
   const atlas = P.vary && !isImg(), sh = (atlas ? f * 7 + (P.varySeed || 0) * 131 : 0) + seedShift;
-  const per = atlas && P.nodes.some(n => n.vary);
+  const per = atlas && eNodes().some(n => n.vary);
   if (P.kind !== "texture" || (!sh && !per)) return data;
   if (!varyBuf || varyBuf.length !== data.length) varyBuf = new Float32Array(data.length);
   varyBuf.set(data);
-  for (const n of P.nodes) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k) && !(per && n.vary && n.vary[pf.k])) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
-  if (per) for (const n of P.nodes) if (n.vary) for (const k in n.vary) { const sl = slotOf(n.id, k), pf = DEFS[n.type].params.find(x => x.k === k); if (sl === undefined || sl >= varyBuf.length || !pf) continue;
+  for (const n of eNodes()) DEFS[n.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k) && !(per && n.vary && n.vary[pf.k])) { const sl = slotOf(n.id, pf.k); if (sl !== undefined && sl < varyBuf.length) varyBuf[sl] += sh; } });
+  if (per) for (const n of eNodes()) if (n.vary) for (const k in n.vary) { const sl = slotOf(n.id, k), pf = DEFS[n.type].params.find(x => x.k === k); if (sl === undefined || sl >= varyBuf.length || !pf) continue;
     varyBuf[sl] = varyValue(n, k, pf, f); }
   return varyBuf;
 }
@@ -2046,7 +2135,7 @@ function computeAnim() {
 }
 function thumbSource(n) {
   let e = thumbSrc.get(n.id);
-  if (!e || e.sv !== structVer) { e = { sv: structVer, built: genSource(n.id, n.type === "output" ? "final" : "preview") }; thumbSrc.set(n.id, e); }
+  if (!e || e.sv !== structVer) { e = { sv: structVer, built: genSource(vid(n.id), n.type === "output" ? "final" : "preview") }; thumbSrc.set(n.id, e); }
   return e.built;
 }
 function pumpThumbs(ts) {
@@ -2079,7 +2168,7 @@ function pumpThumbs(ts) {
     if (budget <= 0 || copies.length >= slots) break;
     let built, prog, progs;
     try { built = thumbSource(n);
-      if (!ready(built.src) || !built.plan.passes.every(ps => ready(ps.src))) { if (mainPending || (!sheetDone && !outErr) || newProgs >= 2) continue; newProgs++; }   // new thumbnail shaders: 2 at a time, once the sheet is shown
+      if (!allSrcs(built).every(ready)) { if (mainPending || (!sheetDone && !outErr) || newProgs >= 2) continue; newProgs++; }   // new thumbnail shaders: 2 at a time, once the sheet is shown
       prog = getProg(T, built.src, false); progs = planProgs(T, built, false); }
     catch (e) { el.classList.add("err"); ctx.fillStyle = "#2a0d14"; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); dirtyThumbs.delete(id); continue; }
     if (!prog || !progs) continue;
@@ -2092,7 +2181,7 @@ function pumpThumbs(ts) {
     if (phys) bindFx(T, prog, built.reads, phys, 1 + built.samplers.length, null);
     tg.drawArrays(tg.TRIANGLES, 0, 3);
     fxDone(T, built, phys);
-    if (phys) budget -= (built.plan.passes.length >> 2) * Math.max(1, ((P.cell || 160) / 512) ** 2);   // les filtres coûtent plus cher
+    if (phys) budget -= ((built.plan.passes.length + built.plan.passes.reduce((a, q) => a + (q.subs ? 16 : 0), 0)) >> 2) * Math.max(1, ((P.cell || 160) / 512) ** 2);   // les filtres coûtent plus cher
     copies.push([ctx, tx, ty, n.type === "output", id, n.type !== "output" && DEFS[n.type].outputs[0].t !== "c4"]);
     el.classList.remove("err"); dirtyThumbs.delete(id); budget -= Math.max(1, (TS / 160) ** 2); drawn++;
   }
@@ -2181,7 +2270,7 @@ function insertOnWire(id, l) {
 /* ======================= Éditeur de nodes ======================= */
 const graph = $("graph"), world = $("world"), wiresSvg = $("wires"), nodesEl = $("nodes");
 const nodeEls = new Map();
-const NODE_W = n => n.type === "reroute" ? 26 : n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, DEFS[n.type].title.length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
+const NODE_W = n => n.type === "reroute" ? 26 : n.type === "output" ? (texOutputs().length > 1 ? 262 : 220) : Math.max( n.type === "particles" || n.type === "blend" || n.type === "warp" ? 190 : 176, nodeTitle(n).length * 7 + 60);   // long titles ("UV Remap (Atlas / Cell)") are not cut
 const ROWS = n => Math.max(DEFS[n.type].inputs.length, DEFS[n.type].outputs.length, 1);
 const pinPos = (n, side, name) => {
   if (n.type === "reroute") return { x: n.x + (side === "in" ? 0 : 26), y: n.y + 12 };
@@ -2193,8 +2282,8 @@ const PIN_COLOR = Object.assign({ f: "#5fe0c4", v: "#f2b35a", m: "#ff9fd0", c: "
 const compat = (a, b) => a === b || ((a === "f" || a === "v") && (b === "f" || b === "v"));
 function fmt(v) { return Math.abs(v) >= 10 ? v.toFixed(0) : (+v).toFixed(2).replace(/\.?0+$/, "") || "0"; }
 
-const nodeSig = n => (n.type === "reroute" ? "rr:" + outType(n, "out") + "|" + (linkTo(n.id, "x") ? 1 : 0) : "") + n.type + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
-const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].title;
+const nodeSig = n => (n.type === "reroute" ? "rr:" + outType(n, "out") + "|" + (linkTo(n.id, "x") ? 1 : 0) : "") + n.type + (DEFS[n.type].sig || "") + (DEFS[n.type].titleOf ? nodeTitle(n) : "") + "|" + (n.preview ? 1 : 0) + (n.bypass ? "|byp" : "") + (n.type === "output" ? "|" + P.output + "|" + nodeChip(n) + "|" + (outputNode() === n ? 1 : 0) : "");
+const nodeTitle = n => n.type === "output" ? outTitle() : DEFS[n.type].titleOf ? DEFS[n.type].titleOf(n) : DEFS[n.type].title;
 function nodeChip(n) { return n.type === "output" && texOutputs().length > 1 ? outSuffix(n) : ""; }
 function buildNodeEl(n) {
   const d = DEFS[n.type], el = document.createElement("div");
@@ -2352,11 +2441,14 @@ function connect(from, fo, to, ti) {
   const tin = (DEFS[node(to).type].inputs.find(i => i.n === ti) || {}).t, tout = outType(node(from), fo);
   if (node(to).type !== "reroute" && !compat(tout, tin)) { toast("These pins don't fit together: mesh, curve and texture pins can't be mixed."); return false; }
   P.links = P.links.filter(l => !(l.to === to && l.ti === ti));
-  P.links.push({ from, fo, to, ti }); return true;
+  P.links.push({ from, fo, to, ti });
+  if (node(to).type === "output" && ti === "rgba" && AF.normalNodeTypes && AF.normalNodeTypes[node(from).type] && node(to).p.alphaMode !== "normal") { node(to).p.alphaMode = "normal"; toast("The Output is now in Normal map mode."); }   // v113
+  return true;
 }
 function structChanged(touched) {
-  for (const G of [M, T]) if (G) for (const [id, e] of [...G.imgs]) if (!node(id) || node(id).img !== e.src) { G.gl.deleteTexture(e.tex); G.imgs.delete(id); }
-  allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint();
+  if (SUBG) SUBG.dirty();
+  for (const G of [M, T]) if (G) for (const [id, e] of [...G.imgs]) if (!eNode(id) || (!e.auto && eNode(id).img !== e.src)) { G.gl.deleteTexture(e.tex); G.imgs.delete(id); }
+  allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint(); if (SUBG) SUBG.bar();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
 }
 function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
@@ -2365,9 +2457,10 @@ let quickQ = 0;
 function queueQuick() { if (quickQ) return; quickQ = requestAnimationFrame(() => { quickQ = 0; renderQuick(); }); }
 function exposedList() { const r = []; P.nodes.forEach(n => (n.expose || []).forEach(k => { const f = DEFS[n.type].params.find(pf => pf.k === k); if (f) r.push([n, f]); })); return r; }
 function toggleExpose(n, k) { beginEdit(); const a = n.expose || (n.expose = []), i = a.indexOf(k); if (i >= 0) a.splice(i, 1); else a.push(k); if (!a.length) delete n.expose;
+  if (inSub()) { structChanged(n.id); toast(i >= 0 ? "No longer a setting of the subgraph" : "Now a setting of the subgraph, on its node in the graph"); return; }
   schedulePersist(); toast(i >= 0 ? "Removed from Quick controls" : "Pinned to Quick controls (top left of the graph)"); renderDrawer(); }
 function renderQuick() {
-  const box = $("quick"); if (!box) return; const list = P.kind === "mesh" ? [] : exposedList();
+  const box = $("quick"); if (!box) return; const list = P.kind === "mesh" || inSub() ? [] : exposedList();
   box.hidden = !list.length; if (!list.length) { box.innerHTML = ""; return; }
   if (box.contains(document.activeElement) || box.querySelector("[data-hold]")) return;   // never rebuild under the user's hand
   const open = box.dataset.closed !== "1";
@@ -2389,7 +2482,7 @@ window.addEventListener("pagehide", () => { clearTimeout(persistT); try { persis
 const coarse = window.matchMedia("(pointer: coarse)");
 if (coarse.addEventListener) coarse.addEventListener("change", () => updateHint());   // touch screen plugged / unplugged
 function updateHint() {
-  const out = outputNode(); const linked = out && (linkTo(out.id, "value") || linkTo(out.id, "rgba"));
+  const out = outputNode(); const linked = inSub() || (out && (linkTo(out.id, "value") || linkTo(out.id, "rgba")));
   const touch = coarse.matches;
   $("ghint").textContent = P.kind === "texture" && !linked ? `Plug a result into the Value pin of “${outTitle()}” to see it.`
     : touch ? "+ Node: add · Drag a pin: connect · Tap a node: edit · Drag: pan · Pinch: zoom"
@@ -2397,6 +2490,7 @@ function updateHint() {
     : "Right-click: search a node · Drag from a pin: connect · Double-click a node: preview it · Alt+click a wire: delete it · Wheel: zoom · Right-drag: pan";
 }
 function addNode(type, x, y, p) {
+  if (SUBG) type = SUBG.adopt(type);   // a saved subgraph brings its definition into the project, "Subgraph" makes a new one
   const n = { id: uid++, type, x: Math.round(x), y: Math.round(y), preview: true, p: Object.assign(defaults(type), p || {}), img: null };
   P.nodes.push(n); return n;
 }
@@ -2411,13 +2505,13 @@ function deleteSel() {
 let clipboard = null;
 function copySel(cut) {
   const ids = [...sel].filter(id => node(id) && !DEFS[node(id).type].isOutput); if (!ids.length) return;
-  clipboard = { nodes: ids.map(id => JSON.parse(JSON.stringify(node(id)))), links: P.links.filter(l => ids.includes(l.from) && ids.includes(l.to)).map(l => ({ ...l })) };
+  clipboard = { nodes: ids.map(id => JSON.parse(JSON.stringify(node(id)))), links: P.links.filter(l => ids.includes(l.from) && ids.includes(l.to)).map(l => ({ ...l })) }; if (SUBG) SUBG.remember(clipboard.nodes);
   toast(`${ids.length} node${ids.length > 1 ? "s" : ""} ${cut ? "cut" : "copied"}`);
   if (cut) deleteSel();
 }
 function paste(at) {
   if (!clipboard) return;
-  const list = clipboard.nodes.filter(n => DEFS[n.type] && DEFS[n.type].domain === P.kind);
+  const list = clipboard.nodes.filter(n => DEFS[n.type] && DEFS[n.type].domain === P.kind && (inSub() || !DEFS[n.type].inner) && !(DEFS[n.type].subKey && inSub() && DEFS[n.type].hidden));
   if (!list.length) return toast("These nodes belong to the other workspace.");
   beginEdit();
   const minX = Math.min(...list.map(n => n.x)), minY = Math.min(...list.map(n => n.y));
@@ -2584,6 +2678,7 @@ graph.addEventListener("dblclick", e => {
       sel.clear(); structChanged(); renderDrawer(); return; } }
   const el = t.closest && t.closest(".node"); if (!el || t.closest(".pin") || t.closest("[data-act]")) return;
   if (node(+el.dataset.id) && node(+el.dataset.id).type === "reroute") return;
+  if (SUBG && SUBG.isInst(node(+el.dataset.id))) { SUBG.enter(+el.dataset.id); return; }   // v113: open a subgraph, like a Material Function
   setPreview(+el.dataset.id);
 });
 graph.addEventListener("wheel", e => {
@@ -2620,7 +2715,7 @@ function searchAlias(q) {
 function filterSearch() {
   const q = norm($("searchIn").value.trim()), wire = searchState.wire, al = searchAlias(q); searchState.num = al.num;
   const items = Object.entries(DEFS).filter(([t, d]) => {
-    if (d.isOutput || d.domain !== P.kind) return false;
+    if (d.isOutput || d.domain !== P.kind || (d.hidden && !(d.inner && inSub())) || (t === "output" && inSub())) return false;
     if (wire && wire.fromSide === "out" && !d.inputs.some(i => compat(i.t, wire.t))) return false;
     if (wire && wire.fromSide === "in" && !d.outputs.some(o => compat(o.t, wire.t))) return false;
     if (al.ts.includes(t)) return true;
@@ -2660,7 +2755,7 @@ function recentTypes() { try { return JSON.parse(localStorage.getItem(RECKEY) ||
 function noteRecent(t) { try { localStorage.setItem(RECKEY, JSON.stringify([t, ...recentTypes().filter(x => x !== t)].slice(0, 12))); } catch (e) {} }
 function spawnFromSearch(t) {
   const st = searchState; closeMenus(); beginEdit(); noteRecent(t);
-  const n = addNode(t, st.at.x - 20, st.at.y - 14), d = DEFS[t];
+  const n = addNode(t, st.at.x - 20, st.at.y - 14), d = DEFS[n.type];
   if (t === "constant" && st.num !== null && st.num !== undefined && Number.isFinite(st.num)) n.p.value = st.num;   // typed "0.5" → Constant 0.5, like Unreal
   if (st.wire) {
     if (st.wire.fromSide === "out") { const inp = d.inputs.find(i => i.t === st.wire.t) || d.inputs.find(i => compat(i.t, st.wire.t)); if (inp) connect(st.wire.node, st.wire.pin, n.id, inp.n); }
@@ -2684,6 +2779,7 @@ function openNodeMenu(cx, cy, id) {
     ...(n.type !== "output" && n.type !== "meshout" && P.kind !== "mesh" ? [[n.bypass ? "Turn back on" : "Bypass", "Ctrl+B", () => bypassSel()]] : []),
     ...(P.kind !== "mesh" && DEFS[n.type].params.some(pf => pf.t === "range") ? [["Explore variations…", "Shift+V", () => { sel = new Set([id]); openVariations(); }]] : []),
     ...(DEFS[n.type].params.some(pf => pf.t === "range" && /^seed$/i.test(pf.k)) ? [["New random seed", "Shift+R", () => { beginEdit(); [...sel].map(node).filter(Boolean).forEach(m => DEFS[m.type].params.forEach(pf => { if (pf.t === "range" && /^seed$/i.test(pf.k)) m.p[pf.k] = Math.floor(Math.random() * ((pf.max || 99) + 1)); })); paramChanged(true); renderDrawer(); }]] : []),
+    ...(SUBG && P.kind !== "mesh" ? SUBG.menu(id) : []),
     ["Delete", "Del", () => deleteSel()]];
   m.innerHTML = items.map((it, i) => `<button data-i="${i}">${it[0]}<span class="k">${it[1]}</span></button>`).join("");
   m.hidden = false; m.style.left = Math.min(cx - wrap.left, wrap.width - 200) + "px"; m.style.top = Math.min(cy - wrap.top, wrap.height - 240) + "px";
@@ -2723,10 +2819,11 @@ window.addEventListener("keydown", e => {
   else if (ctrl && k === "v") { e.preventDefault(); paste(toWorld(mouse.x, mouse.y)); }
   else if (ctrl && (k === "d" || k === "w")) { e.preventDefault(); duplicateSel(); }
   else if (ctrl && k === "b") { e.preventDefault(); bypassSel(); }
+  else if (ctrl && k === "g") { e.preventDefault(); if (SUBG) SUBG.group(); }
   else if (ctrl && k === "a") { e.preventDefault(); sel = new Set(P.nodes.map(n => n.id)); nodeEls.forEach(el => el.classList.add("sel")); renderWires(); renderDrawer(); }
   else if (k === "home") { e.preventDefault(); fitAll(false); }
   else if (k === "f" && !ctrl) { if (sel.size) fitAll(true); }
-  else if (k === "escape") { closeMenus(); if (previewId || P.kind === "mesh") setPreview(null); }
+  else if (k === "escape") { const open = !$("search").hidden || !$("cmenu").hidden; closeMenus(); if (!open && !previewId && inSub()) { SUBG.exit(); return; } if (previewId || P.kind === "mesh") setPreview(null); }
   else if (e.shiftKey && !ctrl && !e.altKey && "wasd".includes(k) && k.length === 1) { e.preventDefault(); alignSel({ w: "top", a: "left", s: "bottom", d: "right" }[k]); }
   else if (k === "q" && e.shiftKey && !ctrl && !e.altKey) { e.preventDefault(); V111.tidy(); }
   else if (k === "q" && !ctrl) { straighten(); }
@@ -3077,10 +3174,16 @@ function buildRow(f, obj, n, onChange) {
     row.className = "row wide";
     row.innerHTML = `<span></span><label class="check" for="${id}"><input type="checkbox" id="${id}"> ${label}</label>`;
     const c = row.querySelector("input"); c.checked = !!obj[f.k]; c.onchange = () => { beginEdit(); obj[f.k] = c.checked; onChange(f, true); };
+  } else if (f.t === "code") {   // v113: a formula, checked while typing
+    row.className = "row code"; row.innerHTML = `<label for="${id}">${label}</label><textarea id="${id}" spellcheck="false" rows="9"></textarea><div class="cerr" role="status"></div>`;
+    const a = row.querySelector("textarea"), er = row.querySelector(".cerr"); a.value = obj[f.k]; let tm = 0, ed = false;
+    const show = () => { const m = f.check ? f.check(obj) : ""; er.textContent = m || "Compiles"; er.classList.toggle("bad", !!m); }; show();
+    a.onfocus = () => { ed = false; }; a.addEventListener("keydown", e => { if (e.key === "Tab") { e.preventDefault(); a.setRangeText("  ", a.selectionStart, a.selectionEnd, "end"); a.dispatchEvent(new Event("input")); } });
+    a.oninput = () => { if (!ed) { ed = true; beginEdit(); } obj[f.k] = a.value; clearTimeout(tm); tm = setTimeout(() => { show(); allocSlots(); structVer++; version++; markDown(n.id); schedulePersist(); }, 350); };
   } else if (f.t === "text") {
     row.className = "row wide";
-    row.innerHTML = `<label for="${id}">${label}</label><input type="text" id="${id}" maxlength="60">`;
-    const s = row.querySelector("input"); s.value = obj[f.k]; s.onfocus = () => beginEdit(); s.oninput = () => { obj[f.k] = s.value; onChange(f); };
+    row.innerHTML = `<label for="${id}">${label}</label><input type="text" id="${id}" maxlength="${f.max || 60}">`;
+    const s = row.querySelector("input"); s.value = obj[f.k]; s.onfocus = () => beginEdit(); s.oninput = () => { obj[f.k] = s.value; if (f.struct) structVer++; onChange(f); }; if (f.relabel) s.onchange = () => { obj[f.k] = s.value.trim(); renderNodes(); };
   } else if (f.t === "file") {
     row.className = "row wide";
     row.innerHTML = `<label>File</label><div style="display:flex;gap:6px;align-items:center;min-width:0"><label class="btn" for="f_img" style="cursor:pointer">Choose an image…</label><input type="file" id="f_img" accept="image/*" hidden><span class="hint">${n.img ? "Image loaded" : "None"}</span></div>`;
@@ -3319,7 +3422,7 @@ function myPresetDialog(manage) { const m = document.createElement("div"); m.cla
     const ok = m.querySelector("[data-ok]"), nm = m.querySelector("#myName");
     if (nm) { requestAnimationFrame(() => { nm.focus(); nm.select(); }); nm.onkeydown = e => { if (e.key === "Enter") ok.click(); if (e.key === "Escape") m.remove(); e.stopPropagation(); }; }
     if (ok) ok.onclick = () => { const name = nm.value.trim().slice(0, 60) || "My preset", a = myPresets();
-      const data = k === "mesh" ? { nodes: P.nodes, links: P.links } : Object.assign({}, P, { other: undefined, effect: undefined, frames: P.frames });
+      const data = k === "mesh" ? { nodes: P.nodes, links: P.links } : Object.assign({}, outerP(), { other: undefined, effect: undefined });
       const rec = { kind: k, name, at: Date.now(), data: JSON.parse(JSON.stringify(data)) }, j = a.findIndex(p => p.kind === k && p.name === name);
       if (j >= 0) a[j] = rec; else a.push(rec);
       if (myPresetsSave(a)) { m.remove(); syncTop(); toast((j >= 0 ? "Preset updated: " : "Preset saved: ") + name); } };
@@ -3450,10 +3553,10 @@ function openLibrary() {
 let guideIdx = null;
 function guideExamples() {
   if (guideIdx) return guideIdx; guideIdx = {};
-  const put = (key, name, nodes) => (nodes || []).forEach(n => { const a = guideIdx[n.type] = guideIdx[n.type] || []; if (!a.some(e => e.key === key)) a.push({ key, name, size: nodes.length }); });
+  const put = (key, name, nodes, subs) => (nodes || []).concat(...Object.values(subs || {}).map(s => s.nodes.concat({ type: "sg_new" }))).forEach(n => { const a = guideIdx[n.type] = guideIdx[n.type] || []; if (!a.some(e => e.key === key)) a.push({ key, name, size: nodes.length }); });
   const safe = f => { try { return f(); } catch (e) { return null; } };
-  Object.keys(PRESETS).forEach(k => { const p = safe(PRESETS[k]); if (p) put(k, p.name, p.nodes); });
-  Object.keys(AF.texturePresets || {}).forEach(k => { const p = safe(AF.texturePresets[k]); if (p) put("tex:" + k, p.name, p.nodes); });
+  Object.keys(PRESETS).forEach(k => { const p = safe(PRESETS[k]); if (p) put(k, p.name, p.nodes, p.subs); });
+  Object.keys(AF.texturePresets || {}).forEach(k => { const p = safe(AF.texturePresets[k]); if (p) put("tex:" + k, p.name, p.nodes, p.subs); });
   Object.keys(AF.meshPresets || {}).forEach(k => { const p = safe(AF.meshPresets[k]); if (p) put("mesh:" + k, p.name, p.nodes); });
   Object.values(guideIdx).forEach(a => a.sort((x, y) => x.size - y.size));   // the smallest graphs first: they show the node most clearly
   return guideIdx;
@@ -3469,7 +3572,7 @@ function openGuide(type) {
   const list = m.querySelector(".glist"), det = m.querySelector(".gdet"), qi = m.querySelector("input");
   const catOrder = dom => Object.keys(CATS).filter(c => Object.values(DEFS).some(d => d.domain === dom && d.cat === c));
   const types = () => { const words = q.toLowerCase().split(/\s+/).filter(Boolean), al = q.trim() ? (SEARCH_ALIAS[q.replace(/\s+/g, "")] || []) : [];
-    return Object.keys(DEFS).filter(t => DEFS[t].domain === dom && (!words.length || al.includes(t) || words.every(w => (DEFS[t].title + " " + (DEFS[t].kw || "") + " " + (G[t] || "") + " " + CATS[DEFS[t].cat].name).toLowerCase().includes(w)))); };
+    return Object.keys(DEFS).filter(t => DEFS[t].domain === dom && !(DEFS[t].hidden && !DEFS[t].guide) && !DEFS[t].subKey && (!words.length || al.includes(t) || words.every(w => (DEFS[t].title + " " + (DEFS[t].kw || "") + " " + (G[t] || "") + " " + CATS[DEFS[t].cat].name).toLowerCase().includes(w)))); };
   const drawList = () => {
     m.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.d === dom));
     const ts = types(); let h = "";
@@ -3626,6 +3729,7 @@ function showHelp() {
   <kbd>Delete</kbd><span>Delete the selection</span>
   <kbd>Ctrl+C / X / V</kbd><span>Copy, cut, paste at the cursor</span>
   <kbd>Ctrl+D</kbd><span>Duplicate</span>
+  <kbd>Ctrl+G</kbd><span>Group the selected nodes into a Subgraph (double-click opens it, Esc comes back out)</span>
   <kbd>Ctrl+Z / Ctrl+Y</kbd><span>Undo, redo</span>
   <kbd>Home</kbd><span>Frame the whole graph</span>
   <kbd>F</kbd><span>Frame the selection</span>
@@ -3887,7 +3991,7 @@ function setDirty(v) { v = !!v; if (v === dirty && $("saveProj").classList.conta
   $("saveProj").dataset.tip = (v ? "Unsaved changes. " : "") + "Save the whole project (all three tabs) as a .json file (Ctrl+S" + (window.vfxDesktop ? ", Ctrl+Shift+S: Save as" : "") + ")." + (projPath ? " Current file: " + projPath : "");
   try { localStorage.setItem(DIRTYKEY, v ? "1" : "0"); } catch (e) {} }
 async function saveProject(asNew) {
-  const name = fileBase().replace(/^T_/, "") + ".json", text = JSON.stringify(P), D = window.vfxDesktop;
+  const name = fileBase().replace(/^T_/, "") + ".json", text = JSON.stringify(outerP()), D = window.vfxDesktop;
   if (D && D.saveProject) {
     try { const r = await D.saveProject({ filename: name, text, path: asNew ? null : projPath });
       if (r && r.path) { projPath = r.path; try { localStorage.setItem(PATHKEY, projPath); } catch (e) {} setDirty(false); toast("Saved: " + r.path.split(/[\\/]/).pop()); return true; }
@@ -4080,8 +4184,10 @@ try { const raw = localStorage.getItem(KEY); if (raw) { const d = JSON.parse(raw
 if (!P) P = normalize(PRESETS.flame());
 clampSheet(); syncTop(); setPlayIcon(); applyView(); structChanged();
 requestAnimationFrame(() => fitAll(false));
+AF.glPrelude = PRELUDE;   // v113: Custom Code checks a formula against the real shader functions
 AF.app = {
   get P() { return P; }, get version() { return version; }, get frame() { return frame; }, get playing() { return playing; },
+  get graph() { return SUBG ? SUBG.flat() : P; }, eNode, eLink, rootG,
   frameT, toast, offer, beginEdit, paramChanged, structChanged, undo, redo: () => redoFn(), node, linkTo, DEFS, CATS, HELPERS, outputNode, texOutputs, outSuffix,
   outputSuffix: () => texOutputs().length > 1 && outputNode() ? outSuffix(outputNode()) : "",
   thumbCtx, nodeEls, TH, viewportEl: $("meshViewport"), uvEl: $("uvViewport"), infoEl: $("meshInfo"), fileBase,
@@ -4090,9 +4196,9 @@ AF.app = {
 };
 /* v111: what the Effect workspace (fx-effect.js) needs from the app. A layer is rendered by putting its project in place of P for a moment. */
 function swapProject(d) {
-  const keep = { P, uid, frame, previewId, seedShift };
+  const keep = { P, uid, frame, previewId, seedShift, swapped };
   swapped = true; P = normalize(JSON.parse(JSON.stringify(d))); frame = 0; previewId = null; seedShift = 0; animVer++; allocSlots(); structVer++; version++;
-  return () => { P = keep.P; uid = keep.uid; frame = keep.frame; previewId = keep.previewId; seedShift = keep.seedShift; animVer++; allocSlots(); structVer++; version++; swapped = false; };
+  return () => { P = keep.P; uid = keep.uid; frame = keep.frame; previewId = keep.previewId; seedShift = keep.seedShift; if (SUBG) SUBG.register(P); animVer++; allocSlots(); structVer++; version++; swapped = keep.swapped; };
 }
 function bakeTexture(d) {   // the sheet of a flipbook or a texture, small enough to be quick
   const back = swapProject(d);
@@ -4104,6 +4210,18 @@ function bakeTexture(d) {   // the sheet of a flipbook or a texture, small enoug
 function meshAt(t) { const out = P.nodes.find(n => n.type === "meshout"), l = out && P.links.find(k => k.to === out.id && k.ti === "mesh"), r = AF.evalMeshGraph({ nodes: P.nodes, links: P.links }, DEFS, { t, loop: P.meshLoop !== false });
   const v = l && r.values.get(l.from), m = v && v[l.fo]; if (l && r.errors.get(l.from)) throw new Error(r.errors.get(l.from)); if (!AF.mesh.isMesh(m) || !m.indices.length) throw new Error("the mesh is empty"); return m; }
 const meshMoves = () => { const a = meshAt(0), b = meshAt(0.37); return a.positions.length !== b.positions.length || a.positions.some((v, i) => Math.abs(v - b.positions[i]) > 1e-3); };
+/* v113: textures for the mesh nodes (Displace by Texture): the graph of the Flipbook / Texture tab, or an example of the Library.
+   Read back as brightness 0..1, one image per frame, kept until the graph changes. */
+const HTEX = { memo: new Map(), sig: new WeakMap(), pending: 0,
+  graph: () => { const g = P.kind === "texture" ? rootG() : P.other.texture; return g && g.nodes && g.nodes.some(n => n.type !== "output") ? g : null; },
+  key: src => { if (src) return src; const g = HTEX.graph(); if (!g) return "none"; let s = HTEX.sig.get(g.nodes); if (!s) { s = "g" + (++HTEX.pending); HTEX.sig.set(g.nodes, s); } return s + "|" + P.output + P.mode; }, changed: () => { HTEX.sig = new WeakMap(); },
+  get: (src, frames) => { const k = HTEX.key(src) + "|" + frames, hit = HTEX.memo.get(k); if (hit) return hit;
+    let d; if (src) d = FXHOST.presetProject(src); else { const g = HTEX.graph(); if (!g) return null; d = { name: "Height", output: P.output, mode: P.mode, stillT: P.stillT, seam: P.seam, seamW: P.seamW, seamStyle: P.seamStyle, nodes: g.nodes, links: g.links, subs: P.subs, activeOut: P.activeOut }; }
+    if (!d) return null; d = JSON.parse(JSON.stringify(d)); const an = frames > 1 && d.output !== "image"; Object.assign(d, an ? { cols: 4, rows: 4, cell: 256, vary: false } : { output: "image", cell: 512 });
+    const b = bakeTexture(d), c = b.canvas, S = c.width / b.cols | 0, x = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, out = { size: S, frames: [] };
+    for (let f = 0; f < b.frames; f++) { const a = new Float32Array(S * S), cx = f % b.cols * S, cy = Math.floor(f / b.cols) * S; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const o = ((cy + S - 1 - j) * c.width + cx + i) * 4, A = x[o + 3] / 255; a[j * S + i] = (0.2126 * x[o] + 0.7152 * x[o + 1] + 0.0722 * x[o + 2]) / 255 * A; } out.frames.push(a); }
+    if (HTEX.memo.size > 12) HTEX.memo.delete(HTEX.memo.keys().next().value); if (!b.waitImages) HTEX.memo.set(k, out); return out; } };
+AF.heightTex = { key: HTEX.key, get: HTEX.get, list: () => FXHOST.presetList(false), name: k => FXHOST.presetName(k), has: () => !!HTEX.graph() };
 function bakeMesh(d) { const back = swapProject(d); try { if (!meshMoves()) return [meshAt(0)]; const n = Math.min(P.meshFrames, 32); return Array.from({ length: n }, (_, i) => meshAt(i / (P.meshLoop === false ? n - 1 : n))); } finally { back(); } }
 const presetFn = k => k.startsWith("tex:") ? (AF.texturePresets || {})[k.slice(4)] : k.startsWith("mesh:") ? AF.meshPresets[k.slice(5)] : PRESETS[k];
 const FXHOST = {
@@ -4113,7 +4231,7 @@ const FXHOST = {
   presetList: mesh => mesh ? Object.keys(AF.meshPresets).map(k => ({ key: "mesh:" + k, name: AF.meshPresets[k]().name, tag: "mesh" }))
     : [...Object.keys(PRESETS).filter(k => k !== "empty").map(k => ({ key: k, name: PRESETS[k]().name, tag: k === "texture" ? "texture" : "flipbook" })), ...Object.keys(AF.texturePresets || {}).map(k => ({ key: "tex:" + k, name: AF.texturePresets[k]().name, tag: "texture" }))],
   myPresets: mesh => myPresets().filter(p => (p.kind === "mesh") === mesh).map(p => ({ name: p.name, data: mesh ? Object.assign({ kind: "mesh", name: p.name, meshName: p.name }, p.data) : p.data })),
-  currentProject: () => JSON.parse(JSON.stringify(Object.assign({}, P, { effect: undefined }))),
+  currentProject: () => JSON.parse(JSON.stringify(Object.assign({}, outerP(), { effect: undefined }))),
   loadGraph: (d, effect) => { P = normalize(Object.assign(d, { effect })); sel.clear(); previewId = null; clampSheet(); frame = 0; animVer++; syncTop(); structChanged(); requestAnimationFrame(() => fitAll(false)); },
   tab: on => { if (!on) { viewKey = ""; shKey = ""; } syncTop(); if (!on) window.dispatchEvent(new Event("resize")); },
   exportTexture: async (d, name, max) => { const back = swapProject(d);

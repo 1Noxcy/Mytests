@@ -493,7 +493,7 @@ void main(){
     catch (e) { res = { values: new Map(), errors: new Map([[-1, e.message || String(e)]]) }; }
     if (!res.upstream) res.upstream = new Set();
     lastEval = res;
-    animated = P.nodes.some(n => { const d = app.DEFS[n.type]; return d && d.domain === "mesh" && (d.animated || d.anim || (AF.anim && AF.anim.has(n))); });   // animated settings (node.anim) count too
+    animated = P.nodes.some(n => { const d = app.DEFS[n.type]; return d && d.domain === "mesh" && (((d.animated || d.anim) && !(d.still && d.still(n))) || (AF.anim && AF.anim.has(n))); });   // animated settings (node.anim) count too
     evCount++; evCost = performance.now() - t0;
   }
   function pickShown() {

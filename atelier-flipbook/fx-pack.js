@@ -46,8 +46,9 @@
     const a = app(); if (!a) return null; const P = a.P;
     if (!P || P.kind !== "texture") return null;
     const out = a.outputNode ? a.outputNode() : P.nodes.find(n => n.type === "output"); if (!out) return null;
-    const l = P.links.find(l => l.to === out.id && l.ti === "rgba");
-    const src = l && a.node(l.from);
+    if (out.p.alphaMode === "normal") return null;   // v113: a normal map made in the graph
+    let l = a.eLink(out.id, "rgba"), src = l && a.eNode(l.from);   // v113: the flat graph, so a pack made inside a subgraph is found too
+    while (src && (/^sgv_/.test(src.type) || src.type === "reroute")) { l = a.eLink(src.id, "x"); src = l && a.eNode(l.from); }
     if (src && AF.colorNodeTypes && AF.colorNodeTypes[src.type]) return null;   // a color (Colorize / Color Blend) is a color texture, not packed masks
     return src ? { out, l, src } : null;
   }
@@ -60,7 +61,7 @@
     else {
       const pk = pl.src, P = a.P, isPack = pk.type === "chanpack";
       const channels = CH.map(c => {
-        const pin = c.toLowerCase(), l = isPack ? P.links.find(x => x.to === pk.id && x.ti === pin) : null, s = l && a.node(l.from);
+        const pin = c.toLowerCase(), l = isPack ? a.eLink(pk.id, pin) : null, s = l && a.eNode(l.from);
         const SW = pk.type === "st_sixway" ? (pl.l.fo === "bbfe" ? { R: "Bottom light", G: "Back light", B: "Front light", A: "Emissive" } : { R: "Right light", G: "Left light", B: "Top light", A: "Alpha (density)" }) : null;
         const name = SW ? SW[c] : isPack ? String(pk.p["l" + c] || "").trim() : "";
         const source = s ? a.DEFS[s.type].title : isPack ? "constant " + +Math.max(0, Math.min(1, +pk.p["in_" + pin] || 0)).toFixed(3) : "";

@@ -996,7 +996,7 @@ float st_mit(sampler2D s, vec2 uv, vec4 P){
   AF.registerTextureGlsl(`
 /* beam: A = core width, glow width, strands (whole), wobble ; B = scroll speed (whole = loops), detail (whole), end fade, seed ; C = breakup, 0,0,0 */
 vec2 vg_beam(vec2 uv, vec4 A, vec4 B, vec4 C){
-  float sp=floor(B.x+0.5), D=max(floor(B.y+0.5),1.), y=uv.y-0.5, core=0., glow=0.;
+  float D=max(floor(B.y+0.5),1.), sp=sign(B.x)*ceil(abs(floor(B.x+0.5))/D)*D, y=uv.y-0.5, core=0., glow=0.;
   for(int i=0;i<6;i++){ if(float(i)>=max(A.z,1.)) break; float fi=float(i);
     float off=(fbm(vec3(uv.x*D-uT*sp, fi*3.1, 0.2), vec3(D, 1e4, 1e4), 3., B.w+fi)-0.5)*A.w*2.;
     float d=abs(y-off*(0.3+0.7*fi/max(A.z-1.,1.)));
@@ -1023,7 +1023,7 @@ vec2 vg_shock(vec2 uv, vec4 A, vec4 B, vec4 C){
         inputs: [], outputs: [{ n: "out", t: "f", label: "Beam" }, { n: "core", t: "f", label: "Core" }],
         params: [R("cw", "Core width", 0.002, 0.2, 0.001, 0.025, "Half-thickness of the bright core."), R("gw", "Glow width", 0.005, 0.4, 0.001, 0.08, "Size of the soft glow."),
           R("strands", "Strands", 1, 6, 1, 3, "Number of wobbly lines."), R("wob", "Wobble", 0, 0.5, 0.005, 0.12, "How far the strands snake up and down."),
-          R("speed", "Scroll speed", -8, 8, 1, 2, "Scrolls per loop (whole number)."), R("det", "Detail", 1, 12, 1, 3, "Waves along the strip (whole number keeps the tiling)."),
+          R("speed", "Scroll speed", -8, 8, 1, 2, "Waves that pass during the loop. Rounded up to a multiple of Detail, so the scroll always closes perfectly."), R("det", "Detail", 1, 12, 1, 3, "Waves along the strip (whole number keeps the tiling)."),
           R("brk", "Breakup", 0, 1, 0.01, 0.3, "Gaps along the beam."), R("ends", "End fade", 0, 0.5, 0.005, 0, "Fade at the left and right ends. Keep 0 for a tiling ribbon."),
           R("seed", "Seed", 0, 99, 1, 2, "Another beam.")],
         code: c => { const e = `vg_beam(vUv, vec4(${c.p("cw")},${c.p("gw")},${c.p("strands")},${c.p("wob")}), vec4(${c.p("speed")},${c.p("det")},${c.p("ends")},${c.p("seed")}), vec4(${c.p("brk")},0.,0.,0.))`;
@@ -1141,7 +1141,7 @@ float vg_magic(vec2 uv, vec4 A, vec4 B){
   float nr=max(floor(A.x+0.5),0.);
   for(int i=0;i<4;i++){ if(float(i)>=nr) break; v=max(v, mc_ring(r, B.z+ (0.62-B.z)*float(i)/max(nr-1.,1.), w)); }
   /* glyph band between 0.8 and 0.92, turning */
-  float G=max(floor(A.y+0.5),3.), ag=a+sp/G, cell=floor(ag/TAU*G), fa=fract(ag/TAU*G)-0.5;
+  float G=max(floor(A.y+0.5),3.), ag=a+sp, cell=floor(ag/TAU*G), fa=fract(ag/TAU*G)-0.5;
   vec4 h=hpart(int(mod(cell,G)), B.x, 71u); vec2 q=vec2(fa*TAU/G*0.86, r-0.86)/max(B.w,1e-3);
   float g=0.;
   if(h.x<0.33) g=1.-smoothstep(0.08,0.12,abs(q.x))*1.; else if(h.x<0.66) g=mc_ring(length(q),0.32,0.12); else g=1.-smoothstep(0.05,0.1,min(abs(q.x-q.y*0.6),abs(q.x+q.y*0.6)));
@@ -1150,7 +1150,7 @@ float vg_magic(vec2 uv, vec4 A, vec4 B){
   /* star polygon, turning the other way */
   float n=max(floor(B.y+0.5),3.), as=a-sp/n*0.5, k=TAU/n;
   float sd=1e9; for(int i=0;i<12;i++){ if(float(i)>=n) break; float a0=float(i)*k+as*0., a1=a0+k*floor((n-1.)/2.);
-    vec2 P0=0.8*vec2(cos(a0-sp/n*0.5),sin(a0-sp/n*0.5)), P1=0.8*vec2(cos(a1-sp/n*0.5),sin(a1-sp/n*0.5));
+    vec2 P0=0.8*vec2(cos(a0-sp/n),sin(a0-sp/n)), P1=0.8*vec2(cos(a1-sp/n),sin(a1-sp/n));
     vec2 pa=p-P0, ba=P1-P0; float t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); sd=min(sd,length(pa-ba*t)); }
   v=max(v, 1.-smoothstep(w*0.5, w*0.5+0.004, sd));
   return clamp(v,0.,1.); }
@@ -1185,7 +1185,7 @@ float vg_aura(vec2 uv, vec4 A, vec4 B){
         desc: "A summoning circle in one node: outer rings, a band of glyphs that turns, inner rings and a star polygon that turns the other way. Spin is a whole number so it loops. Great as a ground decal or behind a spell.",
         inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
         params: [R("rings", "Inner rings", 0, 4, 1, 2, "Extra rings inside the star."), R("glyphs", "Glyphs", 3, 48, 1, 18, "Number of glyphs in the band."),
-          R("spin", "Spin", -4, 4, 1, 1, "Turns per loop (whole number). 0 = still."), R("w", "Line width", 0.002, 0.06, 0.001, 0.012, "Thickness of every line."),
+          R("spin", "Spin", -4, 4, 1, 1, "Full turns of the glyph band per loop (whole number); the star turns the other way, one point per turn. 0 = still."), R("w", "Line width", 0.002, 0.06, 0.001, 0.012, "Thickness of every line."),
           R("star", "Star points", 3, 12, 1, 6, "Points of the star polygon."), R("inner", "Inner radius", 0.05, 0.6, 0.005, 0.2, "Radius of the smallest inner ring."),
           R("gs", "Glyph size", 0.02, 0.2, 0.001, 0.06, "Size of the glyphs."), R("seed", "Seed", 0, 99, 1, 3, "Other glyphs.")],
         code: c => `vg_magic(vUv, vec4(${c.p("rings")},${c.p("glyphs")},${c.p("spin")},${c.p("w")}), vec4(${c.p("seed")},${c.p("star")},${c.p("inner")},${c.p("gs")}))` },

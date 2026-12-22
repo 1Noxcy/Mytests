@@ -280,7 +280,8 @@
       let ins = [], sig = null;
       try {   // inputs first (the outer loop evaluates them anyway): their result objects are part of the key
         for (const inp of d.inputs) { const l = linkTo(id, inp.n); if (l && byId.has(l.from)) { const v = ev(l.from, stack); ins.push(v ? v[l.fo] : null, errors.has(l.from)); } }
-        sig = n.type + "|" + JSON.stringify(n.p) + "|" + (A.has(n) ? JSON.stringify(n.anim) + "|" + tt + "|" + lp : (d.animated || d.anim) ? tt + "|" + lp : "");
+        sig = n.type + "|" + JSON.stringify(n.p) + "|" + (A.has(n) ? JSON.stringify(n.anim) + "|" + tt + "|" + lp : (d.animated || d.anim) && !(d.still && d.still(n)) ? tt + "|" + lp : "");
+        if (d.memoKey) sig += "|" + d.memoKey(n, tt);   // v113: reads something outside the graph, but can say when it changed (Displace by Texture)
         if (d.volatile) sig = null;   // reads state outside the graph: never memoized
       } catch (e) { ins = null; sig = null; }   // (a loop): no memo, the normal path below reports it as before
       const mm = sig !== null && memo.get(id);
