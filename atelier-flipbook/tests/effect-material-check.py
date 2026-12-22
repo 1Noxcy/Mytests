@@ -92,6 +92,7 @@ for m in mats:
     N = [n for n in nodes if n.mat is m]; L = [l for l in links if l[0].mat is m]; PR = {k[1]: v for k, v in props.items() if k[0] is m}
     lit = m.name.endswith("_Lit")
     check(("MP_BASE_COLOR" in PR and "MP_ROUGHNESS" in PR and m.p.get("used_with_niagara_mesh_particles")) if lit else ("MP_EMISSIVE_COLOR" in PR and "MP_OPACITY" in PR), m.name + ": material pins wired")
+    if lit: check(not any("VertexColor" in type(n).__name__ for n in N), m.name + ": no Vertex Color (masks on a rock)")
     if m.p.get("used_with_niagara_sprites"): check(any("DepthFade" in type(n).__name__ for n in N) != ("_Ground" in m.name), m.name + ": Depth Fade, except flat on the ground")
     check(m.p.get("used_with_niagara_sprites") or m.p.get("used_with_niagara_mesh_particles"), m.name + ": usage flag")
     used = {id(l[0]) for l in L} | {id(v[0]) for v in PR.values()}

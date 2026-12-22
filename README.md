@@ -4,7 +4,19 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 122** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 123** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v123 : la bonne couleur pour les Rocks (22 décembre 2026)
+
+Seul l'export d'un effet change. Tout vient des essais de la v121 et de la v122 dans UE 5.8.4.
+
+- **Rocks, Crystals** : dans Unreal, ils s'affichaient violets et rouges. Le matériau `MI_<effet>_Lit` multipliait la couleur par les **Vertex Colors** du mesh, qui sont des masques. Il n'utilise plus que **Particle Color**, comme l'app.
+- **Notice, Update Mesh Orientation** : l'axe s'appelle **Rotation Vector**, et sa valeur donne maintenant la bonne vitesse (les Rocks tournaient 28 % trop vite).
+- **Notice, Rotate Around Point** : **Rotation Rate** en tours par seconde.
+- **Notice, fumée sombre** : elle paraît plus sombre dans Unreal que dans l'app, à cause du **Tone Mapper**. La notice dit quoi monter.
+
+- Confirmé dans UE 5.8.4 sur la v121 et la v122 : `Sword slash` orienté et déroulé comme dans l'app, fumée et feu adoucis au sol, **DepthFadeDistance**, érosion du Packed VFX mask, orientation au hasard des Rocks. La couleur des Rocks y a été essayée sur une copie du matériau.
+- **Pas encore testé** : les fichiers sortis de la v123 dans Unreal, `Heal aura` complet, un vrai téléphone. L'exe Windows 1.34.0 est construit mais n'a pas été lancé ici.
 
 ## Nouveautés v122 : rotations des meshs justes dans les notices Niagara (22 décembre 2026)
 
