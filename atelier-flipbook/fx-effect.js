@@ -45,7 +45,7 @@
     R("radius", "Shape radius cm", 0, 500, 1, 50, "Radius of the spawn shape.", L => L.shape !== "point"),
     G("Motion"),
     S("vel", "Velocity", [["none", "None"], ["cone", "Cone, upward (Z)"], ["conex", "Cone, forward (X)"], ["radial", "Outward from the center"]], "none", "Add Velocity: In Cone or From Point."),
-    R("speed", "Speed cm/s", 0, 3000, 1, 300, "Speed at birth.", L => L.vel !== "none"),
+    R("speed", "Speed cm/s", -3000, 3000, 1, 300, "Speed at birth. Negative = the other way: back along X, or toward the center.", L => L.vel !== "none"),
     R("speedVar", "Speed random", 0, 1, 0.01, 0.4, "Random speed per particle: 0.4 = ±40 %.", L => L.vel !== "none"),
     R("cone", "Cone angle °", 0, 360, 1, 60, "Full opening of the cone. 0 = a straight jet, 180 = a half sphere.", L => L.vel === "cone" || L.vel === "conex"),
     R("flat", "Flatten to the ground", 0, 1, 0.01, 0, "Removes the vertical part of the outward velocity: 1 = everything slides on the ground (dust, shock wave).", L => L.vel === "radial"),
@@ -636,7 +636,7 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
   function banner() { const old = document.querySelector(".fxback"); if (old) old.remove(); const e = app.P.effect; if (!e || !e.edit) return; const L = e.layers.find(l => l.id === e.edit.id), d = document.createElement("div"); d.className = "fxback"; d.innerHTML = `<span>Editing the layer <b>${esc(L ? L.name : "")}</b> of “${esc(e.name)}”</span><button class="btn primary">Back to the effect</button>`; d.querySelector("button").onclick = () => finishEdit(true); document.body.appendChild(d); }
 
   /* ======================= Niagara values ======================= */
-  const n2 = v => String(+(+v).toFixed(3)), rng = (v, r) => r > 0 ? `${n2(v * (1 - r))} to ${n2(v * (1 + r))}` : n2(v);
+  const n2 = v => String(+(+v).toFixed(3)), rng = (v, r) => r > 0 ? [v * (1 - r), v * (1 + r)].sort((a, b) => a - b).map(n2).join(" to ") : n2(v);
   const rgbL = h => lin(h).map(v => n2(v)).join(", ");
   const safeN = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\([^)]*\)?/g, "").replace(/\b\d+\s*[×x]\s*\d+\b/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 32) || "Layer";
   /* v126, seen in UE 5.8.4: a slow Spawn Rate waits 1 / rate seconds before its first particle, so a loop layer of a few particles spawns them with bursts, at the start of the loop. A mesh that never fades lives 0.1 s longer than the loop: with the same length, one frame is empty */

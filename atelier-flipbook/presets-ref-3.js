@@ -1,0 +1,117 @@
+/* VFX All-in-One · presets-ref-3.js (v127) — five more effects studied from gameplay clips of League of Legends listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
+ * Nothing comes from the game: no picture, no file, only what can be learned by looking (shapes, timing, colors). Added to AF.refEffects. */
+(function () {
+  "use strict";
+  const AF = window.AF = window.AF || {}, T = AF.texKit, K = AF.meshKit, Q = AF.refKit; if (!T || !K || !Q) return;
+  const { MASK, WRAP } = T, tex = T.add, mesh = K.add, { move, merge } = K, { COLOR, remap, mul, max, ring, glow, radial, gem, all } = Q;
+
+  /* ======== textures ======== */
+  // irregular cells whose cracks reach farther in some directions, brighter near the center
+  tex("frozenCells", "Frozen cells (cracks from an impact)", n => {
+    const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0, seed: 3 }), c = n("ax_cells", { kind: "crack", freq: 10, thick: 0.035, soft: 0.04, jit: 1, seed: 8 }, { uv: w }), r = radial(n), nz = n("noise", { kind: "fbm", freq: 5, oct: 3, evolve: 0, seed: 12 }), reach = n("add", {}, { a: r, b: mul(n, nz, 0.5) }), m = remap(n, reach, 0.36, 0.52);
+    const rays = n("ax_rays", { count: 15, width: 0.05, wrand: 0.5, inner: 0.25, len: 0.22, lrand: 0.6, taper: 1, soft: 0.2, flick: 0, seed: 9 }), end = remap(n, r, 0.01, 0.1), hot = remap(n, r, 0.1, 0.6, { o0: 0.7, o1: 1.2, curve: "lin", clamp: false });
+    n("output", MASK({ edge: 0.01 }), { value: mul(n, glow(n, max(n, mul(n, mul(n, c, m), hot), mul(n, rays, 0.8)), 9, 0.5), end) });
+  });
+  // cloudy light with an empty heart: goes under the cells
+  tex("frostHalo", "Frost halo (cloudy ring of light)", n => {
+    const w = n("warp", { strength: 0.1, wscale: 3, evolve: 0, seed: 6 }), nz = n("noise", { kind: "fbm", freq: 4, oct: 5, evolve: 0, seed: 17 }, { uv: w }), r = radial(n), d = n("add", {}, { a: r, b: mul(n, nz, 0.35) }), out = remap(n, d, 0.28, 0.62), hole = remap(n, d, 0.98, 0.62), v = mul(n, mul(n, out, hole), remap(n, nz, 0.25, 0.75, { o0: 0.35, o1: 1 }));
+    n("output", MASK({ edge: 0.02 }), { value: mul(n, v, remap(n, r, 0, 0.12)) });
+  });
+  // petals of fire seen from above, dark brown between them: Translucent
+  tex("holyBurst", "Holy burst (petals of fire from above)", n => {
+    const w = n("warp", { strength: 0.07, wscale: 5, evolve: 0, seed: 4 }), a = n("ax_rays", { count: 21, width: 1.3, wrand: 0.4, inner: 0, len: 0.49, lrand: 0.2, taper: 0.45, soft: 0.8, flick: 0, seed: 5 }, { uv: w }), nz = n("ax_wnoise", { kind: "turb", freq: 4, oct: 5, warp: 0.6, evolve: 0, seed: 9 }), torn = n("st_slope", { amount: 18, mode: "0", samples: "32" }, { x: a, slope: nz }), r = radial(n);
+    const bite = remap(n, nz, 0.15, 0.7, { o0: 0.6, o1: 1.2, curve: "lin", clamp: false }), core = remap(n, r, 0.45, 0.95, { curve: "in", pow: 1.6 }), body = max(n, mul(n, torn, bite), core), end = remap(n, r, 0, 0.18), v = mul(n, body, end), smoke = mul(n, remap(n, n("add", {}, { a: r, b: mul(n, nz, 0.3) }), 0.25, 0.6), 0.75);
+    n("output", COLOR([[0, "#120802"], [0.22, "#4a1e04"], [0.45, "#d87a0c"], [0.7, "#ffd23c"], [1, "#fffbe0"]]), { value: v, alpha: max(n, remap(n, v, 0.1, 0.4), mul(n, smoke, end)) });
+  });
+  tex("holyCircle", "Holy circle (four frames on a ring)", n => {
+    const k = n("rr_repeat", { n: 4, rad: 0.43, sc: 1 }), box = n("ms_shape", { kind: "poly", sides: 4, size: 0.05, soft: 0.002 }, { uv: k }), inn = n("ms_shape", { kind: "poly", sides: 4, size: 0.041, soft: 0.002 }, { uv: k }), dot = n("ms_shape", { kind: "poly", sides: 4, size: 0.02, soft: 0.002 }, { uv: k }), line = max(n, ring(n, 0.43, 0.005, 0.002), mul(n, ring(n, 0.405, 0.002, 0.002), 0.6)), cut = n("sub", {}, { a: line, b: box }), fr = n("sub", {}, { a: box, b: inn }), veil = remap(n, radial(n), 0.05, 0.7, { curve: "in", pow: 1.2, o0: 0.13, o1: 0 }), m = remap(n, radial(n), 0.13, 0.15);
+    n("output", MASK({ edge: 0.01 }), { value: max(n, glow(n, max(n, cut, fr, dot), 12, 0.7), mul(n, veil, m)) });
+  });
+  // purple floor with folds, a hot rim, and thorns pointing outside: Translucent
+  tex("voidPool", "Void pool (purple folds, thorny rim)", n => {
+    const tw = n("ax_twirl", { rad: 0.5, in_amt: 0.35 }), nz = n("ax_wnoise", { kind: "ridged", freq: 3, oct: 3, warp: 0.7, evolve: 0, seed: 23 }, { uv: tw }), r = radial(n), folds = mul(n, remap(n, nz, 0.35, 0.95, { curve: "in", pow: 1.5 }), 0.5), rim = remap(n, r, 0.16, 0.3, { curve: "bump" }), heart = remap(n, r, 0.55, 1, { o1: 0.45 }), th = n("ax_rays", { count: 44, width: 0.42, wrand: 0.7, inner: 0.36, len: 0.12, lrand: 0.7, taper: 1, soft: 0.4, flick: 0, seed: 3 });
+    const v = max(n, folds, mul(n, rim, 0.55), heart, mul(n, th, 0.55)), disc = remap(n, r, 0.2, 0.25);
+    n("output", COLOR([[0, "#12021e"], [0.3, "#3a0660"], [0.6, "#9018c8"], [0.85, "#d84cff"], [1, "#ffd8ff"]]), { value: glow(n, v, 10, 0.4), alpha: max(n, mul(n, disc, 0.9), mul(n, th, 0.9), mul(n, rim, 0.7)) });
+  });
+  // clouds drawn along circles, with a few clear arcs of wind
+  tex("stormDisc", "Storm disc (clouds turning)", n => {
+    const tw = n("ax_twirl", { rad: 0.55, in_amt: 0.5 }), nz = n("noise", { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 5 }, { uv: tw }), s = n("ax_streak", { dir: "around", count: 12, stretch: 2, speed: 0, wob: 0.3, thin: 0.35, seed: 4 }), r = radial(n), A = (rot, size, span) => n("ms_shape", { kind: "slash", size, thick: 0.022, span, taper: 1.3, soft: 0.012, rot }), arcs = max(n, A(40, 0.3, 80), A(190, 0.36, 95), A(-70, 0.22, 70)), end = remap(n, r, 0.08, 0.14);
+    n("output", MASK({ edge: 0.01 }), { value: mul(n, max(n, mul(n, remap(n, nz, 0.25, 0.8), 0.5), mul(n, s, 0.28), mul(n, arcs, 0.75)), end) });
+  });
+  tex("runeRing", "Ring with a carved border", n => {
+    const a = n("rr_repeat", { n: 48, rad: 0.438, sc: 1 }), t = n("ms_shape", { kind: "poly", sides: 3, size: 0.014, soft: 0.003 }, { uv: a }), l = max(n, ring(n, 0.462, 0.006, 0.002), mul(n, ring(n, 0.415, 0.0025, 0.002), 0.5), mul(n, t, 0.45));
+    n("output", MASK({ edge: 0.01 }), { value: glow(n, l, 8, 0.35) });
+  });
+  // a glass ball full of light, for a projectile
+  tex("spiritOrb", "Spirit orb (glass ball of light)", n => {
+    const tw = n("ax_twirl", { rad: 0.35, in_amt: 0.8 }), nz = n("ax_wnoise", { kind: "ridged", freq: 3, oct: 3, warp: 0.4, evolve: 0, seed: 2 }, { uv: tw }), d = n("shape", { shape: "circle", size: 0.3, soft: 0.004 }), in1 = n("shape", { shape: "circle", size: 0.3, soft: 0.14 }), rim = mul(n, n("sub", {}, { a: d, b: in1 }), 0.8), sw = mul(n, mul(n, remap(n, nz, 0.4, 1), in1), 0.8), hi = n("shape", { shape: "circle", size: 0.05, soft: 0.05, offX: -0.1, offY: 0.12 }), halo = remap(n, radial(n), 0, 0.5, { curve: "in", pow: 2.2, o1: 0.3 });
+    n("output", MASK({ edge: 0.02 }), { value: max(n, rim, sw, hi, halo) });
+  });
+
+  /* ======== meshes: gems, blades, all from a Revolve of a drawn profile ======== */
+  // big crystals leaning outside around the target
+  mesh("iceTomb", "Tomb of ice (big leaning crystals)", n => all(n, [[0, 0, 190, 34, 0], [40, 0, 150, 26, 24], [40, 55, 130, 22, 30], [38, 115, 165, 27, 20], [44, 170, 120, 24, 34], [40, 230, 150, 24, 26], [42, 295, 135, 26, 32]].map(([d, a, h, r, lean], i) => {
+    const A = a * Math.PI / 180, g = gem(n, [[0, 0], [0.72, 0.04], [1, 0.55], [0.55, 0.8], [0, 1]], r, h, 6, i * 17); return move(n, g, { ux: d * Math.cos(A), uy: d * Math.sin(A), uz: -8, pitch: -lean, yaw: a }); })));
+  // eight golden swords, point down, on a circle
+  mesh("swordRing", "Ring of eight swords (point down)", n => {
+    const blade = gem(n, [[0, 0], [1, 0.22], [0.85, 0.96], [0, 1]], 9, 96, 4, 0, { usx: 0.3 }), guard = gem(n, [[0, 0], [1, 0.5], [0, 1]], 6, 40, 4, 0, { uy: -20, uz: 97, roll: 90, usx: 0.7 }), grip = gem(n, [[0.6, 0], [0.7, 0.75], [1.5, 0.86], [0, 1]], 3, 32, 6, 0, { uz: 96 }), s = merge(n, blade, guard, grip);
+    return all(n, [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * 45 + 22, A = a * Math.PI / 180; return move(n, s, { ux: 250 * Math.cos(A), uy: 250 * Math.sin(A), uz: 14, pitch: -14, yaw: a, s: 1.35 }); })); });
+
+  /* ======== effects ======== */
+  const G = { align: "ground" }, HOLD = { spawn: "loop", rate: 1, life: 2, fin: 0.5, fout: 0.5 };
+  Object.assign(AF.refEffects, {
+    frozentomb: { name: "Frozen tomb", dur: 2.6, cam: { yaw: 10, pitch: -38, dist: 900, tz: 40 }, layers: [
+      { name: "Flash", tex: "tex:impactFlash", delay: 0.1, life: 0.2, size: 520, pz: 70, bright: 1.6, c0: "#c8e8ff", c1: "#3a7aff", fout: 0.7 },
+      { name: "Tomb of ice", mesh: "mesh:iceTomb", delay: 0.1, life: 2.3, s0: 0.86, s1: 1, blend: "lit", bright: 1, c0: "#3a78b8", c1: "#1c4468", fout: 0 },
+      { name: "Ice dust", tex: "tex:starGlint", delay: 0.12, count: 44, life: 1.4, lifeVar: 0.4, size: 22, sizeVar: 0.6, s0: 0.7, s1: 0, ease: "lin", pz: 40, vel: "radial", flat: 0.5, speed: 520, speedVar: 0.6, drag: 2, grav: -60, bright: 4, c0: "#ffffff", c1: "#5a9aff", fout: 0.4 },
+      { name: "Shards", mesh: "mesh:iceShard", delay: 0.1, count: 24, life: 0.9, lifeVar: 0.3, mscale: 0.4, sizeVar: 0.6, s1: 0.1, ease: "in", pz: 30, vel: "cone", cone: 150, speed: 560, speedVar: 0.5, grav: -1200, rotRand: true, spin: 420, blend: "lit", c0: "#5aa0e0", c1: "#5aa0e0", fout: 0 },
+      { name: "Cold air", tex: "smokeAtlas", delay: 0.14, count: 34, life: 1.8, lifeVar: 0.2, size: 170, sizeVar: 0.4, s0: 0.5, s1: 1.4, pz: 18, shape: "ring", radius: 130, vel: "radial", flat: 1, speed: 190, speedVar: 0.5, drag: 1.8, rotRand: true, spin: 12, blend: "alpha", c0: "#a8c8ff", c1: "#3a4a90", alpha: 0.14, fin: 0.2, fout: 0.6 },
+      { name: "Cracks", tex: "tex:frozenCells", delay: 0.1, life: 2.3, size: 720, s0: 0.8, s1: 1, pz: 4, ...G, bright: 1.5, c0: "#70c8ff", c1: "#1a90ff", fin: 0.03, fout: 0.4 },
+      { name: "Wave of light", tex: "tex:frostHalo", delay: 0.12, life: 1.1, size: 700, s0: 0.35, s1: 1.05, pz: 3, ...G, bright: 1.1, c0: "#80a8ff", c1: "#4a50ff", fin: 0.05, fout: 0.7 },
+      { name: "Light under the ice", tex: "tex:frostHalo", delay: 0.2, life: 2.2, size: 640, rot: 70, pz: 2, ...G, bright: 0.7, c0: "#5a7aff", c1: "#3a3ae0", fin: 0.2, fout: 0.5 },
+      { name: "Dark ground", tex: "tex:softGlow", delay: 0.1, life: 2.4, size: 780, pz: 1, ...G, blend: "alpha", c0: "#04102a", c1: "#04102a", alpha: 0.85, fin: 0.08, fout: 0.3 } ] },
+    holyverdict: { name: "Holy verdict", dur: 2.8, cam: { yaw: 0, pitch: -40, dist: 1080, tz: 60 }, layers: [
+      { name: "Sparks", tex: "tex:sparkStreak", delay: 1.32, count: 90, life: 0.9, lifeVar: 0.4, size: 7, stretch: 9, s1: 0.1, ease: "lin", pz: 30, vel: "radial", flat: 0.6, speed: 1100, speedVar: 0.6, drag: 2.6, grav: -160, align: "vel", bright: 12, c0: "#fff4b0", c1: "#ff9a1a" },
+      { name: "White heart", tex: "tex:softGlow", delay: 1.28, life: 0.5, size: 260, s0: 0.7, pz: 20, bright: 4, c0: "#fff6d0", c1: "#ffb02a", fout: 0.8 },
+      { name: "Burst of rays", tex: "tex:impactFlash", delay: 1.28, life: 0.2, size: 700, s0: 0.6, pz: 40, bright: 1.2, c0: "#fff0b0", c1: "#ffa01a", fout: 0.7 },
+      { name: "Swords", mesh: "mesh:swordRing", delay: 0.75, life: 1.8, s0: 1.12, s1: 1, blend: "lit", bright: 2.6, c0: "#ffd040", c1: "#6a4410", fout: 0 },
+      { name: "Falling blades of light", tex: "tex:softGlow", spawn: "rate", delay: 0.2, emit: 1, rate: 34, life: 0.35, lifeVar: 0.3, size: 14, sizeVar: 0.5, stretch: 12, pz: 330, shape: "disc", radius: 60, vel: "none", grav: -2000, bright: 6, c0: "#fff6c0", c1: "#ffc02a", fin: 0.2, fout: 0.3 },
+      { name: "Light from the sky", tex: "tex:lightShaft", life: 1.34, size: 190, stretch: 4, s0: 0.6, s1: 1.1, ease: "lin", bottom: true, bright: 1.3, c0: "#ffe89a", c1: "#ffd03a", fin: 0.35, fout: 0.06 },
+      { name: "Golden ball", tex: "tex:spiritOrb", life: 1.32, size: 190, s0: 0.5, s1: 1, pz: 60, bright: 2.2, spin: 120, c0: "#ffc83a", c1: "#ffd85a", fin: 0.2, fout: 0.05 },
+      { name: "Petals of fire", tex: "tex:holyBurst", delay: 1.28, life: 0.7, size: 800, s0: 0.75, s1: 1.25, pz: 8, ...G, blend: "alpha", bright: 3, c0: "#ffffff", c1: "#ffb060", fout: 0.65 },
+      { name: "Petals behind", tex: "tex:holyBurst", delay: 1.28, life: 0.85, size: 800, s0: 0.8, s1: 1.4, rot: 12, pz: 6, ...G, blend: "alpha", bright: 2, c0: "#ffe0a0", c1: "#c05a10", fout: 0.7 },
+      { name: "Burnt air", tex: "smokeAtlas", delay: 1.4, count: 30, life: 1.2, lifeVar: 0.2, size: 230, sizeVar: 0.4, s0: 0.5, s1: 1.3, pz: 20, shape: "disc", radius: 200, vel: "radial", flat: 0.8, speed: 160, drag: 2, rotRand: true, spin: 12, blend: "alpha", c0: "#b0561a", c1: "#2a160c", alpha: 0.16, fin: 0.15, fout: 0.65 },
+      { name: "Circle", tex: "tex:holyCircle", delay: 0.3, life: 1.05, size: 780, s0: 0.9, s1: 1, pz: 3, ...G, bright: 1.5, c0: "#ffe070", c1: "#ffc02a", fin: 0.3, fout: 0.08 },
+      { name: "Light on the ground", tex: "tex:softGlow", life: 1.34, size: 700, pz: 1, ...G, bright: 0.35, c0: "#ffd050", c1: "#ffc030", fin: 0.4, fout: 0.05 } ] },
+    voidcircle: { name: "Void circle", dur: 2, loop: true, cam: { yaw: -70, pitch: -40, dist: 900, tz: 30 }, layers: [
+      { name: "Eye of the target", tex: "tex:starGlint", ...HOLD, size: 130, px: 90, pz: 80, spin: 120, bright: 2, c0: "#ffd8ff", c1: "#ffd8ff" },
+      { name: "Glow of the target", tex: "tex:softGlow", ...HOLD, size: 150, px: 90, pz: 80, bright: 1.6, c0: "#ff5ae8", c1: "#ff5ae8" },
+      { name: "Red source", tex: "tex:softGlow", ...HOLD, size: 110, px: -330, pz: 80, bright: 2.2, c0: "#ff3a7a", c1: "#ff3a7a" },
+      { name: "Beam", mesh: "mesh:laserCards", tex: "tex:laserCore", ...HOLD, mscale: 0.45, px: -320, pz: 80, tileU: 2, panU: -4, bright: 1.3, duo: true, c0: "#ff90ff", c1: "#ff90ff", c2: "#a010ff", cmix: 0.7 },
+      { name: "Dark threads", tex: "tex:softGlow", spawn: "loop", rate: 26, life: 0.36, lifeVar: 0.3, size: 7, sizeVar: 0.5, stretch: 7, px: -320, pz: 80, vel: "conex", cone: 9, speed: 1100, speedVar: 0.2, align: "vel", bright: 7, c0: "#ff8aff", c1: "#8a2aff", fin: 0.2, fout: 0.4 },
+      { name: "Souls pulled up", tex: "tex:softGlow", spawn: "loop", rate: 30, life: 1.1, lifeVar: 0.3, size: 7, sizeVar: 0.6, s1: 0.2, ease: "lin", px: 90, pz: 5, shape: "disc", radius: 190, vel: "cone", cone: 10, speed: 90, speedVar: 0.5, turb: 14, bright: 7, c0: "#ff8aff", c1: "#8a3aff", fin: 0.3, fout: 0.4 },
+      { name: "Thorns of light", mesh: "mesh:flaredRing", tex: "tex:bladesUp", ...HOLD, mscale: 1.75, px: 90, tileU: 2, panU: 0.5, bright: 0.8, duo: true, c0: "#e070ff", c1: "#e070ff", c2: "#4a10b0", cmix: 1.2 },
+      { name: "Pool", tex: "tex:voidPool", ...HOLD, size: 520, px: 90, pz: 2, ...G, spin: 24, blend: "alpha", bright: 1.2, c0: "#ffffff", c1: "#ffffff" },
+      { name: "Dark mist", tex: "smokeAtlas", spawn: "loop", rate: 14, life: 1.6, lifeVar: 0.2, size: 110, sizeVar: 0.4, s0: 0.6, s1: 1.2, px: 90, pz: 14, shape: "ring", radius: 215, vel: "radial", flat: 1, speed: 26, rotRand: true, spin: 14, blend: "alpha", c0: "#6a1a98", c1: "#1c0630", alpha: 0.2, fin: 0.35, fout: 0.5 } ] },
+    icestorm: { name: "Ice storm", dur: 2, loop: true, cam: { yaw: 0, pitch: -46, dist: 860, tz: 20 }, layers: [
+      { name: "Hail", tex: "tex:softGlow", spawn: "loop", rate: 70, life: 0.7, lifeVar: 0.3, size: 5, sizeVar: 0.5, stretch: 5, pz: 60, shape: "disc", radius: 260, vel: "radial", flat: 1, speed: 60, orbit: 150, grav: -160, align: "vel", bright: 4, c0: "#ffffff", c1: "#a8d0ff", fin: 0.25, fout: 0.4 },
+      { name: "Wind above", mesh: "mesh:flaredRing", tex: "tex:stormDisc", ...HOLD, mscale: 2.3, tileU: 2, panU: 1, bright: 0.35, c0: "#a8c8ff", c1: "#a8c8ff" },
+      { name: "Border", tex: "tex:runeRing", ...HOLD, size: 620, pz: 5, ...G, spin: 15, bright: 0.9, c0: "#4a9aff", c1: "#4a9aff" },
+      { name: "Wind on the border", tex: "tex:windRing", ...HOLD, size: 660, pz: 4, ...G, spin: 180, bright: 0.7, c0: "#c8e0ff", c1: "#c8e0ff" },
+      { name: "Clouds turning", tex: "tex:stormDisc", ...HOLD, size: 640, pz: 3, ...G, spin: 90, bright: 0.65, c0: "#b8d0ff", c1: "#b8d0ff" },
+      { name: "Snow mist", tex: "smokeAtlas", spawn: "loop", rate: 18, life: 1.5, lifeVar: 0.2, size: 170, sizeVar: 0.4, s0: 0.6, s1: 1.2, pz: 16, shape: "disc", radius: 230, orbit: 70, rotRand: true, spin: 12, blend: "alpha", c0: "#b0c0f0", c1: "#6070b0", alpha: 0.1, fin: 0.35, fout: 0.5 },
+      { name: "Blue floor", tex: "tex:thinRing", ...HOLD, fin: 0.08, fout: 0.08, size: 640, pz: 2, ...G, bright: 0.9, c0: "#3a4aa0", c1: "#3a4aa0" },
+      { name: "Cold ground", tex: "tex:softGlow", ...HOLD, fin: 0.08, fout: 0.08, size: 700, pz: 1, ...G, blend: "alpha", c0: "#5a6cb0", c1: "#5a6cb0", alpha: 0.55 } ] },
+    spiritorb: { name: "Spirit orb", dur: 1.8, cam: { yaw: -62, pitch: -28, dist: 920, tz: 60 }, layers: [
+      { name: "Orb going out", tex: "tex:spiritOrb", life: 0.6, size: 130, px: -360, pz: 60, vel: "conex", cone: 0, speed: 1250, speedVar: 0, drag: 0.4, spin: 300, bright: 3.4, c0: "#c8f0ff", c1: "#8ad8ff", fin: 0.05, fout: 0.05 },
+      { name: "Light of the orb", tex: "tex:softGlow", life: 0.6, size: 330, px: -360, pz: 60, vel: "conex", cone: 0, speed: 1250, speedVar: 0, drag: 0.4, bright: 0.9, c0: "#2a8aff", c1: "#3aa0ff", fin: 0.1, fout: 0.05 },
+      { name: "Trail out", mesh: "mesh:cometCards", tex: "tex:cometTail", dis: "tex:dissolveWisps", life: 0.62, mscale: 1.1, px: -390, pz: 58, vel: "conex", cone: 0, speed: 1220, speedVar: 0, drag: 0.4, s0: 0.5, s1: 1, bright: 1, duo: true, c0: "#b0f0ff", c1: "#6ad8ff", c2: "#1a50e0", cmix: 1.2, d0: 0.05, d1: 0.5, dfrom: 0, dsoft: 0.3, dtail: 0.6, fin: 0.1, fout: 0.1 },
+      { name: "Turning point", tex: "tex:starGlint", delay: 0.56, life: 0.4, size: 320, px: 300, pz: 60, bright: 2.2, c0: "#ffffff", c1: "#4a90ff", fin: 0.15, fout: 0.6 },
+      { name: "Night around it", tex: "tex:softGlow", delay: 0.52, life: 0.6, size: 420, px: 300, pz: 60, blend: "alpha", c0: "#0c1a6a", c1: "#0c1a6a", alpha: 0.7, fin: 0.3, fout: 0.5 },
+      { name: "Orb coming back", tex: "tex:spiritOrb", delay: 0.92, life: 0.56, size: 120, px: 300, pz: 60, vel: "conex", cone: 0, speed: -1250, speedVar: 0, spin: 300, bright: 3.4, c0: "#c8ffff", c1: "#8ae8ff", fin: 0.08, fout: 0.05 },
+      { name: "Light coming back", tex: "tex:softGlow", delay: 0.92, life: 0.56, size: 300, px: 300, pz: 60, vel: "conex", cone: 0, speed: -1250, speedVar: 0, bright: 0.8, c0: "#2ab0ff", c1: "#3ac8ff", fin: 0.1, fout: 0.05 },
+      { name: "Trail back", mesh: "mesh:cometCards", tex: "tex:cometTail", dis: "tex:dissolveWisps", delay: 0.92, life: 0.56, mscale: 1.2, px: 330, pz: 58, yaw: 180, vel: "conex", cone: 0, speed: -1220, speedVar: 0, s0: 0.5, s1: 1, bright: 1, duo: true, c0: "#c8ffff", c1: "#8af0ff", c2: "#1a7ae0", cmix: 1.2, d0: 0.05, d1: 0.5, dfrom: 0, dsoft: 0.3, dtail: 0.6, fin: 0.1, fout: 0.1 },
+      { name: "Souls left on the way", tex: "tex:starGlint", delay: 0.1, count: 40, life: 1.3, lifeVar: 0.4, size: 24, sizeVar: 0.6, s0: 0.6, s1: 0, ease: "lin", px: -360, pz: 60, vel: "conex", cone: 8, speed: 1000, speedVar: 0.9, drag: 1.4, turb: 20, bright: 3.4, c0: "#ffffff", c1: "#3ac8ff", fout: 0.4 },
+      { name: "Blue mist", tex: "smokeAtlas", delay: 0.05, count: 26, life: 1.1, lifeVar: 0.3, size: 100, sizeVar: 0.4, s0: 0.5, s1: 1.4, px: -340, pz: 46, vel: "conex", cone: 5, speed: 1000, speedVar: 0.9, drag: 1.4, rotRand: true, spin: 12, blend: "alpha", c0: "#4ac0f0", c1: "#1a3c90", alpha: 0.14, fin: 0.2, fout: 0.6 } ] }
+  });
+})();
