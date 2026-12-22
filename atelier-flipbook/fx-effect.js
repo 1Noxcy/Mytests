@@ -121,55 +121,75 @@
   }
 
   /* ======================= ready-made effects ======================= */
+  /* v125: redone. Few layers, each with one job: a shape you can read, a dark color and a bright one, a dissolve instead of a plain fade, a real smoke */
   const READY = {
-    explosion: { name: "Explosion", dur: 2.2, layers: [
-      { name: "Flash", tex: "tex:impactFlash", life: 0.14, size: 520, s0: 0.5, s1: 1.1, pz: 90, bright: 5, c0: "#fff0d0", c1: "#ff9a3c", fout: 0.7 },
-      { name: "Sparks", tex: "tex:sparkStreak", count: 46, life: 0.75, lifeVar: 0.4, size: 9, stretch: 6, sizeVar: 0.4, s1: 0.2, ease: "lin", pz: 70, vel: "cone", cone: 200, speed: 950, speedVar: 0.6, drag: 2.2, grav: -900, align: "vel", bright: 9, c0: "#ffd890", c1: "#ff5a1c", fout: 0.4 },
-      { name: "Fireball", tex: "fireballBlast", count: 7, life: 0.65, lifeVar: 0.25, size: 250, sizeVar: 0.25, s0: 0.45, s1: 1.25, pz: 90, shape: "sphere", radius: 60, vel: "radial", speed: 190, drag: 2, rotRand: true, blend: "alpha", bright: 4.2, fout: 0.5 },
-      { name: "Shock ring", tex: "tex:shockwave", life: 0.42, size: 760, s0: 0.08, s1: 1, pz: 4, align: "ground", bright: 2.2, c0: "#ffd9a0", c1: "#ff7a30", fout: 0.8 },
-      { name: "Rocks", mesh: "mesh:rockChunk", count: 14, life: 1.5, lifeVar: 0.3, mscale: 0.5, sizeVar: 0.6, s1: 0.5, ease: "in", pz: 40, vel: "cone", cone: 130, speed: 760, speedVar: 0.5, grav: -1400, rotRand: true, spin: 420, blend: "lit", c0: "#6b5c50", c1: "#6b5c50", fout: 0 },
-      { name: "Smoke", tex: "smokeAtlas", count: 13, delay: 0.08, life: 1.7, lifeVar: 0.3, size: 270, sizeVar: 0.35, s0: 0.45, s1: 1.45, pz: 90, shape: "sphere", radius: 70, vel: "radial", speed: 190, drag: 2.4, grav: 70, rotRand: true, spin: 22, blend: "alpha", c0: "#7a5c48", c1: "#2c2826", alpha: 0.85, fin: 0.12, fout: 0.65 },
-      { name: "Scorch", tex: "tex:scorchDecal", life: 2.1, size: 420, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.08, fout: 0.3 } ] },
-    slash: { name: "Sword slash", dur: 0.9, layers: [
-      { name: "Edge", mesh: "mesh:crescentWide", tex: "tex:softGlow", life: 0.3, mscale: 2.25, s0: 1, s1: 1.05, py: 117, pz: -77, pitch: 32, yaw: 90, sweep: true, bright: 9, c0: "#f2faff", c1: "#6ab8ff", fout: 0.5 },
-      { name: "Slash", mesh: "mesh:crescentWide", tex: "tex:trail", life: 0.56, mscale: 2.2, s0: 1, s1: 1.07, py: 117, pz: -77, pitch: 32, yaw: 90, sweep: true, bright: 11, c0: "#9fd8ff", c1: "#1b4dff", fout: 0.55 },
-      { name: "Glint", tex: "tex:starGlint", delay: 0.1, life: 0.2, size: 220, s0: 0.4, s1: 1, px: 185, py: 20, pz: 105, bright: 5, c0: "#ffffff", c1: "#66b8ff", fout: 0.7 },
-      { name: "Sparks", tex: "tex:sparkStreak", delay: 0.08, count: 22, life: 0.5, lifeVar: 0.4, size: 5, stretch: 7, s1: 0.1, ease: "lin", px: 110, pz: 105, shape: "sphere", radius: 60, vel: "conex", cone: 110, speed: 620, speedVar: 0.5, drag: 3, grav: -500, align: "vel", bright: 9, c0: "#cfeaff", c1: "#2f7dff" } ] },
-    campfire: { name: "Campfire", dur: 2, loop: true, layers: [
-      { name: "Embers", tex: "tex:softGlow", spawn: "loop", rate: 16, life: 1.7, lifeVar: 0.4, size: 5, sizeVar: 0.5, s1: 0.1, ease: "lin", pz: 25, shape: "disc", radius: 24, vel: "cone", cone: 34, speed: 125, speedVar: 0.4, turb: 26, bright: 16, c0: "#ffc26a", c1: "#ff3c0a", fout: 0.4 },
-      { name: "Flames", tex: "torchFlame", spawn: "loop", rate: 7, life: 0.85, lifeVar: 0.2, size: 125, sizeVar: 0.25, s0: 0.75, s1: 1, stretch: 1.15, bottom: true, shape: "disc", radius: 15, blend: "alpha", bright: 2.4, fin: 0.25, fout: 0.4, sub: "fps" },
-      { name: "Glow", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 330, sizeVar: 0.12, pz: 55, bright: 0.16, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 },
-      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 460, sizeVar: 0.12, pz: 1, align: "ground", bright: 0.2, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 },
-      { name: "Smoke", tex: "smokeAtlas", spawn: "loop", rate: 5, life: 2.4, lifeVar: 0.2, size: 90, sizeVar: 0.3, s0: 0.5, s1: 2, ease: "lin", pz: 95, vel: "cone", cone: 14, speed: 95, turb: 16, rotRand: true, spin: 25, blend: "alpha", c0: "#4a4544", c1: "#232226", alpha: 0.26, fin: 0.3, fout: 0.6 } ] },
-    heal: { name: "Heal aura", dur: 2, loop: true, layers: [
-      { name: "Crosses", tex: "healPlus", spawn: "loop", rate: 1.5, life: 1.8, size: 210, pz: 95, shape: "disc", radius: 30, vel: "cone", cone: 0, speed: 30, bright: 3, c0: "#d8ffd0", c1: "#5affa0", fin: 0.2, fout: 0.4 },
-      { name: "Motes", tex: "tex:softGlow", spawn: "loop", rate: 34, life: 1.3, lifeVar: 0.4, size: 7, sizeVar: 0.6, s1: 0, ease: "lin", shape: "ring", radius: 95, vel: "cone", cone: 0, speed: 130, speedVar: 0.5, orbit: 70, bright: 9, c0: "#d6ffb0", c1: "#28ff9a" },
-      { name: "Rising light", tex: "healAura", spawn: "loop", rate: 1, life: 2, size: 260, pz: -10, bottom: true, sub: "fps", bright: 1.2, fin: 0.5, fout: 0.5 },
-      { name: "Circle", tex: "tex:magicCircle", spawn: "loop", rate: 1, life: 2, size: 330, pz: 2, align: "ground", spin: 40, ease: "lin", bright: 2.2, c0: "#9dffb8", c1: "#9dffb8", fin: 0.5, fout: 0.5 } ] },
-    lightning: { name: "Lightning strike", dur: 1.6, layers: [
-      { name: "Bolt", tex: "lightning", life: 0.34, size: 420, stretch: 1.5, pz: -45, bottom: true, bright: 14, c0: "#f0f6ff", c1: "#7d8cff", fout: 0.4 },
-      { name: "Flash", tex: "tex:softGlow", life: 0.16, size: 620, pz: 40, bright: 1.1, c0: "#cfdcff", c1: "#5a6cff", fout: 0.9 },
-      { name: "Arcs", tex: "electricAtlas", count: 9, delay: 0.05, life: 0.3, lifeVar: 0.6, size: 170, sizeVar: 0.4, pz: 25, shape: "disc", radius: 90, rotRand: true, bright: 2.6, c0: "#e4ebff", c1: "#6a78ff", fout: 0.5 },
-      { name: "Sparks", tex: "tex:sparkStreak", count: 32, life: 0.65, lifeVar: 0.4, size: 5, stretch: 7, s1: 0.1, ease: "lin", pz: 5, vel: "cone", cone: 150, speed: 700, speedVar: 0.6, drag: 1.5, grav: -1200, align: "vel", bright: 10, c0: "#ffffff", c1: "#6f86ff" },
-      { name: "Burning cracks", tex: "tex:groundCracks", life: 1.4, size: 380, s0: 0.75, s1: 1, pz: 1, align: "ground", bright: 3.4, c0: "#dfe6ff", c1: "#3a3cff", fout: 0.8 },
-      { name: "Smoke", tex: "smokeAtlas", count: 9, delay: 0.05, life: 1.2, lifeVar: 0.3, size: 150, sizeVar: 0.3, s0: 0.4, s1: 1.4, pz: 20, shape: "ring", radius: 40, vel: "radial", flat: 1, speed: 260, drag: 3, grav: 60, rotRand: true, spin: 20, blend: "alpha", c0: "#4b5068", c1: "#1a1c26", alpha: 0.5, fin: 0.15, fout: 0.65 } ] },
-    slam: { name: "Ground slam", dur: 2, layers: [
-      { name: "Hit star", tex: "animeHit", life: 0.28, size: 330, pz: 50, rotRand: true, bright: 3, fout: 0.4 },
-      { name: "Rocks", mesh: "mesh:rockChunk", count: 20, life: 1.25, lifeVar: 0.25, mscale: 0.42, sizeVar: 0.6, s1: 0.4, ease: "in", shape: "ring", radius: 80, vel: "cone", cone: 60, speed: 620, speedVar: 0.45, grav: -1500, rotRand: true, spin: 360, blend: "lit", c0: "#75685c", c1: "#75685c", fout: 0 },
-      { name: "Dust ring", tex: "smokeAtlas", count: 26, life: 1.25, lifeVar: 0.3, size: 150, sizeVar: 0.35, s0: 0.4, s1: 1.5, pz: 25, shape: "ring", radius: 60, vel: "radial", flat: 1, speed: 620, speedVar: 0.3, drag: 3.4, grav: 40, rotRand: true, spin: 25, blend: "alpha", c0: "#a08c74", c1: "#5c5147", alpha: 0.6, fin: 0.08, fout: 0.7 },
-      { name: "Shock ring", tex: "tex:shockwave", life: 0.38, size: 820, s0: 0.1, s1: 1, pz: 3, align: "ground", bright: 1.4, c0: "#ffe9c4", c1: "#c08a50", fout: 0.8 },
-      { name: "Cracks", tex: "cracksSpread", life: 1.9, size: 520, pz: 1, align: "ground", blend: "alpha", bright: 2.4, sub: "life", fout: 0.3 } ] },
-    portal: { name: "Arcane portal", dur: 2, loop: true, layers: [
-      { name: "Sparkles", tex: "tex:starGlint", spawn: "loop", rate: 18, life: 0.9, lifeVar: 0.4, size: 24, sizeVar: 0.6, s0: 0.2, s1: 0, px: 0, pz: 120, shape: "sphere", radius: 95, vel: "radial", speed: 60, bright: 7, c0: "#ffffff", c1: "#a35cff", fin: 0.2 },
-      { name: "Vortex", tex: "portalVortex", spawn: "loop", rate: 1, life: 2, size: 250, pz: 120, sub: "fps", bright: 2.4, c0: "#c79cff", c1: "#c79cff", fin: 0.5, fout: 0.5 },
-      { name: "Halo", tex: "portal", spawn: "loop", rate: 1, life: 2, size: 330, pz: 120, sub: "fps", blend: "add", bright: 2.6, fin: 0.5, fout: 0.5 },
-      { name: "Glow", tex: "tex:softGlow", spawn: "loop", rate: 1, life: 2, size: 560, pz: 120, bright: 0.35, c0: "#7a3cff", c1: "#7a3cff", fin: 0.5, fout: 0.5 },
-      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 1, life: 2, size: 420, pz: 1, align: "ground", bright: 0.4, c0: "#7a3cff", c1: "#7a3cff", fin: 0.5, fout: 0.5 } ] },
-    ice: { name: "Ice burst", dur: 1.8, layers: [
-      { name: "Flash", tex: "tex:starGlint", life: 0.18, size: 420, pz: 60, bright: 5, c0: "#ffffff", c1: "#6fd0ff", fout: 0.8 },
-      { name: "Crystals", mesh: "mesh:snowClump", count: 16, life: 1.1, lifeVar: 0.3, mscale: 0.4, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 40, vel: "cone", cone: 150, speed: 640, speedVar: 0.5, grav: -1200, rotRand: true, spin: 400, blend: "lit", c0: "#bfe6ff", c1: "#bfe6ff", fout: 0 },
-      { name: "Cold mist", tex: "smokeAtlas", count: 14, life: 1.5, lifeVar: 0.3, size: 190, sizeVar: 0.3, s0: 0.4, s1: 1.5, pz: 25, shape: "ring", radius: 40, vel: "radial", flat: 1, speed: 330, drag: 3, rotRand: true, spin: 18, blend: "alpha", c0: "#cfeeff", c1: "#6fa8d0", alpha: 0.32, fin: 0.15, fout: 0.7 },
-      { name: "Frost on the ground", tex: "frostSpread", life: 1.7, size: 460, pz: 1, align: "ground", blend: "alpha", bright: 1.3, sub: "life", fout: 0.35 } ] }
+    explosion: { name: "Explosion", dur: 2.2, cam: { dist: 820, tz: 120 }, layers: [
+      { name: "Flash", tex: "tex:impactFlash", life: 0.13, size: 620, s0: 0.5, s1: 1.1, pz: 100, bright: 3, c0: "#fff0d0", c1: "#ff9a3c", fout: 0.7 },
+      { name: "Sparks", tex: "tex:sparkStreak", count: 60, life: 0.85, lifeVar: 0.45, size: 7, stretch: 11, sizeVar: 0.5, s1: 0.15, ease: "lin", pz: 70, vel: "cone", cone: 190, speed: 1250, speedVar: 0.6, drag: 2.4, grav: -800, align: "vel", bright: 14, c0: "#ffd890", c1: "#ff4a12", fout: 0.4 },
+      { name: "Fireball", tex: "fireballBlast", count: 9, life: 1.05, lifeVar: 0.2, size: 300, sizeVar: 0.3, s0: 0.7, s1: 1.2, pz: 120, shape: "sphere", radius: 70, vel: "radial", speed: 170, drag: 2.4, grav: 50, rotRand: true, spin: 14, blend: "alpha", bright: 3, fout: 0.3 },
+      { name: "Rocks", mesh: "mesh:rockChunk", count: 14, life: 1.5, lifeVar: 0.3, mscale: 0.45, sizeVar: 0.6, s1: 0.5, ease: "in", pz: 40, vel: "cone", cone: 130, speed: 760, speedVar: 0.5, grav: -1400, rotRand: true, spin: 420, blend: "lit", c0: "#6b5c50", c1: "#6b5c50", fout: 0 },
+      { name: "Smoke", tex: "smokeAtlas", count: 14, delay: 0.12, life: 1.8, lifeVar: 0.25, size: 290, sizeVar: 0.3, s0: 0.45, s1: 1.4, pz: 130, shape: "sphere", radius: 80, vel: "radial", speed: 190, drag: 2.4, grav: 90, rotRand: true, spin: 16, blend: "alpha", c0: "#8a7466", c1: "#4a4442", alpha: 0.8, fin: 0.2, fout: 0.65 },
+      { name: "Dust on the ground", tex: "smokeAtlas", count: 18, delay: 0.03, life: 1.3, lifeVar: 0.3, size: 150, sizeVar: 0.3, s0: 0.35, s1: 1.4, pz: 22, shape: "ring", radius: 70, vel: "radial", flat: 1, speed: 620, speedVar: 0.25, drag: 3.2, rotRand: true, spin: 15, blend: "alpha", c0: "#a28d78", c1: "#6c6058", alpha: 0.42, fin: 0.12, fout: 0.7 },
+      { name: "Shock ring", tex: "tex:shockwave", life: 0.32, size: 780, s0: 0.1, s1: 1, pz: 4, align: "ground", bright: 1.2, c0: "#ffd9a0", c1: "#ff6a20", fout: 0.85 },
+      { name: "Light on the ground", tex: "tex:softGlow", life: 0.75, size: 900, pz: 2, align: "ground", bright: 1.1, c0: "#ffb060", c1: "#ff4a10", fout: 0.95 },
+      { name: "Scorch", tex: "tex:scorchDecal", life: 2.1, size: 460, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.08, fout: 0.3 } ] },
+    slash: { name: "Sword slash", dur: 0.9, cam: { yaw: 14, pitch: -10, dist: 520, tz: 85 }, layers: [
+      { name: "Edge", mesh: "mesh:slashBlade", tex: "tex:slashTrail", dis: "tex:dissolveWisps", life: 0.42, mscale: 1.1, s1: 1.04, pz: -12, roll: 62, yaw: 88, sweep: true, bright: 4.5, duo: true, c0: "#ffffff", c1: "#bfe4ff", c2: "#1f5cff", cmix: 1.15, d1: 0.9, dfrom: 0.4, dsoft: 0.15, dtail: 0.5, dtu: 2, edge: 0, fout: 0.2 },
+      { name: "Trail", mesh: "mesh:slashBlade", tex: "tex:slashSmear", dis: "tex:dissolveWisps", delay: 0.035, life: 0.6, mscale: 1.08, s1: 1.06, pz: -10, roll: 62, yaw: 88, sweep: true, tileU: 0.8, bright: 2.4, duo: true, c0: "#58c8ff", c1: "#2f6bff", c2: "#1a12a8", cmix: 1.1, d0: 0.2, d1: 0.9, dfrom: 0.2, dsoft: 0.1, dtail: 0.3, dtu: 2, edge: 2, ce: "#7fc4ff", fout: 0.15 },
+      { name: "Afterglow", mesh: "mesh:slashBlade", tex: "tex:slashSmear", dis: "tex:dissolveWisps", delay: 0.09, life: 0.58, mscale: 1.09, s1: 1.08, ease: "lin", pz: -11, roll: 62, yaw: 88, bright: 2.2, duo: true, c0: "#4aa8ff", c1: "#3a3cff", c2: "#2208a0", cmix: 1.2, d0: 0.15, d1: 1, dfrom: 0, dsoft: 0.08, dtail: 0.45, dtu: 2, edge: 3, ce: "#8fd8ff", fin: 0.12, fout: 0.1 },
+      { name: "Sparks", tex: "tex:sparkStreak", delay: 0.08, count: 30, life: 0.5, lifeVar: 0.5, size: 4, stretch: 9, s1: 0.1, ease: "lin", px: 10, py: -100, pz: 80, shape: "sphere", radius: 35, vel: "conex", cone: 220, speed: 380, speedVar: 0.6, drag: 3, grav: -500, align: "vel", bright: 10, c0: "#cfeaff", c1: "#2f7dff" },
+      { name: "Glint", tex: "tex:starGlint", delay: 0.11, life: 0.16, size: 110, s0: 0.4, s1: 1, px: 10, py: -128, pz: 52, bright: 2.2, c0: "#ffffff", c1: "#66b8ff", fout: 0.7 } ] },
+    campfire: { name: "Campfire", dur: 2, loop: true, cam: { dist: 330, tz: 52, pitch: -12 }, layers: [
+      { name: "Embers", tex: "tex:softGlow", spawn: "loop", rate: 12, life: 1.6, lifeVar: 0.4, size: 4, sizeVar: 0.5, s1: 0.1, ease: "lin", pz: 25, shape: "disc", radius: 18, vel: "cone", cone: 30, speed: 110, speedVar: 0.4, turb: 20, bright: 16, c0: "#ffc26a", c1: "#ff3c0a", fout: 0.4 },
+      { name: "Flames", tex: "campFlames", spawn: "loop", rate: 3, life: 1, size: 145, sizeVar: 0.12, s0: 0.95, s1: 1, bottom: true, shape: "disc", radius: 6, pz: 3, blend: "alpha", bright: 1.7, fin: 0.35, fout: 0.4, sub: "fps" },
+      { name: "Logs", mesh: "mesh:campLogs", spawn: "loop", rate: 0.5, life: 2, blend: "lit", c0: "#4a3020", c1: "#4a3020", fout: 0 },
+      { name: "Glow", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 260, sizeVar: 0.12, pz: 45, bright: 0.12, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 },
+      { name: "Smoke", tex: "smokeAtlas", spawn: "loop", rate: 4, life: 2.6, lifeVar: 0.2, size: 70, sizeVar: 0.3, s0: 0.5, s1: 2, ease: "lin", pz: 80, vel: "cone", cone: 10, speed: 80, turb: 14, rotRand: true, spin: 20, blend: "alpha", c0: "#6a6260", c1: "#3a383c", alpha: 0.2, fin: 0.35, fout: 0.6 },
+      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 420, sizeVar: 0.1, pz: 1, align: "ground", bright: 0.35, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 } ] },
+    torch: { name: "Torch", dur: 2, loop: true, cam: { dist: 420, tz: 130, pitch: -6 }, layers: [
+      { name: "Embers", tex: "tex:softGlow", spawn: "loop", rate: 7, life: 1.2, lifeVar: 0.4, size: 3, sizeVar: 0.5, s1: 0.1, ease: "lin", pz: 135, shape: "disc", radius: 6, vel: "cone", cone: 26, speed: 95, speedVar: 0.4, turb: 14, bright: 16, c0: "#ffc26a", c1: "#ff3c0a", fout: 0.4 },
+      { name: "Flame", tex: "torchFlame", spawn: "loop", rate: 2, life: 1.5, size: 95, sizeVar: 0.08, stretch: 1.1, bottom: true, pz: 112, blend: "alpha", bright: 1.8, fin: 0.35, fout: 0.35, sub: "fps" },
+      { name: "Handle", mesh: "mesh:torchStick", spawn: "loop", rate: 0.5, life: 2, blend: "lit", c0: "#5a3a22", c1: "#5a3a22", fout: 0 },
+      { name: "Glow", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 240, sizeVar: 0.12, pz: 150, bright: 0.14, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 },
+      { name: "Smoke", tex: "smokeAtlas", spawn: "loop", rate: 4, life: 1.8, lifeVar: 0.2, size: 34, sizeVar: 0.3, s0: 0.5, s1: 2, ease: "lin", pz: 200, vel: "cone", cone: 8, speed: 75, turb: 10, rotRand: true, spin: 20, blend: "alpha", c0: "#5a5450", c1: "#3a383c", alpha: 0.18, fin: 0.35, fout: 0.6 },
+      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 9, life: 0.5, size: 380, sizeVar: 0.1, pz: 1, align: "ground", bright: 0.12, c0: "#ff8a30", c1: "#ff5a10", fin: 0.5, fout: 0.5 } ] },
+    heal: { name: "Heal aura", dur: 2, loop: true, cam: { dist: 560, tz: 80, pitch: -16 }, layers: [
+      { name: "Crosses", tex: "tex:healCross", spawn: "loop", rate: 5, life: 1.7, lifeVar: 0.15, size: 34, sizeVar: 0.35, s0: 0.5, s1: 0.8, pz: 25, shape: "ring", radius: 70, vel: "cone", cone: 0, speed: 85, speedVar: 0.2, bright: 2.4, c0: "#b8ffb0", c1: "#2ee886", fin: 0.2, fout: 0.45 },
+      { name: "Motes", tex: "tex:softGlow", spawn: "loop", rate: 26, life: 1.5, lifeVar: 0.35, size: 5, sizeVar: 0.6, s1: 0, ease: "lin", pz: 5, shape: "disc", radius: 110, vel: "cone", cone: 0, speed: 95, speedVar: 0.4, bright: 10, c0: "#d6ffb0", c1: "#28ff9a", fin: 0.15 },
+      { name: "Light column", mesh: "mesh:auraPillar", tex: "tex:trail", dis: "tex:dissolveWisps", spawn: "loop", rate: 1, life: 2, mscale: 1.7, spin: 40, swap: true, bright: 0.75, duo: true, c0: "#7dffb0", c1: "#7dffb0", c2: "#0a7a4a", cmix: 1.4, d0: 0.35, d1: 0.35, dfrom: 0, dsoft: 0.7, dtail: 0, dtu: 2, fin: 0.5, fout: 0.5 },
+      { name: "Circle", tex: "tex:magicCircle", spawn: "loop", rate: 1, life: 2, size: 320, pz: 2, align: "ground", spin: 14, bright: 1.3, c0: "#7dffa8", c1: "#7dffa8", fin: 0.5, fout: 0.5 },
+      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 1, life: 2, size: 480, pz: 1, align: "ground", bright: 0.3, c0: "#38e088", c1: "#38e088", fin: 0.5, fout: 0.5 } ] },
+    lightning: { name: "Lightning strike", dur: 1.6, cam: { dist: 860, tz: 190, pitch: -8 }, layers: [
+      { name: "Bolt", tex: "lightning", life: 0.32, size: 460, stretch: 1.4, pz: -42, bottom: true, bright: 9, c0: "#f0f6ff", c1: "#5a6cff", fout: 0.5 },
+      { name: "Flash", tex: "tex:softGlow", life: 0.14, size: 560, pz: 60, bright: 0.8, c0: "#cfdcff", c1: "#5a6cff", fout: 0.9 },
+      { name: "Arcs", tex: "electricAtlas", count: 5, delay: 0.05, life: 0.28, lifeVar: 0.5, size: 130, sizeVar: 0.35, pz: 45, shape: "ring", radius: 70, rotRand: true, bright: 1.2, c0: "#b8c8ff", c1: "#4a5cff", fout: 0.6 },
+      { name: "Sparks", tex: "tex:sparkStreak", count: 40, life: 0.7, lifeVar: 0.45, size: 5, stretch: 10, s1: 0.1, ease: "lin", pz: 8, vel: "cone", cone: 150, speed: 820, speedVar: 0.6, drag: 1.8, grav: -1200, align: "vel", bright: 12, c0: "#ffffff", c1: "#6f86ff" },
+      { name: "Smoke", tex: "smokeAtlas", count: 26, delay: 0.05, life: 1.35, lifeVar: 0.3, size: 105, sizeVar: 0.45, s0: 0.35, s1: 1.5, pz: 20, shape: "disc", radius: 60, vel: "radial", flat: 1, speed: 330, speedVar: 0.5, drag: 3, grav: 50, rotRand: true, spin: 16, blend: "alpha", c0: "#8088a8", c1: "#3a3e52", alpha: 0.32, fin: 0.12, fout: 0.65 },
+      { name: "Burning cracks", tex: "tex:groundCracks", life: 1.4, size: 340, s0: 0.75, s1: 1, pz: 2, align: "ground", bright: 1.6, c0: "#cdd6ff", c1: "#2a2cff", fout: 0.8 },
+      { name: "Light on the ground", tex: "tex:softGlow", life: 0.6, size: 760, pz: 2, align: "ground", bright: 0.8, c0: "#a8b8ff", c1: "#3a48ff", fout: 0.95 },
+      { name: "Scorch", tex: "tex:scorchDecal", life: 1.55, size: 300, pz: 1, align: "ground", blend: "alpha", alpha: 0.85, fin: 0.05, fout: 0.3 } ] },
+    slam: { name: "Ground slam", dur: 2, cam: { dist: 760, tz: 70, pitch: -14 }, layers: [
+      { name: "Flash", tex: "tex:impactFlash", life: 0.12, size: 420, pz: 40, bright: 2.2, c0: "#fff2dc", c1: "#ffb060", fout: 0.7 },
+      { name: "Rocks", mesh: "mesh:rockChunk", count: 22, life: 1.25, lifeVar: 0.25, mscale: 0.4, sizeVar: 0.6, s1: 0.4, ease: "in", shape: "ring", radius: 80, vel: "cone", cone: 60, speed: 620, speedVar: 0.45, grav: -1500, rotRand: true, spin: 360, blend: "lit", c0: "#75685c", c1: "#75685c", fout: 0 },
+      { name: "Dirt thrown up", tex: "smokeAtlas", count: 20, life: 1.05, lifeVar: 0.3, size: 120, sizeVar: 0.4, s0: 0.35, s1: 1.4, pz: 20, shape: "disc", radius: 40, vel: "cone", cone: 65, speed: 620, speedVar: 0.5, drag: 3.2, grav: -160, rotRand: true, spin: 30, blend: "alpha", c0: "#a58f78", c1: "#6b5e52", alpha: 0.6, fin: 0.06, fout: 0.65 },
+      { name: "Dust ring", tex: "smokeAtlas", count: 48, life: 1.35, lifeVar: 0.3, size: 105, sizeVar: 0.45, s0: 0.35, s1: 1.45, pz: 24, shape: "ring", radius: 60, vel: "radial", flat: 1, speed: 720, speedVar: 0.35, drag: 3.2, grav: 25, rotRand: true, spin: 18, blend: "alpha", c0: "#a8947c", c1: "#6e6256", alpha: 0.34, fin: 0.08, fout: 0.7 },
+      { name: "Shock ring", tex: "tex:shockwave", life: 0.32, size: 860, s0: 0.1, s1: 1, pz: 3, align: "ground", bright: 0.9, c0: "#ffe9c4", c1: "#c08a50", fout: 0.85 },
+      { name: "Cracks", tex: "cracksSpread", life: 1.9, size: 520, pz: 2, align: "ground", blend: "alpha", bright: 1.1, c1: "#ff8a5a", sub: "life", fout: 0.35 },
+      { name: "Broken ground", tex: "tex:scorchDecal", life: 1.95, size: 420, pz: 1, align: "ground", blend: "alpha", alpha: 0.7, fin: 0.04, fout: 0.3 } ] },
+    portal: { name: "Arcane portal", dur: 2, loop: true, cam: { dist: 560, tz: 115 }, layers: [
+      { name: "Sparkles", tex: "tex:starGlint", spawn: "loop", rate: 14, life: 0.9, lifeVar: 0.4, size: 20, sizeVar: 0.6, s0: 0.2, s1: 0, pz: 125, shape: "sphere", radius: 95, vel: "radial", speed: 60, bright: 5, c0: "#ffffff", c1: "#a35cff", fin: 0.2 },
+      { name: "Vortex", tex: "portalVortex", spawn: "loop", rate: 1, life: 2, size: 235, pz: 125, sub: "fps", bright: 1.5, c0: "#c79cff", c1: "#c79cff", fin: 0.5, fout: 0.5 },
+      { name: "Halo", tex: "portal", spawn: "loop", rate: 1, life: 2, size: 330, pz: 125, sub: "fps", blend: "add", bright: 1.3, fin: 0.5, fout: 0.5 },
+      { name: "Glow", tex: "tex:softGlow", spawn: "loop", rate: 1, life: 2, size: 520, pz: 125, bright: 0.22, c0: "#7a3cff", c1: "#7a3cff", fin: 0.5, fout: 0.5 },
+      { name: "Mist", tex: "smokeAtlas", spawn: "loop", rate: 7, life: 2.2, lifeVar: 0.2, size: 90, sizeVar: 0.3, s0: 0.6, s1: 1.4, pz: 14, shape: "disc", radius: 60, vel: "radial", flat: 1, speed: 45, rotRand: true, spin: 12, blend: "alpha", c0: "#7a55c8", c1: "#3a2470", alpha: 0.28, fin: 0.35, fout: 0.55 },
+      { name: "Light on the ground", tex: "tex:softGlow", spawn: "loop", rate: 1, life: 2, size: 480, pz: 1, align: "ground", bright: 0.45, c0: "#7a3cff", c1: "#7a3cff", fin: 0.5, fout: 0.5 } ] },
+    ice: { name: "Ice burst", dur: 1.8, cam: { dist: 620, tz: 75, pitch: -14 }, layers: [
+      { name: "Flash", tex: "tex:starGlint", life: 0.14, size: 340, pz: 60, bright: 2, c0: "#ffffff", c1: "#6fd0ff", fout: 0.8 },
+      { name: "Shards", mesh: "mesh:iceShard", count: 20, life: 1.1, lifeVar: 0.3, mscale: 0.5, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 40, vel: "cone", cone: 150, speed: 620, speedVar: 0.5, grav: -1200, rotRand: true, spin: 400, blend: "lit", c0: "#bfe6ff", c1: "#bfe6ff", fout: 0 },
+      { name: "Spikes", mesh: "mesh:iceSpikes", life: 1.75, mscale: 1, s0: 0.15, s1: 1, pz: -4, blend: "lit", c0: "#9ad8f6", c1: "#9ad8f6", fout: 0 },
+      { name: "Cold mist", tex: "smokeAtlas", count: 30, life: 1.5, lifeVar: 0.3, size: 105, sizeVar: 0.4, s0: 0.35, s1: 1.6, pz: 16, shape: "ring", radius: 60, vel: "radial", flat: 1, speed: 460, speedVar: 0.4, drag: 3, rotRand: true, spin: 14, blend: "alpha", c0: "#bfe2f6", c1: "#6fa4c8", alpha: 0.18, fin: 0.12, fout: 0.7 },
+      { name: "Frost on the ground", tex: "frostSpread", life: 1.75, size: 430, alpha: 0.6, c0: "#7fb4d8", c1: "#7fb4d8", pz: 2, align: "ground", blend: "alpha", bright: 1, sub: "life", fout: 0.3 },
+      { name: "Light on the ground", tex: "tex:softGlow", life: 0.8, size: 620, pz: 1, align: "ground", bright: 0.5, c0: "#8fdcff", c1: "#2a7aff", fout: 0.95 } ] }
   };
   Object.assign(READY, AF.inkEffects || {});   // v117: ex-ink.js
   const CAM0 = { yaw: 20, pitch: -12, dist: 640, tx: 0, ty: 0, tz: 90 };   // every ready effect says how it is best seen

@@ -11,9 +11,9 @@
   const tex = (key, name, fn) => { TP[key] = AF.presetGraph("tex:" + key, { name, cell: 1024, output: "image" }, fn); };
 
   flip("inkDash", "Ink dash 8×4 (Ink Smoke)", "oneshot", {}, n => {
-    const s = n("ik_smoke", { form: "dash", play: "once", len: 0.86, wid: 0.135, curl: 0.42, curls: 3, det: 0.4, stretch: 2.6, spread: 1.3, threads: 14, wispy: 0.75, dens: 5, draw: 0.3, life: 0.8, seed: 3 });
-    const d = n("ik_splat", { size: 0, drops: 0.2, dsize: 0.5, reach: 0.55, el: 2, angle: 0, damt: 1, offX: -0.3, bleed: 0, wash: 0, rough: 0.1, grow: "life", gtime: 0.35, seed: 8 });
-    const f = n("curve", { v0: 1.2, v1: 0, delay: 0.25, dur: 0.4, ease: "in" }), k = n("mul", {}, { a: d, b: f }), m = n("max", {}, { a: s, b: k });
+    const s = n("ik_smoke", { form: "dash", play: "once", len: 0.86, wid: 0.135, curl: 0.32, curls: 3, det: 0.25, stretch: 2.8, spread: 1.2, threads: 14, wispy: 0.7, soft: 0.85, dens: 5, draw: 0.18, life: 0.78, seed: 3 });
+    const d = n("ik_splat", { size: 0, drops: 0.12, dsize: 0.4, reach: 0.5, el: 2, angle: 0, damt: 1, offX: -0.3, bleed: 0, wash: 0, rough: 0.1, grow: "life", gtime: 0.35, seed: 8 });
+    const f = n("curve", { v0: 1.2, v1: 0, delay: 0.12, dur: 0.3, ease: "in" }), k = n("mul", {}, { a: d, b: f }), m = n("max", {}, { a: s, b: k });
     n("output", OUT(), { value: m });
   });
   flip("inkTrail", "Ink trail, flows forever 8×4 (Ink Smoke)", "loop", { fps: 24 }, n => {
@@ -25,7 +25,7 @@
     n("output", OUT(), { value: s });
   });
   flip("inkPuff", "Ink puff 8×4 (Ink Smoke + Ink Splat)", "oneshot", {}, n => {
-    const s = n("ik_smoke", { form: "burst", play: "once", len: 0.64, curl: 0.17, curls: 3, det: 0.15, stretch: 1, threads: 6, soft: 0.9, wispy: 0.7, dens: 4.5, draw: 0.22, life: 1, seed: 3 });
+    const s = n("ik_smoke", { form: "burst", play: "once", len: 0.64, curl: 0.12, curls: 3, det: 0.12, stretch: 1, threads: 6, soft: 0.9, wispy: 0.7, dens: 4.5, draw: 0.22, life: 1, seed: 3 });
     const d = n("ik_splat", { size: 0.05, needles: 14, nlen: 2, drops: 0.5, dsize: 0.7, reach: 0.42, el: 1, bleed: 0, wash: 0, grow: "life", gtime: 0.22, seed: 11 });
     const f = n("curve", { v0: 1.3, v1: 0, delay: 0.2, dur: 0.35, ease: "in" }), k = n("mul", {}, { a: d, b: f }), m = n("max", {}, { a: s, b: k });
     n("output", OUT(), { value: m });
@@ -41,7 +41,7 @@
   });
   flip("inkRune", "Rune dissolving into ink 8×4 (Text + Ink Smoke)", "oneshot", {}, n => {
     const t = n("tx_text", { text: "f", font: "runes", lay: "line", size: 0.5, stroke: 0.1 }), b = n("ik_bleed", { radius: 9, amt: 0.5, fib: 0.8, wash: 0.15, rim: 0.1, seed: 3 }, { x: t });
-    const s = n("ik_smoke", { form: "in", play: "once", curl: 0.24, curls: 3, det: 0.5, stretch: 1, dy: 0.12, threads: 16, wispy: 0.65, dens: 4.5, life: 1, seed: 9 }, { x: b });
+    const s = n("ik_smoke", { form: "in", play: "once", curl: 0.07, curls: 3, det: 0.5, stretch: 1, dy: 0.16, threads: 16, wispy: 0.65, dens: 4.5, life: 1, seed: 9 }, { x: b });
     n("output", OUT(), { value: s });
   });
   flip("inkSplatAtlas", "Ink stains atlas 2×2 (Random atlas, Ink Splat)", "loop", { cols: 2, rows: 2, cell: 512, fps: 8, vary: true, stillT: 0, varyMoment: 0 }, n => {
@@ -73,11 +73,10 @@
 
   /* ready-made effect (Effect space): a dash toward +X, the front of an Unreal character */
   AF.inkEffects = {
-    inkdash: { name: "Ink dash", dur: 1.3, bg: "paper", layers: [
-      { name: "Dash", mesh: "mesh:dashCards", tex: "inkDash", life: 0.85, mscale: 1.15, s0: 1, s1: 1.04, px: 150, pz: 95, blend: "alpha", sub: "life", fout: 0.1 },
-      { name: "Wisps", mesh: "mesh:dashCards", tex: "inkDash", delay: 0.06, life: 1.1, mscale: 0.85, s0: 0.9, s1: 1.2, px: 90, pz: 80, roll: 40, blend: "alpha", alpha: 0.5, sub: "life", fout: 0.2 },
-      { name: "Burst at the start", tex: "inkPuff", life: 0.95, size: 230, s0: 0.8, s1: 1.1, px: -110, pz: 90, rotRand: true, blend: "alpha", sub: "life", fout: 0.1 },
-      { name: "Stain on the ground", tex: "tex:inkStain", life: 1.25, size: 210, s0: 0.85, s1: 1, px: -110, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.04, fout: 0.35 } ] }
+    inkdash: { name: "Ink dash", dur: 1.3, bg: "paper", cam: { yaw: 68, pitch: -8, dist: 620, tz: 90, tx: 30 }, layers: [
+      { name: "Dash", mesh: "mesh:dashCards", tex: "inkDash", life: 0.95, mscale: 1.3, s0: 1, s1: 1.04, px: 90, pz: 95, blend: "alpha", sub: "life", fout: 0.15 },
+      { name: "Burst at the start", tex: "inkPuff", life: 1.05, size: 200, s0: 0.7, s1: 1.15, px: -110, pz: 90, rotRand: true, blend: "alpha", alpha: 0.85, sub: "life", fout: 0.2 },
+      { name: "Stain on the ground", tex: "tex:inkStain", life: 1.25, size: 190, s0: 0.85, s1: 1, px: -110, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.04, fout: 0.35 } ] }
   };
   Object.assign(AF.nodeGuide = AF.nodeGuide || {}, {
     ik_smoke: "The ink dash of a ninja: Form Dash, Draw time 0.3, Curl 0.4, Stretch 2.6, in a One-shot flipbook on a sprite placed behind the character. Life = Flows forever gives the trail that follows a projectile. Plug a rune or a slash into Shape and it dissolves into smoke. For wisps picked at random by each particle, choose Random atlas: every cell gets its own Seed (example Ink wisps atlas 4×4). Pack Body and Threads in two channels to color them separately in Unreal. Translucent material, never Additive: black ink would be invisible. The color of the ink is the ramp of the Output: keep its first color as dark as the last one, or a pale rim shows on a dark background.",

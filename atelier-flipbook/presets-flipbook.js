@@ -29,6 +29,7 @@
   const GRAY = [[0, "#000000"], [1, "#ffffff"]];
   const FIRE = [[0, "#1a0503"], [0.18, "#6b1204"], [0.4, "#d93c08"], [0.62, "#ff8a1c"], [0.82, "#ffd05a"], [1, "#fffbe6"]];
   const BLAST = [[0, "#17120f"], [0.2, "#33241d"], [0.36, "#7a2508"], [0.55, "#e8540c"], [0.76, "#ffb437"], [1, "#fffbe8"]];
+  const PYRO = [[0, "#0b0908"], [0.16, "#1e1917"], [0.32, "#463b35"], [0.36, "#6b210a"], [0.5, "#d9480a"], [0.7, "#ff9a24"], [0.86, "#ffd877"], [1, "#fffbe8"]];
   const ICE = [[0, "#04122e"], [0.3, "#0d3f8f"], [0.58, "#2f9be8"], [0.8, "#9fe6ff"], [1, "#ffffff"]];
   const ELEC = [[0, "#03041c"], [0.25, "#1a1f9c"], [0.5, "#3f6bff"], [0.75, "#9fd4ff"], [1, "#ffffff"]];
   const ARCANE = [[0, "#0a0220"], [0.25, "#3a0f9c"], [0.5, "#9a35ff"], [0.75, "#f08cff"], [1, "#fff6ff"]];
@@ -60,14 +61,18 @@
     const a = n("ax_remap", { i0: 0.02, i1: 0.3, curve: "smooth" }, { x: w });
     n("output", OUT("color", FIRE, { lo: 0.03, hi: 1, edge: 0.1 }), { value: heat, alpha: a });
   });
-  add("fireballBlast", "Fireball explosion 8×8 (one-shot)", "oneshot", S88, n => {
-    const b = n("vg_fireball", { r0: 0.07, r1: 0.36, det: 3, turb: 0.95, cool: 0.7, fade: 0.55, rise: 0.05, seed: 5 });
-    const nz = n("ax_wnoise", { kind: "turb", freq: 4, oct: 5, warp: 0.5, evolve: 1, seed: 3 });
-    const body = n("st_slope", { amount: 34, mode: "0", samples: "16" }, { x: b, slope: nz });
-    const cov = n("st_slope", { amount: 34, mode: "0", samples: "16" }, { x: [b, "alpha"], slope: nz });
-    const lum = n("ax_remap", { i0: 0.05, i1: 0.75, o0: 0.35, o1: 1.45, clamp: false }, { x: nz });
-    const heat = n("mul", {}, { a: body, b: lum });
-    n("output", OUT("color", BLAST, { hi: 0.95 }), { value: heat, alpha: cov });
+  // v125: a low, wide fire. A bowl of heat eaten by a noise that rises: the higher, the more it is eaten, so the tongues come loose at the top
+  add("campFlames", "Campfire flames, low and wide 8×8 (loop)", "loop", S88, n => {
+    const uv = n("uv", { tileX: 1.5, tileY: 1 }), pan = n("panner", { sx: 0, sy: 2 }, { uv }), nz = n("noise", { kind: "fbm", freq: 4, oct: 4, evolve: 1, seed: 6 }, { uv: pan });
+    const body = n("shape", { shape: "drop", size: 0.29, tip: 1.9, soft: 0.3, inner: 0.95, offY: -0.17 }), w = n("distort", { strength: 0.12, mode: "center", angle: 0 }, { src: body, map: nz });
+    const vuv = n("uv"), sp = n("split", {}, { uv: vuv }), hi = n("ax_remap", { i0: 0.12, i1: 0.85, o0: 0.25, o1: 1.5, clamp: false }, { x: [sp, "y"] }), eat = n("mul", {}, { a: nz, b: hi }), big = n("mul", { in_b: 1.35 }, { a: w }), heat = n("sub", {}, { a: big, b: eat });
+    const v = n("ax_remap", { i0: 0, i1: 1.05 }, { x: heat }), a = n("ax_remap", { i0: 0, i1: 0.22, curve: "smooth" }, { x: heat });
+    n("output", OUT("color", FIRE, { edge: 0.06 }), { value: v, alpha: a });
+  }, { fps: 24 });
+  // v125: a real volume. One value for the fire and the smoke: the left third of the ramp is smoke, the rest is fire
+  add("fireballBlast", "Fireball explosion 8×8 (Volume Smoke, one-shot)", "oneshot", S88, n => {
+    const v = n("vl_smoke", { r0: 0.13, r1: 0.42, punch: 4, rise: 0.05, dens: 4, bil: 2.3, det: 4, turb: 0.95, roll: 0.9, seed: 5, az: 110, el: 30, shad: 1.2, amb: 0.22, fire: 1.05, cool: 0.62, core: 0.5, fade: 0.42 });
+    n("output", OUT("color", PYRO), { value: v, alpha: [v, "alpha"] });
   });
   add("campEmbers", "Embers rising 8×8 (loop)", "loop", S88, n => {
     const big = n("vg_embers", { n: 26, size: 0.02, rise: 1, drift: 0.5, spread: 0.7, flick: 0.6, fade: 0.9, seed: 1 });
@@ -122,11 +127,9 @@
     const b = n("gblur", { radius: 2.5 }, { x: h }), l = n("st_light", { az: 125, el: 40, bump: 16, mode: "1", amb: 0, mask: false }, { x: b });
     n("output", OUT("color", [[0, "#4a5070"], [0.5, "#98a1c0"], [1, "#f8f6ff"]], { poster: 3, lo: 0.3, hi: 1, acut: 0.5 }), { value: l, alpha: hard });
   }, { fps: 24 });
-  add("dustPoof", "Dust poof 8×8 (Smoke Puff + Lighting)", "oneshot", S88, n => {
-    const h = billow(n, { offY: -0.02 }, 22), haze = n("vg_smoke", { r0: 0.1, r1: 0.38, det: 4, turb: 0.5, fade: 0.3, ease: 0.75, swirl: 0.6, rise: 0.04, seed: 2 });
-    const l = cloudLight(n, h);
-    const hz = n("mul", { in_b: 0.45 }, { a: haze }), body = n("ax_remap", { i0: 0.02, i1: 0.7, curve: "smooth" }, { x: h }), a = n("max", {}, { a: body, b: hz });
-    n("output", OUT("color", DUST, { lo: 0.12, hi: 0.95 }), { value: l, alpha: a });
+  add("dustPoof", "Dust poof 8×8 (Volume Smoke, one-shot)", "oneshot", S88, n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.41, punch: 4, rise: 0.04, tall: 0.85, dens: 2.4, bil: 2.4, turb: 0.95, roll: 0.8, seed: 3, fire: 0, fade: 0.3 });
+    n("output", OUT("color", DUST), { value: [v, "light"], alpha: [v, "alpha"] });
   });
   add("dustLanding", "Dust ring landing 8×4 (side view)", "oneshot", S84, n => {
     const d = n("vg_dust", { rad: 0.29, th: 0.15, det: 3, turb: 1, fade: 0.35, h: 1, seed: 2 });
@@ -152,11 +155,10 @@
     n("output", OUT("gray", GRAY, { edge: 0.02, oname: "RLTA" }), { rgba: [l, "rlta"] });
     n("output", OUT("gray", GRAY, { edge: 0.02, oname: "BBFE" }), { rgba: [l, "bbfe"] });
   });
-  add("smokeAtlas", "Smoke puffs atlas 2×2 (Random atlas)", "oneshot", { cols: 2, rows: 2, cell: 512, fps: 8, quality: 2 }, n => {
-    const h = billow(n, { fadeOut: 0, s1: 0.13, seed: 2 }, 26), haze = n("vg_smoke", { r0: 0.14, r1: 0.42, det: 4, turb: 0.6, fade: 0.95, ease: 0.6, swirl: 0.6, rise: 0, seed: 2 });
-    const l = cloudLight(n, h);
-    const cov = n("ax_remap", { i0: 0.02, i1: 0.75, curve: "smooth" }, { x: h }), body = n("mul", {}, { a: l, b: cov }), hz = n("mul", { in_b: 0.4 }, { a: haze }), m = n("max", {}, { a: body, b: hz });
-    n("output", OUT("gray", GRAY, { edge: 0.05 }), { value: m });
+  // the opacity is its own channel: the shadows of the smoke stay opaque, so it can be tinted by Particle Color
+  add("smokeAtlas", "Smoke puffs atlas 2×2 (Volume Smoke, Random atlas)", "oneshot", { cols: 2, rows: 2, cell: 512, fps: 8, quality: 2 }, n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.4, rise: 0, dens: 2.2, bil: 2.3, det: 5, turb: 1, fire: 0, fade: 1, amb: 0.3, seed: 1 });
+    n("output", OUT("color", [[0, "#1a1a1a"], [1, "#ffffff"]], { edge: 0.05 }), { value: [v, "light"], alpha: [v, "alpha"] });
   }, { vary: true, stillT: 0.42, varyMoment: 0.25 });
   add("smokePuffMV", "Smoke puff 4×4 + motion vectors", "oneshot", S44, n => {
     const h = billow(n, { mode: "zone", count: 20, areaW: 0.16, areaH: 0.06, offY: -0.24, vy: 0.36, spread: 0.14, s0: 0.09, s1: 0.16, window: 0.05, seed: 7 }, 16);
@@ -352,12 +354,10 @@
     n("output", OUT("black", [[0, "#061402"], [0.25, "#1f6b10"], [0.5, "#5fd62a"], [0.76, "#d0ff6a"], [1, "#fdfff0"]], { edge: 0.05 }), { value: s });
   });
   add("frostSpread", "Frost spread 8×4 (one-shot)", "oneshot", S84, n => {
-    const f = n("vg_frost", { rad: 0.4, rough: 1.9, scale: 9, sharp: 5, glow: 0.7, edge: 0, seed: 4 });
-    const c1 = n("ax_cells", { kind: "crack", freq: 7, thick: 0.03, soft: 0.05, seed: 3 }), c2 = n("ax_cells", { kind: "edge", freq: 13, seed: 8 }), cr = n("ax_remap", { i0: 0, i1: 0.5, o0: 0.75, o1: 0.2 }, { x: c2 });
-    const web = n("max", {}, { a: c1, b: cr }), mix = n("lerp", { in_alpha: 0.55 }, { a: f, b: web }), body = n("mul", {}, { a: mix, b: [f, "mask"] });
-    const v = n("max", {}, { a: body, b: n("mul", { in_b: 0.55 }, { a: f }) });
-    const g = n("gradient", { kind: "radial" }), gr = n("ax_remap", { i0: 0.05, i1: 0.45, o0: 0, o1: 1, curve: "smooth" }, { x: g }), al = n("mul", {}, { a: [f, "mask"], b: gr });
-    n("output", OUT("color", ICE, { lo: 0.02, hi: 0.95, edge: 0.05 }), { value: v, alpha: al });
+    const f = n("vg_frost", { rad: 0.42, rough: 1.7, scale: 14, sharp: 7, glow: 0.4, edge: 0, seed: 4 }), nz = n("noise", { kind: "ridged", freq: 9, oct: 5, evolve: 0, seed: 4 }), c = n("ax_cells", { kind: "crack", freq: 14, thick: 0.02, soft: 0.05, seed: 3 });
+    const cr = n("mul", { in_b: 0.5 }, { a: c }), web = n("max", {}, { a: nz, b: cr }), wl = n("mul", { in_b: 0.75 }, { a: web }), v = n("max", {}, { a: f, b: wl });
+    const g = n("gradient", { kind: "radial" }), hole = n("ax_remap", { i0: 0, i1: 0.75, o0: 0.95, o1: 0.3 }, { x: g }), d0 = n("ax_remap", { i0: 0.1, i1: 0.6, o0: 0.35, o1: 1 }, { x: web }), d = n("mul", {}, { a: d0, b: hole }), al = n("mul", {}, { a: [f, "mask"], b: d });
+    n("output", OUT("color", [[0, "#1b5f8f"], [0.35, "#6fbfe0"], [0.7, "#d4f1fb"], [1, "#ffffff"]], { edge: 0.05 }), { value: v, alpha: al });
   }, { fps: 24 });
   add("iceShatter", "Ice shatter 8×4 (shards, one-shot)", "oneshot", S84, n => {
     const a = n("vg_shards", { n: 13, len: 0.105, w: 0.03, reach: 0.34, spin: 0.6, grav: 0.35, fade: 0.55, seed: 7 }), b = n("vg_shards", { n: 34, len: 0.035, w: 0.011, reach: 0.4, spin: 1.2, grav: 0.45, fade: 0.45, seed: 15 });
