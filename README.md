@@ -4,7 +4,36 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 112** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 113** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v113 : dix nouveaux nœuds, dont les Subgraphs (22 décembre 2026)
+
+Chaque nœud a sa fiche dans le guide **Nodes** (Maj+G) et un exemple prêt à charger dans la **Library**.
+
+**Subgraph** (menu + Node, ou **Ctrl+G** sur les nœuds sélectionnés) : range plusieurs nœuds dans un seul, comme une Material Function. Un double-clic l'ouvre, Échap en ressort. On choisit ses entrées, ses sorties et les réglages visibles de l'extérieur, et on peut le garder pour ses autres projets. Une modification s'applique à toutes ses copies ; **Make unique** en détache une. Exemple : `Campfire`.
+
+Flipbook et Texture :
+
+- **Animated Scatter** : lance des dizaines de copies d'une forme, avec naissance, vitesse, gravité et rotation. Exemple : étincelles d'impact.
+- **Feedback** : garde l'image précédente et la fait dériver, tourner ou s'effacer (traînées, fumée). La boucle se referme. Exemple : feux follets.
+- **Height to Normal** et **Normal Blend** : fabriquent et mélangent des normal maps dans le graphe, au format DirectX d'Unreal. À brancher sur l'entrée Packed RGBA, avec Mode = Normal. Exemple : glace fissurée avec sa normal map en deuxième Output.
+- **Custom Code** : une formule HLSL, comme le nœud Custom d'Unreal. Une erreur s'affiche sous le code avec sa ligne, et l'image garde la dernière formule qui marchait. Exemple : bouclier hexagonal.
+- **Text / Glyph** : texte, runes ou police chargée depuis un fichier, en ligne, en cercle ou une lettre par case. Exemple : cercle de runes.
+
+Mesh :
+
+- **Fracture** : casse un mesh en morceaux fermés et peut les faire voler (export VAT). Exemple : vitre brisée, 952 triangles.
+- **Displace by Texture** : creuse ou soulève un mesh avec une texture de la Library ou du graphe ouvert. Exemple : sol fissuré.
+- **Scatter on Surface** : pose des copies d'un mesh sur un autre et peut les faire pousser. Exemple : cristaux sur un rocher.
+
+Corrigé :
+
+- **Beam / Trail Strip** sautait en fin de boucle quand Scroll speed n'était pas un multiple de Detail. La vitesse est maintenant arrondie au multiple supérieur.
+- **Magic Circle** sautait dès que Spin n'était pas 0. La bande de glyphes fait maintenant de vrais tours complets : **dans un projet déjà enregistré avec Spin différent de 0, elle tourne donc plus vite**.
+
+- Vérifié dans Chromium (rendu logiciel) : `scripts/check.sh` (57 flipbook, 49 texture, 39 mesh, 184 nœuds), `tests/nodes-check.js` (toutes les options des nœuds, boucles), `tests/subgraph-check.js`, `tests/mesh-nodes-check.js` (morceaux fermés, volume conservé, axes Unreal), et les anciens tests d'interface, d'export, d'effets et d'axes. Les minimums de `verifier-app.mjs` ont été relevés.
+- **Pas encore testé dans Unreal** : le VAT de Fracture et de Scatter on Surface, les normal maps des nouveaux nœuds. L'exe Windows 1.25.0 n'a pas été lancé.
+- Feedback recalcule le passé de l'effet : c'est le nœud le plus lourd. Baisser **Steps** ou **Resolution** s'il ralentit l'aperçu.
 
 ## Nouveautés v112 : tous les préréglages redessinés (22 décembre 2026)
 
