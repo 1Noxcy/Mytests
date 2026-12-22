@@ -4,7 +4,31 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 116** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 117** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v117 : l'encre, en fumée, en taches et au pinceau (22 décembre 2026)
+
+Quatre nouveaux nœuds (espaces Flipbook et Texture), chacun avec sa fiche dans le guide **Nodes** :
+
+- **Ink Smoke** : de l'encre qui se comporte comme une fumée fine. Elle est épaisse là où elle est fraîche, puis se déchire en filaments. **Form** : Dash, Burst, Ring, ou n'importe quelle forme branchée dans **Shape** (une rune, un slash). **Life** : apparaît puis se dissout (One-shot), ou coule sans fin (Loop, pour une traînée). Réglages principaux : **Curl**, **Stretch**, **Wispy**, **Threads**. Les sorties **Body** et **Threads** permettent de colorer séparément la masse et les filaments.
+- **Ink Splat** : taches d'encre, avec pointes, gouttes, coulures (**Drips**) et jet dans une direction (**Throw**). Change **Seed** pour une autre tache. Le nœud **Splash** reste là pour la peinture, le sang et l'eau.
+- **Brush Stroke** : un coup de pinceau, chargé d'encre au départ et sec à la fin, droit ou courbe (**Bend**), qui peut se dessiner tout seul.
+- **Ink Bleed** : n'importe quel masque bu par du papier mouillé.
+
+Prêts à charger dans la **Library** :
+
+- 9 flipbooks : `Ink dash`, `Ink trail, flows forever`, `Ink rising like smoke`, `Ink puff`, `Ink shockwave`, `Ink slash that turns to smoke`, `Rune dissolving into ink`, `Ink stains atlas 2×2`, `Ink stain that hits a wall and drips`.
+- 3 textures : `Ink stain with drips`, `Dry brush stroke`, `Ensō circle on wet paper`.
+- 1 mesh : `Dash cards along X`, deux plans croisés vers +X pour porter un dash visible de tous les côtés.
+- Espace **Effect**, bouton **Ready-made** : `Ink dash`, un effet complet (dash, filaments, explosion d'encre au départ, tache au sol).
+
+Voir l'encre noire : l'aperçu passe tout seul sur un damier clair quand l'image est sombre, le menu de fond a un choix **White**, et l'espace Effect un fond **Paper**.
+
+**Dans Unreal, l'encre noire demande un matériau Translucent** : en Additive, le noir est invisible. L'export choisit déjà Translucent pour ces exemples.
+
+- Vérifié dans Chromium, sans carte graphique : `scripts/check.sh` (66 flipbooks, 52 textures, 40 meshes, 188 types de nœuds), `tests/ink-check.js` (chaque réglage dessine quelque chose, les boucles se ferment, axes et angles, **VFX Check** sans remarque sur les exemples), `tests/perf-check.js`, `tests/effect-check.js` sur `Ink dash`, `tests/phone-check.js`, `tests/ui-v108.js`, `tests/layouts-check.js`. Le script Python exporté pour l'effet `Ink dash` passe son contrôle avec un **faux** module `unreal`.
+- Un contrôle de `tests/phone-check.js` échoue, déjà en v116 : juste après le chargement de `Campfire`, la carte graphique simulée est trop lente et le double toucher qui ouvre le Subgraph n'est pas vu. Une fois la planche dessinée, il marche.
+- **Pas encore testé** : Unreal, un vrai téléphone, une vraie carte graphique. L'exe Windows 1.28.0 (v116 et v117 réunies) est construit mais n'a pas été lancé.
 
 ## Nouveautés v116 : un outil plus rapide et un aperçu plus grand (22 décembre 2026)
 
