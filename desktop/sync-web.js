@@ -9,7 +9,7 @@ const ix = path.join(dst, "index.html");
 let html = fs.readFileSync(ix, "utf8");
 const before = html.length;
 html = html.replace(/<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\s*/g, "")
-           .replace(/<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*">/g, '<link rel="stylesheet" href="fonts/fonts.css">');
+           .replace(/<link rel="stylesheet"[^>]*href="https:\/\/fonts\.googleapis\.com[^"]*">/g, '<link rel="stylesheet" href="fonts/fonts.css">');
 if (html.length === before) console.warn("WARNING: Google Fonts link not found in index.html");
 if (/https?:\/\/(?!www\.w3\.org)/.test(html.replace(/https?:\/\/[^"'\s]*/g, m => /w3\.org|claude\.ai|notion|github/.test(m) ? "" : m))) console.warn("WARNING: index.html still references the network");
 fs.writeFileSync(ix, html);

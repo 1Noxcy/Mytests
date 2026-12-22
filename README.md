@@ -4,7 +4,27 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 115** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 116** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v116 : un outil plus rapide et un aperçu plus grand (22 décembre 2026)
+
+**Vitesse** (les images ne changent pas) :
+
+- **Shaders allégés** : chaque nœud envoyait toute la bibliothèque de fonctions à la carte graphique (80 Ko à chaque fois). Il n'envoie plus que ce qu'il utilise. Sur 4 exemples mesurés : environ 30 fois moins de code, préparé 7 à 13 fois plus vite.
+- **Curseurs** : pendant qu'on tire un réglage, seule l'image affichée est calculée, en pleine qualité. Le reste de la planche suit dès qu'on s'arrête.
+- **Lecture** : les aperçus des nœuds déjà dessinés sont gardés et rejoués, au lieu d'être recalculés à chaque tour. Les étapes de filtres qui ne bougent pas (le flou d'une forme fixe, par exemple) ne sont calculées qu'une fois.
+- **Écran d'accueil** : le projet ne se calcule plus derrière. Les miniatures de la Library et les polices se chargent après l'outil.
+- Les flous derrière les barres et les fenêtres sont remplacés par des fonds sombres unis.
+
+**Interface** (mêmes couleurs) :
+
+- **Aperçu et planche agrandis sur PC** : dans une fenêtre de 1600 × 900, Result passe d'environ 170 à 310 pixels de côté et Sheet d'environ 60 à 150. La lecture passe sous le graphe. Output settings, Timeline et Export tiennent sur une bande fine : on les déplace par la poignée en pointillés à gauche.
+- **Bouton Panel layouts** (en haut, à côté de History, ou clic droit sur un onglet) : **Standard**, **Big preview**, **Big graph**, **Classic** (l'ancienne disposition), et les tiennes avec un nom et **Save**. Une disposition déjà personnalisée n'est pas touchée : choisir **Standard** pour voir la nouvelle.
+- Ref, Snap, Emitter, Blend et les canaux R G B A apparaissent quand la souris est sur l'aperçu, au lieu de le couvrir. Une barre dorée et « Rendering 12 / 64 » montrent où en est la planche. Le zoom du graphe est dans la barre du bas.
+- **Sur téléphone, la disposition ne change pas.**
+
+- Vérifié dans Chromium, sans carte graphique : `tests/perf-check.js` (105 exemples, 4 réglages chacun : planche identique à 1 niveau sur 255 près, avec et sans les étapes gardées), comparaison avec la v115 sur 106 exemples, `tests/layouts-check.js`, `scripts/check.sh` (57 flipbooks, 49 textures, 39 meshes, 184 types de nœuds), `tests/phone-check.js`, `ui-v108.js`, `path-guard-check.js`, `subgraph-check.js`, `v111-check.js`, `nodes-check.js`, `effect-check.js`, `export-simple.js`. Mesuré sur 2 exemples en 4 × 4 cases de 128 px : curseur de 8 à 33 et de 1 à 12 images par seconde ; processeur pendant la lecture, 3 et 5 fois moins sollicité.
+- **Pas encore testé** : un vrai téléphone et une vraie carte graphique (les gains y seront différents). L'espace Mesh n'a pas été optimisé. Les exports n'ont pas changé. L'exe Windows de cette version n'est pas construit : il viendra avec la version suivante (encre).
 
 ## Nouveautés v115 : Path Stroke ne doit plus faire planter le téléphone (22 décembre 2026)
 
