@@ -4,7 +4,17 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 114** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 115** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v115 : Path Stroke ne doit plus faire planter le téléphone (22 décembre 2026)
+
+Sur le téléphone de Julien, ouvrir un exemple avec le nœud **Path Stroke** fermait l'application, et l'outil ne s'ouvrait plus ensuite, car il rouvre tout seul le dernier projet.
+
+- **Path Stroke** : la courbe est calculée une seule fois par l'outil, puis envoyée à la carte graphique sous forme de petit tableau. Avant, chaque pixel la recalculait, avec le shader de loin le plus lourd de l'outil. Les réglages et les images ne changent pas.
+- **Démarrage protégé** : si l'outil s'est fermé pendant un dessin, il repart sur la petite flamme et met le projet de côté, sans l'effacer. Une fenêtre propose **Open**, **Save a file**, **Delete** ou **Later** ; on la retrouve sur l'écran d'accueil avec **Projects set aside**. Sur téléphone, la première ouverture de la v115 met aussi le dernier projet de côté, par précaution.
+
+- Vérifié dans Chromium : `tests/path-guard-check.js` (14 cas de Path Stroke comparés à la v114 : images identiques à 1 niveau sur 255 près ; démarrage après un plantage simulé, projet conservé en entier puis rouvert), `tests/phone-check.js`, `tests/ui-v108.js`, `tests/subgraph-check.js`, `scripts/check.sh` (57 flipbooks, 49 textures, 39 meshes, 184 types de nœuds). Préparation et premier rendu du shader le plus lourd de chaque exemple Path Stroke : 7 à 24 fois plus rapides (processeur, sans carte graphique).
+- **Pas encore testé** : un vrai téléphone. Le plantage n'a pas pu être reproduit ici ; la cause est déduite des mesures. L'exe Windows 1.27.0 n'a pas été lancé.
 
 ## Nouveautés v114 : l'outil sur téléphone (22 décembre 2026)
 
