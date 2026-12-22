@@ -10,7 +10,7 @@ Ce dépôt contient la **version 113** (22 décembre 2026), copiée octet pour o
 
 Chaque nœud a sa fiche dans le guide **Nodes** (Maj+G) et un exemple prêt à charger dans la **Library**.
 
-**Subgraph** (menu + Node, ou **Ctrl+G** sur les nœuds sélectionnés) : range plusieurs nœuds dans un seul, comme une Material Function. Un double-clic l'ouvre, Échap en ressort. On choisit ses entrées, ses sorties et les réglages visibles de l'extérieur, et on peut le garder pour ses autres projets. Une modification s'applique à toutes ses copies ; **Make unique** en détache une. Exemple : `Campfire`.
+**Subgraph** (menu + Node, ou **Ctrl+G** sur les nœuds sélectionnés) : range plusieurs nœuds dans un seul, comme une Material Function. Un double-clic l'ouvre, Échap en ressort. On choisit ses entrées, ses sorties et les réglages visibles de l'extérieur, et on peut le garder pour ses autres projets. Une modification s'applique à toutes ses copies ; **Make a separate copy** en détache une. Exemple : `Campfire`.
 
 Flipbook et Texture :
 
