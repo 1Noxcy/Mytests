@@ -16,7 +16,7 @@
 <meta name="claude:search" content="A node editor in the style of Unreal's Material Editor that builds VFX flipbooks, tileable textures and meshes for Unreal Engine 5. You wire generator, filter and UV nodes on a dark canvas (including vector path strokes for glyphs and line art), watch the animated result live, and export sprite sheets, normal maps, OBJ / GLB meshes and vertex animation textures (VAT). Like a small Substance Designer or IlluGen in the browser.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap"><!-- v116: shown at once in the system font, the web font comes when it is there -->
 <style>
 /* DA « Noir » (v101): deep black, white type, champagne gold, like a premium product page. */
 :root {
@@ -942,8 +942,8 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="mesh-debris.js"></script>
 <script src="mesh-fracture.js"></script>
 <script src="mesh-fbx.js"></script>
-<script src="lib-thumbs.js"></script>
-<script src="lib-thumbs-2.js"></script>
+<script src="lib-thumbs.js" defer></script>
+<script src="lib-thumbs-2.js" defer></script><!-- v116: 340 KB of pictures, the tool starts without waiting for them -->
 <script src="mesh-view.js"></script>
 <script src="presets-layout.js"></script>
 <script src="presets-flipbook.js"></script>
@@ -1564,11 +1564,56 @@ const PRELUDE = (() => {
   const mods = AF.textureGlsl || [], base = PRELUDE_BASE + "\n" + FX_GLSL_ALL + "\n", join = l => base + l.join("\n");
   let g = null; try { g = document.createElement("canvas").getContext("webgl2"); } catch (e) {}
   if (!g) return join(mods);
+  /* v116: this shader code already compiled on this browser: no need to test it again at every start */
+  const all = join(mods); let h = 5381; for (let i = 0; i < all.length; i++) h = (Math.imul(h, 33) ^ all.charCodeAt(i)) >>> 0; const PK = "atelier-flipbook-glsl", sig = h + ":" + all.length + ":" + navigator.userAgent.length;
+  try { if (localStorage.getItem(PK) === sig) { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); return all; } } catch (e) {}
   const ok = src => { const sh = g.createShader(g.FRAGMENT_SHADER); g.shaderSource(sh, src + "\nvoid main(){ outC=vec4(0.); }"); g.compileShader(sh); const r = g.getShaderParameter(sh, g.COMPILE_STATUS), log = r ? "" : g.getShaderInfoLog(sh); g.deleteShader(sh); return [r, log]; };
   const lose = () => { try { const x = g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch (e) {} };
-  if (ok(join(mods))[0]) { lose(); return join(mods); }
+  if (ok(all)[0]) { lose(); try { localStorage.setItem(PK, sig); } catch (e) {} return all; }
   const keep = []; mods.forEach(m => { const [r, log] = ok(join(keep.concat([m]))); if (r) keep.push(m); else console.error("VFX All-in-One: a node module's shader code does not compile and was left out:", String(m).trim().slice(0, 60), log); });
   lose(); return join(keep);
+})();
+
+/* v116: every shader used to carry the whole function library (80 KB of GLSL, parsed and compiled again for each node and each filter step).
+   LEAN cuts the library into its functions once, then gives a shader only the ones it calls, directly or not. The code that runs is the same.
+   timed(text): does this code depend on the time (uT), directly or through a function? */
+const LEAN = (() => {
+  function split(text) {
+    const src = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, ""), list = []; let depth = 0, st = 0;
+    const push = to => { const t = src.slice(st, to).trim(); st = to; if (t) list.push({ t, names: [], keep: false }); };
+    for (let i = 0; i < src.length; i++) { const ch = src[i];
+      if (ch === "#" && !depth && !src.slice(st, i).trim()) { let e = src.indexOf("\n", i); if (e < 0) e = src.length; push(e); i = e; continue; }
+      if (ch === "{" || ch === "(") depth++; else if (ch === "}" || ch === ")") { depth--; if (ch === "}" && !depth && /^\s*[\w\s]+\(/.test(src.slice(st, st + 200))) push(i + 1); }
+      else if (ch === ";" && !depth) push(i + 1); }
+    push(src.length);
+    const by = new Map();
+    list.forEach((c, i) => {
+      let m; if (/^#define\s+(\w+)/.test(c.t)) c.names = [RegExp.$1];
+      else if (c.t[0] !== "#" && c.t.endsWith("}") && (m = /^[\w\s]*?(\w+)\s*\(/.exec(c.t))) c.names = [m[1]];
+      else if (/^(const|uniform|struct)\b/.test(c.t)) c.names = [...c.t.matchAll(/([A-Za-z_]\w*)\s*(?=[=;,[{])/g)].map(x => x[1]);
+      if (!c.names.length || /^(#version|precision|in |out )/.test(c.t)) c.keep = true;
+      c.names.forEach(n => { if (!by.has(n)) by.set(n, []); by.get(n).push(i); }); });
+    list.forEach(c => { c.deps = [...new Set((c.t.match(/[A-Za-z_]\w*/g) || []).filter(w => by.has(w)).flatMap(w => by.get(w)))]; });
+    return { list, by };
+  }
+  const libs = new Map(), lib = t => { let l = libs.get(t); if (!l) libs.set(t, l = split(t)); return l; };
+  function head(prelude, code) {
+    const { list, by } = lib(prelude), on = new Uint8Array(list.length), st = [];
+    list.forEach((c, i) => { if (c.keep) st.push(i); });
+    (code.match(/[A-Za-z_]\w*/g) || []).forEach(w => { const l = by.get(w); if (l) l.forEach(i => { if (!on[i]) st.push(i); }); });
+    while (st.length) { const i = st.pop(); if (on[i]) continue; on[i] = 1; list[i].deps.forEach(j => { if (!on[j]) st.push(j); }); }
+    return list.filter((c, i) => on[i]).map(c => c.t).join("\n");
+  }
+  let timeRe = null;
+  function timed(code) {
+    if (!timeRe) { const { list } = lib(PRELUDE), hit = new Set(["uT"]); let n;
+      do { n = hit.size; const re = new RegExp("\\b(" + [...hit].join("|") + ")\\b"); list.forEach(c => { if (c.t.endsWith("}") && c.names.length === 1 && !hit.has(c.names[0]) && re.test(c.t.slice(c.t.indexOf("{")))) hit.add(c.names[0]); }); } while (hit.size > n);
+      timeRe = new RegExp("\\b(" + [...hit].join("|") + ")\\b"); }
+    return timeRe.test(code);
+  }
+  const full = new Map();   // lean source -> the same shader with the whole library: only used if the lean one does not compile
+  return { timed, head, full: s => { const f = full.get(s); return f && f(); },
+    make: (prelude, code) => { const s = head(prelude, code) + "\n" + code; if (full.size > 600) full.clear(); if (!full.has(s)) full.set(s, () => prelude + "\n" + code); return s; } };
 })();
 
 let slots = new Map(), freeSlots = [], slotTop = 0, UVLEN = 224;   // "id:type:clé" -> index stable dans uV
@@ -1633,11 +1678,13 @@ function genSource(targetId, mode) {
   const outType = (n, o) => { if (n.type === "reroute") { const l = linkTo(n.id, "x"), a = l && node(l.from); return a ? outType(a, l.fo) : "f"; } return (DEFS[n.type].outputs.find(x => x.n === o) || { t: "f" }).t; };
   const passes = [], uses = [], fxMemo = new Map(), rasterMemo = new Map(), stack = new Set(); let ntex = 0;
   const slotRef = (id, k) => { const s = slotOf(id, k); return s === undefined ? "0." : `uV[${s >> 2}].${"xyzw"[s & 3]}`; };
-  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map() });
+  const unit = () => ({ lines: [], done: new Map(), samplers: new Set(), reads: new Set(), decls: new Map(), moving: new Set() });   // moving: nodes whose code uses the time
   const useTex = (u, idx) => { if (!u.reads.has(idx)) { u.reads.add(idx); uses[idx] = (uses[idx] || 0) + 1; } };
   const finish = (u, body, light) => {
     const samp = [...u.samplers].map(id => `uniform ${DEFS[node(id).type].dataTex ? "highp " : ""}sampler2D uImg${id};`).concat([...u.reads].map(i => `uniform sampler2D uFx${i};`)).join("\n");
-    return { src: `${light ? FX_PRELUDE : PRELUDE}\nuniform vec4 uV[${uvLen()}];\n${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, samplers: [...u.samplers], reads: [...u.reads] };
+    const rest = `${samp}\n${[...u.decls.values()].join("\n")}\nvoid main(){\n  ${u.lines.join("\n  ")}\n  ${body}\n}`, used = [...new Set([...rest.matchAll(/\buV\[(\d+)\]\.([xyzw])/g)].map(m => +m[1] * 4 + "xyzw".indexOf(m[2])))];
+    const nv = used.reduce((a, i) => Math.max(a, (i >> 2) + 1), 1);   // v116: only as many numbers as this shader reads
+    return { src: LEAN.make(light ? FX_PRELUDE : PRELUDE, `uniform vec4 uV[${nv}];\n${rest}`), samplers: [...u.samplers], reads: [...u.reads], used, moving: [...u.moving], timed: LEAN.timed(body) };
   };
   function inExpr(u, id, name, to) {
     const n = node(id), inp = DEFS[n.type].inputs.find(i => i.n === name), l = linkTo(id, name);
@@ -1692,6 +1739,7 @@ function genSource(targetId, mode) {
       res = d.code({ id, node: n, hasImg: !!n.img || !!d.autoImg, p: k => slotRef(id, k), in: name => inExpr(u, id, name) });
     }
     const vars = {}; if (res.pre) u.lines.push(res.pre);   // v115: a line shared by all the outputs of the node
+    if (LEAN.timed(typeof res === "string" ? res : Object.values(res).join(";"))) u.moving.add(id);
     d.outputs.forEach(o => {
       const expr = typeof res === "string" ? res : res[o.n];
       const vn = `n${id}_${o.n}`; u.lines.push(`${o.t === "v" ? "vec2" : o.t === "c4" ? "vec4" : "float"} ${vn} = ${expr};`); vars[o.n] = vn;
@@ -1829,6 +1877,7 @@ function makeGL(canvas) {
   gl.bindTexture(gl.TEXTURE_2D, G.blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0,0,0,0]));
   return G;
 }
+let progUid = 0;
 function getProg(G, fs, sync) {
   const gl = G.gl; let e = G.cache.get(fs);
   if (!e) {
@@ -1836,7 +1885,7 @@ function getProg(G, fs, sync) {
     const mk = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
     const p = gl.createProgram(), vs = mk(gl.VERTEX_SHADER, VS), f = mk(gl.FRAGMENT_SHADER, fs);
     gl.attachShader(p, vs); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, "aPos"); gl.linkProgram(p);
-    e = { p, vs, f, ready: false, err: null, used: 0, fence: null };
+    e = { p, vs, f, ready: false, err: null, used: 0, fence: null, uid: ++progUid };
     if (!sync && !G.ext) { gl.validateProgram(p); e.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }   // no parallel-compile extension: validateProgram makes the GPU side finish the (lazy) link before the fence signals, so the later LINK_STATUS check does not block
     if (G.cache.size > 160) { const now = performance.now(); [...G.cache.entries()].filter(([, v]) => !v.pin && (v.ready || v.err || now - v.used > 10000)).sort((a, b) => a[1].used - b[1].used).slice(0, 40).forEach(([k, v]) => { if (!v.ready) { gl.deleteShader(v.vs); gl.deleteShader(v.f); } if (v.fence) gl.deleteSync(v.fence); gl.deleteProgram(v.p); G.cache.delete(k); }); }   // pending for 10 s = abandoned (its graph changed): free it too
     G.cache.set(fs, e);
@@ -1846,10 +1895,13 @@ function getProg(G, fs, sync) {
   if (e.err) throw new Error(e.err);
   if (!sync && G.ext && !gl.getProgramParameter(e.p, G.ext.COMPLETION_STATUS_KHR)) return null;
   if (e.fence) { if (!sync && gl.clientWaitSync(e.fence, 0, 0) === gl.TIMEOUT_EXPIRED) return null; gl.deleteSync(e.fence); e.fence = null; }   // still compiling: poll again next frame (never blocks)
-  if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) { e.err = gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(e.p) || "shader error"; throw new Error(e.err); }
+  if (!gl.getProgramParameter(e.p, gl.LINK_STATUS)) {
+    const whole = LEAN.full(fs); if (whole && !gl.isContextLost()) { console.warn("lean shader refused, whole library used:", gl.getShaderInfoLog(e.f)); try { const w = getProg(G, whole, true); Object.assign(e, { p: w.p, locs: w.locs, nv: 0, ready: true }); w.pin = e.pin = true; return e; } catch (x) {} }   // v116: never worse than before
+    e.err = gl.getShaderInfoLog(e.f) || gl.getProgramInfoLog(e.p) || "shader error"; throw new Error(e.err); }
   const locs = {}, n = gl.getProgramParameter(e.p, gl.ACTIVE_UNIFORMS);
   for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(e.p, i); locs[u.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(e.p, u.name); }
   gl.deleteShader(e.vs); gl.deleteShader(e.f);
+  const nv = /uniform vec4 uV\[(\d+)\]/.exec(fs); e.nv = nv ? +nv[1] : 0;
   e.locs = locs; e.ready = true; return e;
 }
 const compileProg = (G, fs) => getProg(G, fs, true);
@@ -1907,7 +1959,7 @@ function bindCommon(G, prog, t, data, samplers) {
   gl.useProgram(prog.p);
   if (L.uT) gl.uniform1f(L.uT, t);
   if (L.uLoop) gl.uniform1f(L.uLoop, P.mode === "loop" ? 1 : 0);
-  if (L.uV) gl.uniform4fv(L.uV, data);
+  if (L.uV) { if (prog.nv) gl.uniform4fv(L.uV, data, 0, Math.min(data.length, prog.nv * 4)); else gl.uniform4fv(L.uV, data); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.ramp); if (L.uRamp) gl.uniform1i(L.uRamp, 0);
   samplers.forEach((id, i) => { gl.activeTexture(gl.TEXTURE1 + i); const nd = eNode(id), tex = (nd && DEFS[nd.type].dataTex ? dataTex(G, nd, data) : imgTex(G, nd)) || G.blank; gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, tex); if (L["uImg" + id]) gl.uniform1i(L["uImg" + id], 1 + i); });
 }
@@ -1955,11 +2007,48 @@ const allSrcs = b => [b.src, ...b.plan.passes.flatMap(p => [p.src, ...(p.subs ||
 let curCell = null;   // atlas cell being rendered (its own random values), also for the earlier moments of Echo and Feedback
 const dataAt = t => { const d = uniformsAt(t); return curCell === null ? d : varySeeds(d, curCell); };
 let fxT = 0;   // time of the plan being run (read by c.val for animated pass counts)
-function runPlan(G, built, progs, t, data, base) {
+/* v116: filter steps already drawn are kept and used again. A step is recognised by what it is made of (its shader, the numbers it reads, its
+   images, the steps before it), so nothing can be out of date: another value = another key. In the sheet only what does not move is kept
+   (a blur of a still shape is drawn once instead of 64 times); in the node previews everything of the current frame is (a chain of filters
+   was drawn again for each node after it). Memory is limited, the least recently used goes first. */
+const fxFree = e => { if (e && !e.kept) e.busy = false; };
+const PASSES = {
+  stats: { hit: 0, miss: 0 }, off: false, uid: 0, max: () => (AF.phone() ? 64 : 256) * 1048576,
+  store(G) { return G.passes || (G.passes = { map: new Map(), ids: new Map(), bytes: 0, t: null }); },
+  still(id) { const n = eNode(id); if (!n || AF.anim.has(n)) return false; const z = STILL_IF[n.type]; return z ? z.every(k => +n.p[k] === 0) : false; },
+  keys(G, built, progs, t, data, R, nested) {
+    const out = new Array(built.plan.ntex).fill(0); if (PASSES.off) return out;
+    const S = PASSES.store(G), live = G === T && !nested, base = uniformCache;
+    if (live && S.t !== t) { S.t = t; for (const [k, e] of [...S.map]) if (e.moving) PASSES.drop(S, k); }   // another moment: the moving steps are of no use any more
+    if (S.ids.size > 6000) { S.ids.clear(); for (const k of [...S.map.keys()]) PASSES.drop(S, k); }
+    built.plan.passes.forEach((ps, i) => {
+      if (ps.subs || ps.dt || !ps.used) return;
+      let moving = ps.timed || ps.moving.some(id => !PASSES.still(id)); const rd = [];
+      for (const r of ps.reads) { const k = out[r]; if (!k) return; rd.push(k); if (S.mov && S.mov.has(k)) moving = true; }
+      if (moving && !live) return;
+      let vals = ""; for (const j of ps.used) { const v = data[j]; if (v !== base[j]) { if (!live) return; moving = true; } vals += v + ","; }
+      let imgs = ""; for (const id of ps.samplers) { const n = eNode(id); if (!n) return; if (DEFS[n.type].dataTex) { dataTex(G, n, data); const e = G.tabs.get(id); if (!live && AF.anim.has(n)) return; if (AF.anim.has(n)) moving = true; imgs += e.sig + ";"; } else { if (!imgTex(G, n)) return; const e = G.imgs.get(id); imgs += (e.uid || (e.uid = ++PASSES.uid)) + ";"; } }
+      const size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, it = ps.iters ? ps.iters(R).map(a => Array.from(a).join(",")).join(";") : "";
+      const k = [progs[i].uid, size, ps.fmt, P.mode, moving ? t : "", vals, rd.join(","), imgs, it].join("|");
+      let id = S.ids.get(k); if (!id) S.ids.set(k, id = ++PASSES.uid); out[ps.out] = id; if (moving) (S.mov || (S.mov = new Set())).add(id); });
+    if (S.mov && S.mov.size > 8000) S.mov.clear(), S.ids.clear();
+    return out; },
+  need(G, built, keys) { const S = PASSES.store(G), L = built.plan.passes, on = new Set(built.reads), r = new Array(L.length).fill(false);
+    for (let i = L.length - 1; i >= 0; i--) if (on.has(L[i].out)) { r[i] = true; if (!S.map.has(keys[L[i].out])) { L[i].reads.forEach(x => on.add(x)); (L[i].srcIdx || []).forEach(x => on.add(x)); } }
+    return r; },
+  get(G, k) { if (!k) return null; const S = PASSES.store(G), e = S.map.get(k); if (!e) { PASSES.stats.miss++; return null; } S.map.delete(k); S.map.set(k, e); PASSES.stats.hit++; e.tex.used = performance.now(); return e.tex; },
+  put(G, k, tex) { if (!k) return; const S = PASSES.store(G); tex.kept = true; const b = tex.size * tex.size * (tex.fmt === "float" ? 16 : 8); S.map.set(k, { tex, b, moving: !!(S.mov && S.mov.has(k)) }); S.bytes += b; },
+  drop(S, k) { const e = S.map.get(k); if (!e) return; S.map.delete(k); S.bytes -= e.b; e.tex.kept = false; e.tex.busy = false; },
+  trim(G) { const S = G.passes; if (S) for (const k of S.map.keys()) { if (S.bytes <= PASSES.max()) break; PASSES.drop(S, k); } }   // called once a picture is finished: never frees a step in use
+};
+function runPlan(G, built, progs, t, data, base, nested) {
   const plan = built.plan; if (!plan.passes.length) return null; fxT = t;
   const gl = G.gl, phys = new Array(plan.ntex), left = plan.uses.slice(), R = { base: Math.min(base, FX_MAX) };
-  const free = idx => { if (--left[idx] <= 0 && phys[idx]) phys[idx].busy = false; };
+  const free = idx => { if (--left[idx] <= 0) fxFree(phys[idx]); };
+  const keys = PASSES.keys(G, built, progs, t, data, R, nested), need = PASSES.need(G, built, keys);
   plan.passes.forEach((ps, i) => {
+    if (!need[i]) { ps.reads.forEach(free); return; }   // nobody reads it this time
+    const kept = PASSES.get(G, keys[ps.out]); if (kept) { phys[ps.out] = kept; ps.reads.forEach(free); return; }   // v116: already drawn with the same numbers
     if (ps.subs) { phys[ps.out] = runFeedback(G, ps, progs[i], t, R); dataAt(t); fxT = t; if (!plan.uses[ps.out]) phys[ps.out].busy = false; return; }
     const prog = progs[i], size = ps.size ? Math.max(1, Math.round(ps.size(R))) : R.base, iters = ps.iters ? ps.iters(R) : [FX_ZERO];
     const out = fxAcquire(G, size, ps.fmt), scratch = iters.length > 1 ? fxAcquire(G, size, ps.fmt) : null;
@@ -1975,7 +2064,7 @@ function runPlan(G, built, progs, t, data, base) {
       gl.drawArrays(gl.TRIANGLES, 0, 3); cur = tgt;
     }
     if (scratch) scratch.busy = false;
-    phys[ps.out] = out; if (!plan.uses[ps.out]) out.busy = false;
+    phys[ps.out] = out; PASSES.put(G, keys[ps.out], out); if (!plan.uses[ps.out]) fxFree(out);
     ps.reads.forEach(free);
   });
   return phys;
@@ -1992,9 +2081,9 @@ function runFeedback(G, ps, pr, t, R) {
   let B = fxAcquire(G, size, "half"); const src = ps.subs.map(() => fxAcquire(G, size, "half")), done = ps.subs.map(() => false);
   for (let k = from; k <= k1; k++) {
     const x = (k + rest) * dt, tt = loop ? ((x % 1) + 1) % 1 : Math.max(0, x), data = dataAt(tt);
-    ps.subs.forEach((b, j) => { if (done[j] && b.still) return; done[j] = true; const ph = runPlan(G, b, pr.subs[j].progs, tt, data, size);
+    ps.subs.forEach((b, j) => { if (done[j] && b.still) return; done[j] = true; const ph = runPlan(G, b, pr.subs[j].progs, tt, data, size, true);
       gl.bindFramebuffer(gl.FRAMEBUFFER, src[j].fb); gl.viewport(0, 0, size, size); bindCommon(G, pr.subs[j].prog, tt, data, b.samplers); if (ph) bindFx(G, pr.subs[j].prog, b.reads, ph, 1 + b.samplers.length, null);
-      gl.drawArrays(gl.TRIANGLES, 0, 3); if (ph) b.reads.forEach(i => { if (ph[i]) ph[i].busy = false; }); });
+      gl.drawArrays(gl.TRIANGLES, 0, 3); if (ph) b.reads.forEach(i => fxFree(ph[i])); });
     const M0 = pr.main, tex = []; ps.srcIdx.forEach((i, j) => { tex[i] = src[j]; }); tex[ps.prevIdx] = A;
     gl.bindFramebuffer(gl.FRAMEBUFFER, B.fb); gl.viewport(0, 0, size, size); bindCommon(G, M0, tt, data, ps.samplers); bindFx(G, M0, ps.reads, tex, 1 + ps.samplers.length, null);
     if (M0.locs.uArg) gl.uniform4f(M0.locs.uArg, k - k0, k1 - k0 + 1, dt, 0); if (M0.locs.uDst) gl.uniform2f(M0.locs.uDst, size, size);
@@ -2007,7 +2096,7 @@ function runFeedback(G, ps, pr, t, R) {
   } else B.busy = false;
   src.forEach(e => { e.busy = false; }); return A;
 }
-function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => { if (phys[i]) phys[i].busy = false; }); fxTrim(G, 20000); } }
+function fxDone(G, built, phys) { if (phys) { built.reads.forEach(i => fxFree(phys[i])); PASSES.trim(G); fxTrim(G, 20000); } }
 
 /* Contexte principal : la planche du flipbook */
 const glc = document.createElement("canvas");
@@ -2149,6 +2238,9 @@ function varyValue(n, k, pf, f) {
   return v;
 }
 function syncRamp(G, out) { const k = out.p.ramp.map(s => s[0] + s[1]).join(","); if (G.rampVer !== k) { uploadRamp(G, out.p.ramp); G.rampVer = k; } }   // re-upload only when the ramp itself changed
+/* v116: while a setting is being dragged only the frame on screen is drawn, at once and in full quality. The rest of the sheet waits for a
+   short pause: before, up to 64 frames were started at every step of the slider, and thrown away by the next one. */
+let lastEdit = -1e9; const dragging = () => performance.now() - lastEdit < 170;
 function pumpSheet(budget) {
   if (frame >= frameCount() || frame < 0) frame = 0;
   ensureSheet();
@@ -2159,7 +2251,7 @@ function pumpSheet(budget) {
   syncRamp(M, c.out);
   const n = frameCount(); let done = 0;
   if (cellVer[frame] !== version) { renderCell(frame, c); done++; }
-  for (let k = 1; k < n && done < budget; k++) { const f = (frame + k) % n; if (cellVer[f] !== version) { renderCell(f, c); done++; } }
+  if (!dragging()) for (let k = 1; k < n && done < budget; k++) { const f = (frame + k) % n; if (cellVer[f] !== version) { renderCell(f, c); done++; } }
   const all = !cellVer.some(v => v !== version); if (done && !all) gpuMark(M, M.lastProg !== c.prog); M.lastProg = c.prog;
   return all;
 }
@@ -2211,10 +2303,24 @@ function putThumbRead(R) {
       if (!any) { const m = (thumbMiss.get(id) || 0) + 1; thumbMiss.set(id, m); if (m <= 4) { dirtyThumbs.add(id); continue; } }
       else thumbMiss.delete(id);
     }
+    if (animSet.has(id) && sheetDone) REPLAY.keep(id, R.frame, R.ver, im);
+    if (R.frame !== frame && playing && !dragging()) { const c = REPLAY.map.get(id + ":" + frame); if (c && c.bm) continue; }   // late, and the right picture is already on screen
     if (ctx.canvas.width !== TS) ctx.canvas.width = ctx.canvas.height = TS;
     if (isOut) { sctx.putImageData(im, 0, 0); bgFill(ctx, TS, TS, "checker"); ctx.drawImage(thumbScratch, 0, 0); } else ctx.putImageData(im, 0, 0);
   }
 }
+/* v116: once the sheet is finished, the previews of a frame are kept: from the second turn of the playback on, nothing is drawn on the GPU or
+   read back any more, the pictures are only shown again. Any change (version) forgets them all. */
+const REPLAY = { map: new Map(), bytes: 0, ver: -1, hits: 0, max: () => (AF.phone() ? 40 : 192) * 1048576,
+  sync() { if (REPLAY.ver !== version) { REPLAY.map.forEach(e => e.bm && e.bm.close()); REPLAY.map.clear(); REPLAY.bytes = 0; REPLAY.ver = version; } },
+  keep(id, f, ver, im, opaque) { if (ver !== version || typeof createImageBitmap !== "function") return; REPLAY.sync(); const k = id + ":" + f, b = im.width * im.height * 4, old = REPLAY.map.get(k);
+    if (old) { if (old.ts === im.width) return; if (old.bm) old.bm.close(); REPLAY.map.delete(k); REPLAY.bytes -= old.b; }
+    if (REPLAY.bytes + b > REPLAY.max()) return; const e = { ts: im.width, b, bm: null }; REPLAY.map.set(k, e); REPLAY.bytes += b;
+    createImageBitmap(im).then(bm => { if (REPLAY.map.get(k) === e) e.bm = bm; else bm.close(); }, () => { if (REPLAY.map.get(k) === e) { REPLAY.map.delete(k); REPLAY.bytes -= b; } }); },
+  show(id) { const e = REPLAY.map.get(id + ":" + frame), n = e && e.bm && node(id), ctx = n && thumbCtx.get(id); if (!ctx || DEFS[n.type].domain !== "texture" || e.ts !== thumbTier(n)) return false;
+    if (ctx.canvas.width !== e.ts) ctx.canvas.width = ctx.canvas.height = e.ts;
+    if (n.type === "output") { bgFill(ctx, e.ts, e.ts, "checker"); ctx.drawImage(e.bm, 0, 0); } else { ctx.globalCompositeOperation = "copy"; ctx.drawImage(e.bm, 0, 0); ctx.globalCompositeOperation = "source-over"; }
+    REPLAY.hits++; return true; } };
 const thumbCtx = new Map(); // id -> 2d ctx
 const dirtyThumbs = new Set(), thumbSrc = new Map();
 let animSet = new Set(), animSv = -1, lastThumbFrame = -1, thumbBudget = 32;
@@ -2242,7 +2348,8 @@ function thumbSource(n) {
 function pumpThumbs(ts) {
   if (!T || T.gl.isContextLost()) return;
   computeAnim();
-  if (frame !== lastThumbFrame) { lastThumbFrame = frame; animSet.forEach(id => dirtyThumbs.add(id)); }   // live: every frame of the playback, like the main preview
+  /* v116: while the sheet is being drawn it has the GPU for itself, the previews move again right after */
+  if (frame !== lastThumbFrame && (sheetDone || !playing || outErr)) { lastThumbFrame = frame; REPLAY.sync(); animSet.forEach(id => { if (REPLAY.show(id)) dirtyThumbs.delete(id); else dirtyThumbs.add(id); }); }   // live: every frame of the playback, like the main preview
   if (!finishThumbRead()) return;   // the previous previews are still on the GPU
   const tz = view.z + ":" + P.cell + ":" + window.devicePixelRatio;
   if (P.kind === "texture" && tz !== lastTierZ) { lastTierZ = tz; tierCheck = performance.now() + 180; }   // zoom: sharpen once it settles
@@ -2292,7 +2399,7 @@ function pumpThumbs(ts) {
     tg.bindBuffer(tg.PIXEL_PACK_BUFFER, pbo); tg.bufferData(tg.PIXEL_PACK_BUFFER, tc.width * rows * TS * 4, tg.STREAM_READ);
     tg.bindFramebuffer(tg.FRAMEBUFFER, null); tg.readPixels(0, tc.height - rows * TS, tc.width, rows * TS, tg.RGBA, tg.UNSIGNED_BYTE, 0);
     tg.bindBuffer(tg.PIXEL_PACK_BUFFER, null);
-    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows, ts: TS });
+    thumbReads.push({ pbo, fence: tg.fenceSync(tg.SYNC_GPU_COMMANDS_COMPLETE, 0), copies, rows, ts: TS, frame, ver: version });
   }
   if (drawn) gpuMark(T, newProgs > 0);
 }
@@ -2556,7 +2663,7 @@ function structChanged(touched) {
   allocSlots(); structVer++; version++; renderNodes(); renderDrawer(); schedulePersist(); updateHint(); if (SUBG) SUBG.bar();
   if (touched == null) markDown(null); else [].concat(touched).forEach(id => markDown(id));
 }
-function paramChanged(rebuildDrawer, nodeId) { version++; markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
+function paramChanged(rebuildDrawer, nodeId) { version++; lastEdit = performance.now(); markDown(nodeId); schedulePersist(); if (rebuildDrawer) renderDrawer(); else queueQuick(); }
 /* ---- Quick controls: settings pinned from any node (right-click a setting's name), like Substance's exposed graph parameters ---- */
 let quickQ = 0;
 function queueQuick() { if (quickQ) return; quickQ = requestAnimationFrame(() => { quickQ = 0; renderQuick(); }); }
@@ -3424,7 +3531,8 @@ const shCache = document.createElement("canvas"), shx = shCache.getContext("2d")
 function drawViews() {
   // redraw only when something visible changed (frame, sheet content, background, sizes, errors)
   const st1 = pv.parentElement, st2 = sh.parentElement;
-  const key = [frame, version, frontKey, sheetKey, cellVer.reduce((n, v) => n + (v === version), 0), $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
+  const nDone = cellVer.reduce((n, v) => n + (v === version), 0), hasSheet = frontKey.endsWith("|" + sheetKey), step = hasSheet ? "" : Math.ceil(nDone * 6 / cellVer.length);   // v116: a cell finished elsewhere in the sheet does not redraw the views (reading the GPU's canvas is slow on a phone). First sheet: 6 updates while it fills
+  const key = [frame, version, frontKey, sheetKey, cellVer[frame] === version, step, $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
   if (key === viewKey) return; viewKey = key;
   const { W, H } = sheetDims(), cell = P.cell;
   fitCanvas(pv, 1, 1); bgFill(pctx, pv.width, pv.height);
@@ -3436,13 +3544,13 @@ function drawViews() {
   if (chv) pvDraw(chv, 0, 0, chv.width, chv.height); else
   pvDraw(pvSrc, col * cell, row * cell, cell, cell);   // the 2D copy once it is current: no WebGL snapshot every frame
   if (PFX.length) runPostFx({ canvas: pv, ctx: pctx, src: pvSrc, complete: pvSrc === front, glCanvas: glc, sheetW: W, sheetH: H, cols: GC(), rows: GR(), cell, frame, frames: frameCount(), t: frameT(frame), version, sheetKey,
-    doneCells: cellVer.reduce((n, v) => n + (v === version), 0), image: isImg(), loop: P.mode === "loop", playing, fps: P.fps, previewing: !!previewTarget() });   // src: the sheet (front = complete 2D copy, else the WebGL sheet canvas glc, raw RGBA)
+    doneCells: nDone, image: isImg(), loop: P.mode === "loop", playing, fps: P.fps, previewing: !!previewTarget() });   // src: the sheet (front = complete 2D copy, else the WebGL sheet canvas glc, raw RGBA)
   if (outErr) { pctx.fillStyle = "#ff6f8a"; pctx.font = "13px Manrope, sans-serif"; pctx.fillText("Shader error: check the node outlined in red", 14, 24); }
   fitCanvas(sh, W, H);
   // la planche affichée est la dernière planche complète : pas de mélange ancien / nouveau pendant un calcul
   const src = frontKey.endsWith("|" + sheetKey) && front.width === W && front.height === H ? front : glc;
   const cw = sh.width / GC(), chh = sh.height / GR();
-  const sk = [src === front ? "f" + frontKey : "g" + version + ":" + cellVer.reduce((n, v) => n + (v === version), 0), sheetKey, $("bg").value, $("grid").checked, sh.width, sh.height].join("|");
+  const sk = [src === front ? "f" + frontKey : "g" + version + ":" + step, sheetKey, $("bg").value, $("grid").checked, sh.width, sh.height].join("|");
   if (sk !== shKey) {   // sheet content, background, grid or size changed: scale it once into the cache
     shKey = sk; if (shCache.width !== sh.width || shCache.height !== sh.height) { shCache.width = sh.width; shCache.height = sh.height; }
     bgFill(shx, sh.width, sh.height); shx.imageSmoothingQuality = "high"; shx.drawImage(src, 0, 0, W, H, 0, 0, sh.width, sh.height);
@@ -3466,6 +3574,7 @@ function tick(ts) {
   if (playing && ts - lastTick >= 1000 / Math.max(0.25, P.fps * (UI8.speed || 1))) { lastTick = ts; const nf = nFrames();
     if (P.vary && P.kind !== "mesh" && !isImg() && nf > 1) { let r = Math.floor(Math.random() * (nf - 1)); if (r >= frame) r++; frame = r; }   // random atlas: played like the engine, a random cell each time, never twice in a row
     else frame = V111.next(frame, nf); }
+  if (closeStart && !swapped) { GUARD.watch(ts, true); requestAnimationFrame(tick); return; }   // v116: the start screen covers everything, the project waits (a heavy one cannot slow the choice down, nor close the app before it)
   if (swapped || (AF.effect && AF.effect.on)) { GUARD.watch(ts, !swapped); requestAnimationFrame(tick); return; }   // v111: the Effect workspace covers the graph and the views
   syncAnimRows(false);
   if (P.kind === "mesh") {
@@ -3549,6 +3658,7 @@ let libThumbs = null;
 /* lib-thumbs.js ships a preview of every example (made when the version is built): the Library shows them as soon as it opens.
    Previews captured in this browser (your own presets, examples added later) come on top. */
 const libBuiltin = () => AF.libThumbsBuiltin || {};
+window.addEventListener("DOMContentLoaded", () => { libThumbs = null; });   // v116: the pictures (lib-thumbs*.js) arrive after the tool itself
 const libLoad = () => { if (!libThumbs) { let st = {}; try { st = JSON.parse(localStorage.getItem(LIBKEY) || "{}") || {}; } catch (e) {} libThumbs = Object.assign({}, st, libBuiltin()); } return libThumbs; };
 const FAVKEY = "atelier-flipbook-lib-favs";
 const libFavs = () => { try { return new Set(JSON.parse(localStorage.getItem(FAVKEY) || "[]")); } catch (e) { return new Set(); } };
@@ -4790,7 +4900,7 @@ const V111 = {};
   const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   V111.next = (f, n) => { const a = Math.round(rg[0] * (n - 1)), b = Math.round(rg[1] * (n - 1)); return f + 1 > b || f + 1 < a ? a : f + 1; };
   V111.setRange = (a, b) => { rg = [a, b]; put(); };
-  AF.v111 = V111;
+  AF.v111 = V111; AF.perf = { PASSES, REPLAY, LEAN, sheet: glc };   // v116: read by the tests
 })();
 /* ======================= v110: dockable panels (Julien: « comme dans Photoshop / Substance Designer ») =======================
    Every panel has a tab. Drag a tab onto another panel: its middle = stack as a tab, its edges = put it to the left / right /
