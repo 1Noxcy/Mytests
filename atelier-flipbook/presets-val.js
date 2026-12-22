@@ -1,4 +1,4 @@
-/* VFX All-in-One · presets-val.js (v128, v129) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
+/* VFX All-in-One · presets-val.js (v128 to v130) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
  * Nothing comes from the game: no picture, no file, only what can be learned by looking (shapes, timing, colors). Added to AF.refEffects.
  * The look: flat painted colors in Translucent, clean borders, a rim on round shapes (Fresnel), a texture that follows the view inside a dome (MatCap). */
 (function () {
@@ -57,24 +57,53 @@
   });
 
   /* ======== nova pulse ======== */
-  // the whole life of the light: a wide cone, a pillar tied with dark ribbons, then a balloon that closes
-  flip("novaPillar", "Nova pillar (cone, pillar, balloon)", "oneshot", { fps: 40, cell: 384 }, n => {
-    const w = n("warp", { strength: 0.018, wscale: 4, evolve: 1, seed: 4 });
-    // x across the shape: -1 and 1 on its borders
-    const form = n("cc_code", { ret: "1", code: "// half width at each height, four shapes in a row\nfloat y = UV.y;\nfloat cone = 0.16 + 0.3 * exp(-y * 3.2);\nfloat skirt = 0.17 + 0.26 * exp(-y * 6);\nfloat funnel = 0.09 + 0.17 * smoothstep(0, 0.65, y) + 0.1 * exp(-y * 14);\nfloat ball = (0.035 + 0.35 * pow(smoothstep(0, 0.74, y), 1.3)) * sqrt(saturate(1 - pow(saturate((y - 0.55) / 0.42), 2.6)));\nfloat w = lerp(cone, skirt, smoothstep(0.05, 0.22, Time));\nw = lerp(w, funnel, smoothstep(0.28, 0.48, Time));\nw = lerp(w, ball, smoothstep(0.52, 0.76, Time));\nfloat mid = 0.5 + 0.025 * sin(y * 7 - Time * 9) * smoothstep(0.05, 0.3, y);\nreturn clamp((UV.x - mid) / max(w * lerp(0.75, 1, smoothstep(0, 0.1, Time)), 0.001), -4, 4);" }, { uv: w });
+  // the whole life of the light: a pink glow, a wide dark bell on the ground, a column tied with one dark ribbon that leaves the ground, then a funnel that closes
+  flip("novaPillar", "Nova pillar (bell, ribbon, funnel)", "oneshot", { fps: 52, cell: 384 }, n => {
+    const w = n("warp", { strength: 0.016, wscale: 4, evolve: 1, seed: 4 });
+    const form = n("cc_code", { ret: "1", code: "// across the shape: -1 and 1 on its borders. Bell, column, funnel, closed bulb\nfloat y = UV.y;\nfloat bell = 0.18 + 0.28 * (1 - smoothstep(0.04, 0.44, y)) * smoothstep(0, 0.1, Time) * (1 - smoothstep(0.24, 0.38, Time));\nfloat funnel = 0.085 + 0.25 * smoothstep(0.22, 0.84, y);\nfloat bulb = 0.3 * sqrt(saturate(1 - pow((y - 0.55) / 0.27, 2)));\nfloat w = lerp(bell, funnel, smoothstep(0.4, 0.58, Time));\nw = lerp(w, bulb, smoothstep(0.88, 0.98, Time));\nfloat sway = 0.03 * sin(y * 8 - Time * 10) * smoothstep(0.3, 0.45, Time) * (1 - smoothstep(0.6, 0.75, Time));\nreturn clamp((UV.x - 0.5 - sway) / max(w, 0.001), -4, 4);" }, { uv: w });
     const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.8, evolve: 0.5, seed: 12 });
-    const heat = n("cc_code", { ret: "1", code: "// A: noise, B: across. Hot heart that climbs, then wide flat ribbons of dark matter around it\nfloat x = B;\nfloat y = UV.y;\nfloat mid = lerp(0.1, 0.66, smoothstep(0.3, 0.72, Time));\nfloat core = exp(-pow((y - mid) / 0.28, 2));\nfloat v = 0.2 + (1 - x * x) * (0.32 + lerp(0.3, 0.5, Time) * core) + 0.16 * (A - 0.5);\nfloat turn = sin(y * 7.5 + x * x * 1.3 + x * 1.2 + (A - 0.5) * 9 - Time * 7);\nfloat lim = lerp(0.35, -0.3, smoothstep(0, 0.25, Time)) + 1.4 * smoothstep(0.5, 0.82, Time);\nfloat band = smoothstep(lim, lim + 0.12, turn);\nfloat low = smoothstep(0.26, 0.2, y + 0.06 * x * x + (A - 0.5) * 0.2) * smoothstep(0.1, 0.2, Time) * (1 - smoothstep(0.32, 0.45, Time));\nreturn saturate(lerp(v, 0.02 + 0.16 * A, max(band, low)));" }, { a: nz, b: form });
-    const mask = n("cc_code", { ret: "1", code: "return smoothstep(0, lerp(0.1, 0.34, smoothstep(0.4, 0.8, Time)), 1 - abs(A)) * smoothstep(1, lerp(0.6, 0.92, smoothstep(0.3, 0.7, Time)), UV.y) * smoothstep(0.015, 0.05, UV.y - 0.03 * A * A) * (1 - smoothstep(0.93, 1, Time * 1.03));" }, { a: form });
-    n("output", COLOR([[0, "#38097c"], [0.17, "#5614b0"], [0.3, "#9c28ee"], [0.45, "#ff5cd8"], [0.62, "#ffb4a8"], [0.78, "#ffe45c"], [1, "#fffcc0"]], { edge: 0 }), { value: heat, alpha: mask });
+    const band = n("cc_code", { ret: "1", code: "// one wide ribbon rolled around the column, with openings that close toward the sides\nfloat a = asin(clamp(B, -1, 1));\nfloat y = UV.y;\nfloat s = sin(y * 11 + a * 0.75 - 0.9 * cos(a) + (A - 0.5) * 4.5 - Time * 8);\nfloat lim = -0.05 - 0.85 * abs(sin(a * 0.7 + y * 5 + 0.9 + Time * 2));\nlim += 2.2 * smoothstep(0.56, 0.76, Time);\nfloat r = smoothstep(lim, lim + 0.16, s) * smoothstep(0.03, 0.14, Time);\nfloat low = smoothstep(0.4, 0.33, y + 0.05 * B * B - 0.12 * smoothstep(0.1, 0.2, Time) + 0.15 * (A - 0.5)) * smoothstep(0.06, 0.13, Time) * (1 - smoothstep(0.3, 0.42, Time));\nreturn max(r, low);" }, { a: nz, b: form });
+    const heat = n("cc_code", { ret: "1", code: "// A: noise, B: across, C: ribbon. Pale pink light, then coral with a yellow heart\nfloat x = B;\nfloat y = UV.y;\nfloat late = smoothstep(0.5, 0.68, Time);\nfloat r = length(float2(x * 0.8, (y - 0.4) / 0.34));\nfloat start = lerp(0.58, 0.32, smoothstep(0.7, 0.94, Time));\nfloat pour = 0.3 + 0.54 * smoothstep(start, start + 0.36, y + (A - 0.5) * 0.7 + 0.05 * sin(y * 14 + x * 3 - Time * 14));\nfloat2 q = float2((x + 0.15) * 0.3, (y - 0.4) / 0.9);\npour = max(pour, 0.85 * smoothstep(0.075, 0.055, length(q)) * (1 - smoothstep(0.74, 0.84, Time)));\nfloat v = lerp(0.42 + (0.24 + 0.2 * smoothstep(0.12, 0.3, Time)) * exp(-r * r * 1.3) + (A - 0.5) * 0.3, pour, late);\nv *= lerp(1, 0.3, smoothstep(0.55, 0.95, abs(x)));\nreturn saturate(lerp(v, 0.02 + 0.12 * A, C));" }, { a: nz, b: form, c: band });
+    const mask = n("cc_code", { ret: "1", code: "// A: across, B: noise. The bottom leaves the ground ; one almond hole in the bell\nfloat x = A;\nfloat y = UV.y;\nfloat lo = lerp(0, 0.17, smoothstep(0.26, 0.38, Time)) + 0.05 * smoothstep(0.45, 0.7, Time);\nfloat soft = lerp(0.03, 0.15, smoothstep(0.3, 0.6, Time));\nfloat side = smoothstep(0, lerp(0.1, 0.36, smoothstep(0.45, 0.8, Time)), 1 - abs(x));\nfloat foot = smoothstep(lo, lo + soft, y - 0.03 * x - 0.09 * x * x * (1 - smoothstep(0.3, 0.45, Time)) + (B - 0.5) * 0.1 * smoothstep(0.2, 0.4, Time));\nfloat2 q = float2((UV.x - 0.66) / 0.15, (y - 0.12 - 0.1 * (UV.x - 0.66)) / 0.035);\nfloat hole = smoothstep(1.2, 0.8, dot(q, q)) * smoothstep(0.12, 0.18, Time) * (1 - smoothstep(0.26, 0.34, Time));\nreturn side * foot * (1 - hole) * smoothstep(lerp(0.3, 1, smoothstep(0, 0.14, Time)), lerp(0.05, 0.8, smoothstep(0, 0.14, Time)), y) * smoothstep(0, 0.05, Time) * (1 - smoothstep(0.96, 1, Time * 1.03));" }, { a: form, b: nz });
+    n("output", COLOR([[0, "#320050"], [0.15, "#500a7c"], [0.25, "#8e36b0"], [0.38, "#e25cb0"], [0.52, "#f56878"], [0.66, "#ff9c62"], [0.8, "#ffe050"], [1, "#fffcd8"]], { edge: 0 }), { value: heat, alpha: mask });
+  });
+  // the explosion: an arch of ragged orange fire, a hot flame at the feet, a splash of light on the floor
+  flip("novaBurst", "Nova burst (orange arch, hot foot)", "oneshot", { fps: 60, cell: 384 }, n => {
+    const w = n("warp", { strength: 0.07, wscale: 5, evolve: 0.5, seed: 9 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 3, warp: 0.6, evolve: 0.6, seed: 6 });
+    const v = n("cc_code", { ret: "1", code: "// A: noise. A soft shell that opens and tears, a flame at the feet\nfloat x = UV.x - 0.5;\nfloat y = UV.y;\nfloat open = lerp(0.12, 0.34, 1 - pow(1 - Time, 2));\nfloat d = length(float2(x, y * 0.95));\nfloat arch = exp(-pow((d - open) / lerp(0.09, 0.035, Time), 2)) * lerp(0.72, 0.5, Time);\nfloat fill = smoothstep(open + 0.04, open - 0.08, d) * 0.5 * (1 - smoothstep(0.05, 0.35, Time));\nfloat tear = smoothstep(lerp(0.05, 0.5, smoothstep(0.1, 0.6, Time)), lerp(0.4, 0.7, Time), A);\nfloat foot = exp(-pow(x / (0.035 + 0.1 * exp(-y * 16)), 2)) * smoothstep(lerp(0.3, 0.2, Time), 0, y) * 1.25;\nfloat o = max(max(arch, fill) * tear, foot * (0.75 + 0.5 * A));\nreturn saturate(o * smoothstep(0, 0.05, y + 0.04 * A) * (1 - smoothstep(0.6, 1, Time)));" }, { a: nz, uv: w });
+    n("output", COLOR([[0, "#d03c1c"], [0.45, "#ec5a2a"], [0.7, "#fa8a22"], [0.88, "#ffd048"], [1, "#fffa9c"]], { edge: 0 }), { value: v, alpha: remap(n, v, 0.04, 0.6) });
+  });
+  // razor-thin star: a long line across, a shorter one down
+  tex("thinStar", "Thin star (long line across)", n => {
+    const v = n("cc_code", { ret: "1", code: "float2 p = abs(UV - 0.5);\nfloat k = saturate(1 - p.x / 0.49);\nfloat j = saturate(1 - p.y / 0.3);\nfloat h = exp(-p.y / (0.001 + 0.006 * k)) * k * k;\nfloat w = exp(-p.x / (0.001 + 0.006 * j)) * j * j;\nfloat r = length(p);\nreturn saturate(max(h, w) + exp(-r * 45) + 0.03 * exp(-r * 14));" }); n("output", MASK({ edge: 0 }), { value: v });
+  });
+  // matter pushed out of the golden circle: sharp inside, long and soft outside, uneven
+  tex("novaBand", "Nova band (violet, outside of a circle)", n => {
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.6, evolve: 0, seed: 17 }), v = n("cc_code", { ret: "1", code: "// the width changes slowly around the circle\nfloat2 p = UV - 0.5;\nfloat r = length(p);\nfloat a = atan2(p.y, p.x);\nfloat m = 0.5 + 0.25 * sin(a * 2 + 1) + 0.25 * sin(a * 3 + 4);\nfloat w = 0.05 + 0.07 * m;\nreturn saturate(smoothstep(0.335, 0.365, r) * pow(saturate(1 - (r - 0.36) / w), 1.5) * (0.75 + 0.6 * (A - 0.3)));" }, { a: nz });
+    n("output", COLOR([[0, "#50108a"], [1, "#7c28c4"]], { edge: 0 }), { value: nz, alpha: v });
+  });
+  // a low wall of pink light behind the center: a sprite, so that it never hides what stands in the middle
+  tex("pinkWall", "Pink light wall (low, wide card)", n => {
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.4, evolve: 0, seed: 3 }, { uv: n("uv", { tileX: 1, tileY: 3 }) }), v = n("cc_code", { ret: "1", code: "float x = abs(UV.x - 0.5) * 2;\nfloat y = UV.y;\nfloat top = 0.9 - 0.25 * x * x;\nfloat side = smoothstep(1, 0.72, x);\nfloat wall = smoothstep(top, top - 0.55, y) * smoothstep(0.02, 0.3, y);\nfloat hot = exp(-x * x * 24) * smoothstep(0.7, 0.2, y);\nreturn saturate((0.4 + 0.45 * hot + (A - 0.5) * 0.9) * wall * side);" }, { a: nz });
+    n("output", COLOR([[0, "#4a1080"], [0.25, "#7e2a98"], [0.5, "#c85ca4"], [0.75, "#f08cc0"], [1, "#ffdcec"]], { edge: 0 }), { value: v, alpha: remap(n, v, 0.02, 0.5) });
+  });
+  // a stroke of paint: forked ends, smoky inner side (V = 0 is the inner side)
+  tex("tornStroke", "Brush stroke (soft inner side)", n => {
+    const nz = n("noise", { kind: "fbm", freq: 4, oct: 2, evolve: 0, seed: 11 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }), v = n("cc_code", { ret: "1", code: "float y = UV.y + (A - 0.5) * 0.35;\nreturn smoothstep(0.02, 0.5, y) * smoothstep(1.02, 0.94, y);" }, { a: nz });
+    n("output", MASK({ edge: 0 }), { value: v });
+  });
+  // dissolve map for a brush stroke: its inner side goes first, so the stroke gets thinner before it breaks
+  tex("thinOut", "Thin out (dissolve map, from one side)", n => {
+    const nz = n("noise", { kind: "fbm", freq: 5, oct: 2, evolve: 0, seed: 23 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }); n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(UV.y * 0.85 + (A - 0.5) * 0.5 + 0.05);" }, { a: nz }) });
   });
   // violet matter turning on the ground, empty in the middle
   tex("novaWave", "Nova wave (violet matter, from above)", n => {
-    const tw = n("ax_twirl", { rad: 0.55, in_amt: 0.45 }), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 3, warp: 0.7, evolve: 0, seed: 7 }, { uv: tw }), st = n("ax_streak", { dir: "around", count: 9, stretch: 1, speed: 0, wob: 0.4, thin: 0.1, seed: 5 }, { uv: tw }), r = radial(n), out = remap(n, add(n, r, mul(n, nz, 0.25)), 0.16, 0.3), hole = remap(n, add(n, r, mul(n, nz, 0.4)), 0.95, 0.62), a = mul(n, out, hole);
-    n("output", COLOR([[0, "#380c80"], [0.5, "#5e14b4"], [1, "#9030e0"]], { edge: 0 }), { value: add(n, mul(n, nz, 0.6), mul(n, st, 0.4)), alpha: mul(n, a, remap(n, add(n, nz, mul(n, st, 0.5)), 0.2, 0.6, { o0: 0.5 })) });
+    const tw = n("ax_twirl", { rad: 0.55, in_amt: 0.45 }), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 3, warp: 0.7, evolve: 0, seed: 7 }, { uv: tw }), st = n("ax_streak", { dir: "around", count: 9, stretch: 1, speed: 0, wob: 0.4, thin: 0.1, seed: 5 }, { uv: tw }), r = radial(n), out = remap(n, add(n, r, mul(n, nz, 0.16)), 0.18, 0.32), hole = remap(n, add(n, r, mul(n, nz, 0.4)), 0.95, 0.62), a = mul(n, out, hole);
+    n("output", COLOR([[0, "#3a0060"], [0.5, "#560c84"], [1, "#741fae"]], { edge: 0 }), { value: add(n, mul(n, nz, 0.5), mul(n, st, 0.6)), alpha: mul(n, a, remap(n, add(n, nz, mul(n, st, 0.5)), 0.3, 0.6, { o0: 0.55 })) });
   });
-  // a thin golden circle, stronger in three places
-  tex("goldOrbit", "Golden orbit (thin circle, three glints)", n => {
-    const l = ring(n, 0.455, 0.0035, 0.0015), k = n("rr_repeat", { n: 3, rad: 0.455, sc: 1 }), g = n("shape", { shape: "circle", size: 0.0, soft: 0.16 }, { uv: k }), pw = add(n, mul(n, g, 2.4), n("constant", { value: 0.03 })); n("output", MASK({ edge: 0 }), { value: glow(n, mul(n, l, pw), 6, 1.4) });
+  // a thin golden circle, stronger in five places
+  tex("goldOrbit", "Golden orbit (thin circle, five glints)", n => {
+    const l = ring(n, 0.455, 0.0035, 0.0015), k = n("rr_repeat", { n: 5, rad: 0.455, sc: 1 }), g = n("shape", { shape: "circle", size: 0.0, soft: 0.15 }, { uv: k }), pw = add(n, mul(n, g, 2.4), n("constant", { value: 0.03 })); n("output", MASK({ edge: 0 }), { value: glow(n, mul(n, l, pw), 3, 0.5) });
   });
   // threads of gold thrown around the center: tilted arcs, the texture runs along them once
   mesh("goldThreads", "Golden threads (tilted arcs)", n => {
@@ -93,16 +122,27 @@
     const H = (r, a0, a1, p) => move(n, sweep(n, arc(n, r, a0, a1), WIRE, { radius: 1.3 }), p);
     return merge(n, merge(n, H(110, 200, 420, { pitch: 90, yaw: -15, uz: 110, uy: 50 }), H(130, -30, 190, { pitch: 80, yaw: -50, uz: 120, uy: -60 }), H(95, 0, 230, { pitch: 25, uz: 30 }), H(170, 10, 160, { pitch: 60, yaw: 70, uz: 130 })), H(75, 90, 330, { pitch: 90, yaw: 60, uz: 80, uy: 20 }));
   });
-  // broken lines of gold: arcs with very few points
-  mesh("goldShards", "Golden broken lines (angular)", n => {
-    const S = (r, a0, a1, p) => move(n, sweep(n, arc(n, r, a0, a1, { n: 3 }), WIRE, { segs: 3, radius: 2, taperLen: 0.15 }), p);
-    return merge(n, S(180, 40, 190, { pitch: 90, uz: 110 }), S(190, -120, 10, { pitch: 90, yaw: 15, uz: 120 }), S(110, 100, 250, { pitch: 90, yaw: -30, uz: 150, uy: 90 }), S(140, 200, 330, { pitch: 90, yaw: 40, uz: 100, uy: -50 }));
+  // one tall loop that hangs above the ground
+  mesh("goldHalo", "Golden halo (one upright circle)", n => move(n, sweep(n, arc(n, 100, 20, 378), WIRE, { radius: 0.85, shape: "const", segs: 128 }), { pitch: 90 }));
+  const seg = (n, a, b, r, p) => sweep(n, n("mcline", { ux0: a[0], uy0: a[1], uz0: a[2], ux1: b[0], uy1: b[1], uz1: b[2], n: 8 }), WIRE, Object.assign({ radius: r, segs: 6, sides: 4, wStart: 0.1, wEnd: 0.1, taperLen: 0.5 }, p || {}));
+  const all = (n, l) => { while (l.length > 1) { const b = []; for (let i = 0; i < l.length; i += 4) b.push(l.length - i > 1 ? merge(n, ...l.slice(i, i + 4)) : l[i]); l = b; } return l[0]; };
+  // long loops thrown in every direction, and straight strokes that cross at the center
+  mesh("goldLoops", "Golden loops (long arcs, strokes at the center)", n => {
+    const H = (r, a0, a1, p) => move(n, sweep(n, arc(n, r, a0, a1), WIRE, { radius: 2, wStart: 0.1, wEnd: 0.1, taperLen: 0.5 }), p);
+    return merge(n, merge(n, merge(n, H(190, -70, 110, { pitch: 90, uz: 170, uy: 70 }), H(210, 70, 250, { pitch: 90, yaw: 25, uz: 190, uy: -80 }), H(150, 180, 380, { pitch: 80, yaw: -35, uz: 150, uy: 110 }), H(140, 0, 200, { pitch: 100, yaw: 40, uz: 140, uy: -120 })), H(260, -60, 60, { pitch: 70, yaw: 15, uz: 160 })), H(170, 30, 210, { pitch: 20, roll: 25, uz: 60 }), H(110, 160, 400, { pitch: 75, yaw: 70, uz: 110 }), all(n, [[[0, -70, 10], [20, 90, 80]], [[10, 80, 5], [0, -95, 50]], [[0, -30, 0], [0, 50, 140]], [[-30, -90, 35], [0, 70, 15]]].map(([a, b]) => seg(n, a, b, 1.6))));
   });
-  // wide crescents of violet matter that fly away in a circle
-  mesh("novaCrescents", "Crescents (wide arcs, thin ends)", n => {
-    const C = (r, a0, a1, w, p) => move(n, sweep(n, arc(n, r, a0, a1), { profile: "ribbon", align: "center", facing: "fixed", up: "Z", double: true }, { width: w, segs: 60, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.46 }), p);
-    return merge(n, C(200, 5, 125, 36, { pitch: 90, uz: 80 }), C(205, 240, 350, 28, { pitch: 90, uz: 80 }), C(165, -60, 70, 14, { pitch: 90, yaw: 35, uz: 60 }), C(190, 120, 235, 20, { uz: 8 }));
+  // lightning between bright nodes: spikes on each node, hairlines from one to the next
+  mesh("goldShards", "Golden lightning (nodes and hairlines)", n => {
+    const N = [[0, -215, 120], [0, -95, 150], [10, 45, 215], [0, 150, 170], [0, 235, 95], [-150, 60, 6], [0, -170, 10]], l = [];
+    const mix = (p, q, k) => p.map((v, j) => v + (q[j] - v) * k), L = [0.6, 0.3, 0.42, 0.66, 0.26, 0.3, 0.5];
+    N.forEach((p, i) => { const q = N[(i + 1) % 7], o = N[(i + 6) % 7], a = i * 1.9 + 0.4; l.push(seg(n, p, mix(p, q, L[i] * 0.8), 1.8, { wStart: 1, wEnd: 0 }), seg(n, p, mix(p, o, L[(i + 3) % 7] * 0.7), 1.8, { wStart: 1, wEnd: 0 }), seg(n, p, [p[0], p[1] + 38 * Math.cos(a), p[2] + 38 * Math.sin(a)], 2.2, { wStart: 1, wEnd: 0 })); if (i === 1 || i === 4) l.push(seg(n, p, q, 0.5, { shape: "const" })); });
+    return all(n, l);
   });
+  // a half circle of violet strokes standing on the floor, one drawn line on the ground in front
+  const PAINT = { profile: "ribbon", align: "center", facing: "fixed", up: "Z", double: true, segs: 64, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5 };
+  mesh("novaCrescents", "Crescents (half circle of strokes)", n => { const C = (r, a0, a1, w, p) => move(n, sweep(n, arc(n, r, a0, a1), PAINT, { width: w }), p); return merge(n, C(100, -96, 18, 26, { pitch: 90 }), C(103, -4, 48, 13, { pitch: 90 }), C(98, -97, -60, 16, { pitch: 90 })); });
+  mesh("novaArcRight", "Crescent, right side", n => move(n, sweep(n, arc(n, 100, 12, 97), PAINT, { width: 25 }), { pitch: 90 }));
+  mesh("novaShards", "Shards (inner half circle, line on the floor)", n => { const C = (r, a0, a1, w, p) => move(n, sweep(n, arc(n, r, a0, a1), PAINT, { width: w }), p); return merge(n, merge(n, C(72, 42, 94, 26, { pitch: 90, yaw: 20 }), C(66, 8, 52, 18, { pitch: 90, yaw: 20 }), C(71, -34, 14, 14, { pitch: 90, yaw: 20 }), C(73, -94, -34, 28, { pitch: 90, yaw: 20 })), C(80, 125, 186, 26, { uz: 1 }), C(76, 170, 240, 22, { uz: 1 })); });
 
   // a stroke of light, round head and long thin tail, for a mesh with "Sweep once along U"
   tex("threadSweep", "Thread sweep (head, long tail)", n => { const sp = n("split", {}, { uv: n("uv") }); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, [sp, "x"], 0, 0.45, { curve: "smooth" }), remap(n, [sp, "x"], 1, 0.95)) }); });
@@ -146,26 +186,31 @@
       { name: "Pool", tex: "acidPool", delay: 0.13, life: 4, size: 780, s0: 0.05, s1: 1, ease: "pop", pz: 2, align: "ground", sub: "fps", blend: "alpha", bright: 1.05, fout: 0 },
       { name: "Pool, drying", tex: "acidPoolEnd", delay: 4.13, life: 0.66, size: 780, s0: 1, s1: 1, pz: 2, align: "ground", blend: "alpha", bright: 1.05, fout: 0.1 },
       { name: "Green light", tex: "tex:softGlow", delay: 0.1, life: 4.4, size: 800, pz: 1, align: "ground", bright: 0.35, c0: "#4af02a", c1: "#2cc83a", fin: 0.08, fout: 0.2 } ] },
-    novapulse: { name: "Nova pulse", dur: 2.2, cam: { yaw: 0, pitch: -13, dist: 1000, tz: 170 }, layers: [
-      { name: "Burst, stars", tex: "tex:starGlint", delay: 1.32, count: 26, life: 0.42, lifeVar: 0.4, size: 95, sizeVar: 0.6, s0: 1, s1: 0.4, pz: 120, shape: "sphere", radius: 190, vel: "radial", speed: 380, speedVar: 0.5, drag: 3, bright: 2.4, c0: "#ffd040", c1: "#ff8a1e", fout: 0.4 },
-      { name: "Burst, broken lines", mesh: "mesh:goldShards", tex: "tex:plainLight", delay: 1.32, life: 0.26, mscale: 1.5, s0: 0.85, s1: 1.2, bright: 2.2, c0: "#ffe03a", c1: "#ffb02a", fout: 0.5 },
-      { name: "Burst, white heart", tex: "tex:softGlow", delay: 1.31, life: 0.2, size: 520, s0: 0.8, s1: 1.2, pz: 60, bright: 4, c0: "#fff08a", c1: "#ff8a2a", fout: 0.7 },
-      { name: "Burst, fire", tex: "tex:toonPuff", delay: 1.32, count: 16, life: 0.2, lifeVar: 0.15, size: 150, sizeVar: 0.4, s0: 0.5, s1: 1.4, pz: 50, shape: "sphere", radius: 40, vel: "radial", speed: 620, speedVar: 0.5, drag: 4, rotRand: true, bright: 1.1, c0: "#ffc02a", c1: "#ff7a1e", fout: 0.8 },
-      { name: "Violet crescents", mesh: "mesh:novaCrescents", tex: "tex:plainLight", dis: "tex:dissolveWisps", delay: 1.36, life: 0.46, mscale: 1.7, s0: 0.8, s1: 1.12, blend: "alpha", bright: 1.1, c0: "#7a2cff", c1: "#e45ad0", d0: 0, d1: 0.9, dfrom: 0.45, dsoft: 0.1, dtail: 0, dtu: 2, fin: 0.04, fout: 0.25 },
-      { name: "Pink crescents", mesh: "mesh:novaCrescents", tex: "tex:plainLight", dis: "tex:dissolveWisps", delay: 1.38, life: 0.4, mscale: 1.2, yaw: 25, s0: 0.8, s1: 1.12, blend: "alpha", bright: 1.1, c0: "#d050e0", c1: "#ff7a90", d0: 0, d1: 0.9, dfrom: 0.45, dsoft: 0.1, dtail: 0, dtu: 2, fin: 0.04, fout: 0.25 },
-      { name: "Star", tex: "tex:starGlint", delay: 0.62, life: 0.78, size: 640, s0: 0.5, s1: 1, pz: 390, bright: 1.6, c0: "#ff9a3a", c1: "#ff6a1e", fin: 0.15, fout: 0.25 },
-      { name: "Small stars", tex: "tex:starGlint", delay: 0.6, count: 4, life: 0.7, lifeVar: 0.2, size: 100, sizeVar: 0.5, pz: 300, shape: "sphere", radius: 90, vel: "cone", cone: 40, speed: 60, bright: 1.8, c0: "#ffa04a", c1: "#ff6a1e", fin: 0.2, fout: 0.3 },
-      { name: "Threads", mesh: "mesh:goldThreads", tex: "tex:threadSweep", delay: 0.1, life: 1.1, mscale: 1.35, s0: 0.75, s1: 1.15, sweep: true, tileU: 0.4, spin: 160, bright: 2.4, c0: "#ffd87a", c1: "#ff9a3a", fout: 0.1 },
-      { name: "Hoops", mesh: "mesh:goldHoops", tex: "tex:threadSweep", delay: 0.16, life: 1.12, mscale: 1.3, s0: 0.85, s1: 1.05, tileU: 1, panU: -0.8, spin: 40, bright: 1.8, c0: "#ffc070", c1: "#ff9a4a", fin: 0.06, fout: 0.15 },
-      { name: "Knot", mesh: "mesh:goldKnot", tex: "tex:threadSweep", delay: 0.12, life: 0.62, mscale: 1.3, s0: 0.8, s1: 1.1, tileU: 1, panU: -1.6, spin: -60, bright: 2, c0: "#ffd87a", c1: "#ff8a3a", fin: 0.06, fout: 0.4 },
-      { name: "Pillar", tex: "novaPillar", delay: 0.48, life: 0.86, size: 600, stretch: 1.1, s0: 1, s1: 1, bottom: true, pz: 4, blend: "alpha", bright: 0.95, fin: 0.06, fout: 0.1 },
-      { name: "Halo of the pillar", tex: "tex:softGlow", delay: 0.5, life: 0.85, size: 760, pz: 230, bright: 0.4, c0: "#ff5ad8", c1: "#ff8a3a", fin: 0.2, fout: 0.4 },
-      { name: "Motes", tex: "tex:softGlow", delay: 0.1, count: 34, life: 1.1, lifeVar: 0.4, size: 11, sizeVar: 0.5, s1: 0.4, ease: "lin", pz: 190, shape: "sphere", radius: 260, vel: "cone", cone: 40, speed: 70, turb: 16, bright: 7, c0: "#ffb04a", c1: "#ff5a1e", fin: 0.15, fout: 0.4 },
-      { name: "Violet dome", mesh: "mesh:smokeDome", tex: "tex:domeVeils", delay: 0.06, life: 0.75, mscale: 3.4, s0: 0.2, s1: 1, tileU: 2, panU: 0.6, rim: true, rpow: 2.4, rmin: 0.03, cr: "#7a2cff", c0: "#5a14d8", c1: "#5a14d8", bright: 0.7, alpha: 0.6, fin: 0.1, fout: 0.45 },
-      { name: "Golden circle", tex: "tex:goldOrbit", delay: 0.12, life: 1.3, size: 800, s0: 0.35, s1: 1.25, pz: 6, align: "ground", spin: 60, bright: 4, c0: "#ffc86a", c1: "#ff8a4a", fin: 0.1, fout: 0.25 },
-      { name: "Violet wave", tex: "tex:novaWave", delay: 0.05, life: 1.4, size: 800, s0: 0.25, s1: 2, pz: 4, align: "ground", spin: 40, blend: "alpha", bright: 1, fin: 0.06, fout: 0.35 },
-      { name: "Violet matter", tex: "tex:novaWave", delay: 0.08, life: 0.62, size: 760, rot: 120, s0: 0.2, s1: 1, pz: 3, align: "ground", spin: -70, blend: "alpha", bright: 0.8, fin: 0.1, fout: 0.45 },
-      { name: "Hot floor", tex: "tex:softGlow", delay: 0.3, life: 1.2, size: 560, pz: 2, align: "ground", bright: 1.5, c0: "#ff7a3a", c1: "#ff5a1a", fin: 0.3, fout: 0.3 } ] },
+    novapulse: { name: "Nova pulse", dur: 1.7, cam: { yaw: 0, pitch: -9, dist: 1150, tz: 170 }, layers: [
+      { name: "Star", tex: "tex:thinStar", delay: 0.38, life: 0.62, size: 520, s0: 0.7, s1: 1, ease: "pop", pz: 215, vel: "cone", cone: 0, speed: 760, speedVar: 0, drag: 4, bright: 2.4, c0: "#ffd08a", c1: "#d8803a", fin: 0.05, fout: 0.08 },
+      { name: "Small stars", tex: "tex:thinStar", delay: 0.68, count: 3, life: 0.32, lifeVar: 0.1, size: 260, sizeVar: 0.4, s0: 0.6, s1: 1, ease: "pop", pz: 350, shape: "sphere", radius: 110, bright: 2.6, c0: "#ffc46a", c1: "#ff9a4a", fin: 0.1, fout: 0.15 },
+      { name: "Burst, stars", tex: "tex:thinStar", delay: 1.03, count: 40, life: 0.24, lifeVar: 0.45, size: 150, sizeVar: 0.7, s0: 1, s1: 0.5, pz: 140, shape: "sphere", radius: 300, vel: "radial", speed: 160, speedVar: 0.6, drag: 5, bright: 4, c0: "#ffd45a", c1: "#ffa03a", fout: 0.4 },
+      { name: "Burst, lightning", mesh: "mesh:goldShards", tex: "tex:plainLight", delay: 1.03, life: 0.17, mscale: 1.6, s0: 0.92, s1: 1.15, bright: 1.3, c0: "#ffe030", c1: "#ffc02a", fout: 0.45 },
+      { name: "Burst, arch of fire", tex: "novaBurst", delay: 1.03, life: 0.15, size: 780, s0: 1, s1: 1, bottom: true, pz: 0, blend: "alpha", bright: 1.4, fout: 0.2 },
+      { name: "Burst, sheet on the floor", tex: "tex:softGlow", delay: 1.03, life: 0.16, size: 560, s0: 0.7, s1: 1.2, pz: 5, align: "ground", bright: 2.6, c0: "#ffb040", c1: "#f0561e", fout: 0.6 },
+      { name: "Burst, puffs", tex: "tex:softGlow", delay: 1.045, count: 5, life: 0.17, lifeVar: 0.1, size: 230, sizeVar: 0.35, s0: 0.6, s1: 1.1, pz: 120, shape: "sphere", radius: 170, vel: "radial", speed: 1300, speedVar: 0.4, drag: 6, bright: 2.2, c0: "#ff8a2a", c1: "#f0561e", fout: 0.6 },
+      { name: "Violet crescents", mesh: "mesh:novaCrescents", tex: "tex:tornStroke", dis: "tex:thinOut", delay: 1.06, life: 0.46, mscale: 4.4, s0: 0.6, s1: 1.02, blend: "alpha", bright: 1.15, c0: "#7420ff", c1: "#ff6a50", d0: 0, d1: 0.92, dfrom: 0.25, dsoft: 0.12, dtail: 0, fin: 0.02, fout: 0.3 },
+      { name: "Right crescent", mesh: "mesh:novaArcRight", tex: "tex:tornStroke", dis: "tex:thinOut", delay: 1.06, life: 0.25, mscale: 4.4, s0: 0.6, s1: 0.98, blend: "alpha", bright: 1.15, c0: "#8c2cff", c1: "#9a40e0", d0: 0, d1: 0.8, dfrom: 0.3, dsoft: 0.3, dtail: 0, fin: 0.02, fout: 0.5 },
+      { name: "Coral shards", mesh: "mesh:novaShards", tex: "tex:tornStroke", dis: "tex:thinOut", delay: 1.1, life: 0.13, mscale: 4, s0: 0.75, s1: 1.05, blend: "alpha", bright: 1.05, alpha: 0.75, c0: "#f07cb0", c1: "#e8707a", d0: 0.1, d1: 0.8, dfrom: 0.3, dsoft: 0.3, dtail: 0, fin: 0.05, fout: 0.3 },
+      { name: "Loops", mesh: "mesh:goldLoops", tex: "tex:plainLight", delay: 0.12, life: 0.44, mscale: 1.35, s0: 0.6, s1: 1.1, spin: 90, bright: 1.9, c0: "#ffd89a", c1: "#ff9a4a", fin: 0.12, fout: 0.3 },
+      { name: "Halo of gold", mesh: "mesh:goldHalo", tex: "tex:trail", delay: 0.42, life: 0.58, mscale: 2.8, s0: 0.96, s1: 1, pz: 390, tileU: 1, panU: 0.5, bright: 1.4, c0: "#ffd89a", c1: "#ffa04a", fin: 0.1, fout: 0.15 },
+      { name: "Pillar", tex: "novaPillar", delay: 0.41, life: 0.62, size: 690, s0: 1, s1: 1, bottom: true, pz: 0, blend: "alpha", bright: 1, fin: 0, fout: 0 },
+      { name: "White glow", tex: "tex:softGlow", delay: 0.3, life: 0.26, size: 760, stretch: 0.45, pz: 90, bright: 2.2, c0: "#ff8ad0", c1: "#ffd8f0", fin: 0.55, fout: 0.35 },
+      { name: "Motes", tex: "tex:softGlow", count: 30, life: 0.8, lifeVar: 0.35, size: 13, sizeVar: 0.5, s1: 0.4, ease: "lin", pz: 210, shape: "sphere", radius: 330, vel: "cone", cone: 40, speed: 70, turb: 16, bright: 6, c0: "#ffa04a", c1: "#ff5a1e", fin: 0.1, fout: 0.4 },
+      { name: "Pink wall", tex: "tex:pinkWall", delay: 0, life: 0.5, size: 680, stretch: 0.28, s0: 0.9, s1: 1.05, ease: "pop", bottom: true, pz: 34, blend: "alpha", bright: 1, alpha: 0.7, fin: 0.06, fout: 0.2 },
+      { name: "Violet haze inside", tex: "tex:softGlow", delay: 1.05, life: 0.32, size: 800, pz: 130, blend: "alpha", alpha: 0.75, c0: "#3a0a5a", c1: "#2c0850", fin: 0.15, fout: 0.55 },
+      { name: "Violet smoke", tex: "tex:softGlow", delay: 1.12, count: 9, life: 0.28, lifeVar: 0.2, size: 560, sizeVar: 0.25, s0: 0.8, s1: 1.2, pz: 90, shape: "ring", radius: 280, vel: "cone", cone: 30, speed: 200, blend: "alpha", alpha: 0.28, c0: "#6a28b0", c1: "#4a1486", fin: 0.3, fout: 0.5 },
+      { name: "Low wisps", tex: "tex:softGlow", delay: 0.45, count: 16, life: 0.55, lifeVar: 0.05, size: 420, sizeVar: 0.25, stretch: 0.6, s0: 0.9, s1: 1.15, pz: 40, shape: "ring", radius: 470, blend: "alpha", alpha: 0.28, c0: "#7b23bf", c1: "#5a14a0", fin: 0.3, fout: 0.15 },
+      { name: "Dark foot of the bell", tex: "tex:softGlow", delay: 0.47, life: 0.17, size: 800, s0: 0.9, s1: 1, pz: 7, align: "ground", blend: "alpha", c0: "#4a0878", c1: "#4a0878", fin: 0.25, fout: 0.4 },
+      { name: "Golden circle", tex: "tex:goldOrbit", delay: 0.12, life: 0.89, size: 800, s0: 0.7, s1: 1.18, ease: "pop", pz: 6, align: "ground", spin: 70, bright: 2.6, c0: "#ffd8a0", c1: "#ff9a6a", fin: 0.08, fout: 0.08 },
+      { name: "Hot floor", tex: "tex:softGlow", delay: 0.1, life: 0.93, size: 780, stretch: 1, s0: 0.5, s1: 1, ease: "pop", pz: 8, align: "ground", bright: 0.95, c0: "#ff9a5a", c1: "#ff8a4a", fin: 0.2, fout: 0.05 },
+      { name: "Violet band", tex: "tex:novaBand", delay: 0.4, life: 0.62, size: 800, s0: 1.48, s1: 1.56, ease: "lin", pz: 3, align: "ground", spin: 30, blend: "alpha", alpha: 0.75, fin: 0.2, fout: 0.06 },
+      { name: "Violet wave", tex: "tex:novaWave", life: 0.56, size: 800, s0: 0.48, s1: 1.22, pz: 3, align: "ground", spin: 120, blend: "alpha", bright: 0.85, fin: 0.02, fout: 0.35 } ] },
     skylaser: { name: "Sky laser", dur: 5, cam: { yaw: 0, pitch: -7, dist: 1150, tz: 190 }, layers: [
       { name: "Aiming beams", mesh: "mesh:aimBeams", tex: "tex:plainLight", life: 1.25, mscale: 3.1, s0: 0.12, s1: 1, spin: 60, bright: 3.4, c0: "#ff9a4a", c1: "#ff7a2a", fin: 0.05, fout: 0.12 },
       { name: "Aiming circle", tex: "tex:thinRing", life: 1.45, size: 690, s0: 0.12, s1: 1, pz: 3, align: "ground", bright: 1.6, c0: "#ff8a3a", c1: "#ff5a1e", fin: 0.05, fout: 0.1 },

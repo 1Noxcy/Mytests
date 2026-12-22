@@ -4,7 +4,17 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 129** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 130** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v130 : Nova pulse refait et jugé à l'aveugle (22 décembre 2026)
+
+- **Nova pulse** est entièrement refait, avec une nouvelle méthode : le clip est mesuré image par image, un regard neuf critique la version, l'effet est refait, puis des juges qui n'ont pas fait le travail comparent l'ancienne et la nouvelle version au clip sans savoir laquelle est laquelle. La nouvelle version a gagné 3 votes sur 3.
+- **Ce qui change** : l'explosion arrive au bon moment (elle avait environ 0,3 s de retard), le faux dôme violet a disparu, la vague violette s'ouvre et laisse le sol libre, le pilier passe d'une jupe sombre à un ruban puis à un entonnoir suspendu, et les croissants violets virent au corail en s'amincissant.
+- **Ajoutés** : le flipbook `Nova burst`, cinq textures (`Thin star`, `Nova band`, `Pink light wall`, `Brush stroke`, `Thin out`) et quatre meshes (`Golden halo`, `Golden loops`, `Crescent, right side`, `Shards`), tous modifiables par **Edit its graph**.
+- **Ce qui reste plus faible que le clip** : le pilier est plus simple et plus étroit, sans replis ni bord violet foncé ; l'explosion manque de boules de feu autour ; les éclairs jaunes restent un peu géométriques. Les croissants et les éclairs sont plats, donc très fins vus de côté. La main d'Astra n'est pas refaite et la lumière n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 76 flipbooks, 103 textures, 73 meshes et 190 types de nœuds compilent ; `Nova pulse` s'exporte et son script passe sur un faux module `unreal` (16 matériaux, 24 calques).
+- **Pas encore testé dans Unreal.** L'exe Windows 1.41.0 est construit mais pas lancé ici.
 
 ## Nouveautés v129 : Snake bite et Nova pulse plus proches de leur clip (22 décembre 2026)
 
