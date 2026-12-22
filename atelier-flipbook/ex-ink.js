@@ -1,10 +1,10 @@
-/* VFX All-in-One · ex-ink.js (v117, v118) — ready-made ink examples and the pages of the ink nodes in the Nodes guide.
+/* VFX All-in-One · ex-ink.js (v117, v118, v121) — ready-made ink examples and the pages of the ink nodes in the Nodes guide.
  * Ink is black: its Output is Color + alpha, for a Translucent material (Additive cannot darken). */
 (function () {
   "use strict";
   const AF = window.AF = window.AF || {}, FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
   if (!AF.presetGraph) return;
-  const INK = [[0, "#2c3350"], [0.35, "#151929"], [1, "#040408"]];
+  const INK = [[0, "#040408"], [1, "#040408"]];   // v121: the same black up to the transparent edge. A lighter start draws a pale rim around the ink on a dark background
   const OUT = more => Object.assign({ lo: 0.015, hi: 0.95, gamma: 1, edge: 0.03, alphaMode: "color", ramp: INK }, more || {});
   const S84 = { cols: 8, rows: 4, cell: 256, fps: 30, quality: 2 };
   const flip = (key, name, mode, more, fn) => { FP[key] = AF.presetGraph(key, Object.assign({ name, mode }, S84, more), fn); };
@@ -80,7 +80,7 @@
       { name: "Stain on the ground", tex: "tex:inkStain", life: 1.25, size: 210, s0: 0.85, s1: 1, px: -110, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.04, fout: 0.35 } ] }
   };
   Object.assign(AF.nodeGuide = AF.nodeGuide || {}, {
-    ik_smoke: "The ink dash of a ninja: Form Dash, Draw time 0.3, Curl 0.4, Stretch 2.6, in a One-shot flipbook on a sprite placed behind the character. Life = Flows forever gives the trail that follows a projectile. Plug a rune or a slash into Shape and it dissolves into smoke. For wisps picked at random by each particle, choose Random atlas: every cell gets its own Seed (example Ink wisps atlas 4×4). Pack Body and Threads in two channels to color them separately in Unreal. Translucent material, never Additive: black ink would be invisible.",
+    ik_smoke: "The ink dash of a ninja: Form Dash, Draw time 0.3, Curl 0.4, Stretch 2.6, in a One-shot flipbook on a sprite placed behind the character. Life = Flows forever gives the trail that follows a projectile. Plug a rune or a slash into Shape and it dissolves into smoke. For wisps picked at random by each particle, choose Random atlas: every cell gets its own Seed (example Ink wisps atlas 4×4). Pack Body and Threads in two channels to color them separately in Unreal. Translucent material, never Additive: black ink would be invisible. The color of the ink is the ramp of the Output: keep its first color as dark as the last one, or a pale rim shows on a dark background.",
     ik_splat: "Stains for an ink style: a 2×2 Random atlas so every hit is different, a decal on the ground, a stain that runs down a wall (Drips). With Size 0 only the drops are left: put them in front of a dash, with Throw 1.",
     ik_brush: "An ink slash: Bend 150, Drawing = Draws itself. The finished stroke at 1024 px is a texture for a slash mesh (Sweep once along U in the Effect space). Bend 335 draws an ensō circle for a magic seal.",
     ik_bleed: "Text, a rune or a stroke drunk by wet paper: put it just before the Output. Over the life, the halo grows: a title card, a map, a seal being printed."
