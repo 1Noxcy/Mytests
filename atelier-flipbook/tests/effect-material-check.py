@@ -35,8 +35,9 @@ class StaticMesh(Obj): pass
 class Material(Obj): pass
 class MaterialInstanceConstant(Obj): pass
 u.Texture2D, u.Material, u.MaterialInstanceConstant = Texture2D, Material, MaterialInstanceConstant
-u.StaticMesh = StaticMesh; u.StaticMeshEditorSubsystem = "sm"; nanite_off = set()
-u.get_editor_subsystem = lambda c: types.SimpleNamespace(set_nanite_settings=lambda mesh, n, apply: nanite_off.add(mesh) if n.p["enabled"] is False else None)
+u.StaticMesh = StaticMesh; u.StaticMeshEditorSubsystem = "sm"; nanite_off = set(); normals_kept = set()
+u.get_editor_subsystem = lambda c: types.SimpleNamespace(set_nanite_settings=lambda mesh, n, apply: nanite_off.add(mesh) if n.p["enabled"] is False else None,
+    get_lod_build_settings=lambda mesh, lod: Obj(), set_lod_build_settings=lambda mesh, lod, s: normals_kept.add(mesh) if lod == 0 and s.p.get("recompute_normals") is False else None)
 u.MaterialFactoryNew = u.MaterialInstanceConstantFactoryNew = lambda: None
 class Task(Obj): pass
 u.AssetImportTask = Task
@@ -104,6 +105,7 @@ for m in mats:
     cr = [(seg[i], seg[j]) for i, j in itertools.combinations(range(len(seg)), 2) if cross(seg[i], seg[j])]
     check(not cr, m.name + f": {len(cr)} crossing wires {cr}")
 check(len(nanite_off) == len([a for a in assets.values() if isinstance(a, StaticMesh)]), "Nanite off on every mesh")
+check(normals_kept == nanite_off, "Recompute Normals off on every mesh")
 check(not warnings, "no warning from the script: " + " | ".join(warnings))
 print(f"{os.path.basename(zp)}: {len(files)} files, {len(mats)} materials, {txt.count('EMITTER  ')} emitters, {len(fails)} problem(s)")
 sys.exit(1 if fails else 0)

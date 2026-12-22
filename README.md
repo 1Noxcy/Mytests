@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 125** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 126** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v126 : dix effets inspirés de League of Legends (22 décembre 2026)
+
+- **Dix nouveaux effets** dans **Ready-made** (30 en tout), d'après des clips vus sur gamevfxdb.com : `Prism laser` (Lux), `Sunburst` (Leona), `Giant sword` (Garen), `Spinning axe` (Darius), `Moon strike` (Diana), `Black hole` et `Falling star` (Aurelion Sol), `Great wave` (Nami), `Ice arrow` (Ashe), `Cursed ground` (Morgana). Ce sont des versions simplifiées : formes, rythme et couleurs. Tout est refait avec les nœuds de l'outil, aucune image du site ni du jeu n'est reprise.
+- **15 textures** (anneaux, soleil, sol en hexagones, galaxie, épée de lumière, vague, laser…) et **5 meshes** (`Spinning blade`, `Laser cards`, `Laser aim line`, `Great wave`, `Ice arrow`) ajoutés à la Library.
+- **Case Unreal look**, dans la vue Effect, à côté de **Bloom** : halo plus faible et tons moyens plus sombres, pour se rapprocher de ce que montre Unreal. Réglée à l'œil sur des captures d'UE 5.8.4. Elle ne change que la vue, pas l'export.
+- **Notice Niagara corrigée** après l'essai de la v125 dans UE 5.8.4 :
+  - le manche de la torche et les bûches n'apparaissaient qu'au bout de 2 s : les calques en boucle de quelques particules passent de **Spawn Rate** à **Spawn Burst Instantaneous**, et un mesh permanent vit 0,1 s de plus que la boucle ;
+  - un **seul** module **Dynamic Material Parameters** suffit : **Write Parameter Index 1** sur `Float`, puis **Index 1 Param 1** pour le dissolve ;
+  - `Scale : Z × 0` n'existe pas dans **Add Velocity** : c'est un **Set Parameters** sur `Particles.Velocity`, juste après.
+- **Script d'import** : il décoche **Recompute Normals** (LOD 0), qui lissait les facettes des rochers et des cristaux.
+
+- Vérifié dans Chromium : 68 flipbooks, 81 textures, 57 meshes et 189 types de nœuds compilent ; les 30 effets s'exportent et leurs scripts passent sur un faux module `unreal`, sans fils croisés ; VFX Check ne signale rien sur les 15 textures ajoutées. `effect-material-check.py` contrôle aussi que **Recompute Normals** est décoché.
+- **Pas encore testé dans Unreal** : les dix nouveaux effets, le script qui décoche **Recompute Normals**, et la notice corrigée relue en entier. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.37.0, construit mais pas lancé ici.
 
 ## Nouveautés v125 : des effets bien plus beaux (22 décembre 2026)
 
