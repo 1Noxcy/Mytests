@@ -1,4 +1,4 @@
-/* VFX All-in-One · fx-ink.js (v117) — ink.
+/* VFX All-in-One · fx-ink.js (v117, v118: Soft end) — ink.
  *   Ink Smoke (ik_smoke): ink that behaves like thin smoke. Threads of ink are carried by a swirling flow: a dash, a burst, a ring, or any shape plugged in.
  *   Ink Splat (ik_splat): an ink stain: lobes, needles, drops, drips, paper edge.
  *   Brush Stroke (ik_brush): one stroke of a sumi-e brush, wet at the start and dry at the end, that draws itself.
@@ -24,12 +24,16 @@ vec4 ik_curl(sampler2D s, vec2 uv, float curls){ float e=1./float(textureSize(s,
   return vec4(y.x,-x.x,y.y,-x.y)/(2.*e*f)*vec4(1.,1.,0.5,0.5); }
 /* goes back up the flow: where was the ink that is now at uv? */
 /* st = the swirls are st times longer along the angle (M = turn to it) */
-vec2 ik_back(sampler2D v, vec2 uv, vec2 off, float amp, mat2 M, float st){ vec2 q=M*(uv-0.5); if(amp<=0.) return uv; for(int i=0;i<16;i++){ vec4 c=fxS(v,q/vec2(st,1.)+0.5+off,1.); q-=(c.xy+c.zw)*vec2(1.,1./st)*amp*0.0625; } return q*M+0.5; }
+vec2 ik_back(sampler2D v, vec2 uv, vec2 off, float amp, mat2 M, float st, float small){ vec2 q=M*(uv-0.5); if(amp<=0.) return uv; for(int i=0;i<16;i++){ vec4 c=fxS(v,q/vec2(st,1.)+0.5+off,1.); q-=(c.xy+c.zw*small)*vec2(1.,1./st)*amp*0.0625; } return q*M+0.5; }
 /* threads: x = body with soft streaks, y = thin lines. p = along, across */
-vec2 ik_thread(sampler2D n, vec2 p, float sharp){ float a=fxS(n,p,1.).b, b=fxS(n,p*2.+vec2(0.31,0.17),1.).a, c=fxS(n,p*vec2(1.,3.)+vec2(0.7,0.4),1.).b;
-  vec3 g=vec3(a,b,c), w=fwidth(g)*sharp, l3=pow(max(1.-abs(g*2.-1.)*1.6,0.),vec3(sharp))/(1.+w*w*4.);   // a thread thinner than a pixel fades instead of breaking into dots
-  float l=dot(l3,vec3(1.,0.7,0.45));
+/* calm (0..1) = old ink: only the big threads are left, wide and soft */
+vec2 ik_thread(sampler2D n, vec2 p, float sharp, float calm){ sharp=mix(sharp,min(sharp,2.5),calm); float a=fxS(n,p,1.).b, b=fxS(n,p*2.+vec2(0.31,0.17),1.).a, c=fxS(n,p*vec2(1.,3.)+vec2(0.7,0.4),1.).b;
+  vec3 g=vec3(a,b,c), w=fwidth(g)*sharp, l3=pow(max(1.-abs(g*2.-1.)*1.6,0.),vec3(sharp))/(1.+w*w*10.);   // a thread thinner than a pixel fades instead of breaking into dots
+  float l=dot(l3,vec3(1.,0.7,0.45)*mix(vec3(1.),vec3(1.1,0.35,0.),calm));
   return vec2(smoothstep(0.25,0.8,a*0.6+b*0.4), l); }
+/* old ink spreads: a disc blur whose radius follows the age (a), in uv. 2 rings, 16 reads */
+vec4 ik_melt(sampler2D s, vec2 uv, float rad){ vec4 c=fxS(s,uv,0.); float r=rad*c.a, e=1./float(textureSize(s,0).x); if(r<e*0.5) return c; vec4 o=c*1.5; float n=1.5;
+  for(int i=0;i<16;i++){ float a=2.3999632*float(i)+0.5, k=sqrt((float(i)+0.5)/16.); vec4 v=fxS(s,uv+vec2(cos(a),sin(a))*r*k,0.); float w=1.-0.6*k; o+=v*w; n+=w; } o/=n; o.a=c.a; return o; }
 float ik_smin(float a, float b, float k){ float h=max(k-abs(a-b),0.)/max(k,1e-5); return min(a,b)-h*h*k*0.25; }
 /* scattered drops: 3 sizes of cells, one drop at most per cell. amt = quantity, reach = how far, el = how long, V = direction (unit vector * amount). Distance in uv */
 float ik_drops(vec2 p, float reach, float size, float amt, float el, vec2 V, float seed){ float d=1.; float ce=0.13*size;
@@ -60,6 +64,7 @@ float ik_paper(vec2 uv, float s){ return ik_gn(uv*14.,14.,s)+0.7*ik_gn(uv*vec2(3
           R("spread", "Spread", 0, 4, 0.01, 1.2, "How much the ink widens as it gets old."), R("dx", "Drift X", -1, 1, 0.01, 0, "The old ink slides right (positive) or left, like wind."), R("dy", "Drift Y", -1, 1, 0.01, 0, "The old ink rises (positive) or sinks."),
           G("Ink"),
           R("threads", "Threads", 1, 40, 1, 12, "How many threads the ink is made of."), R("sharp", "Fineness", 1, 16, 0.1, 6, "Low = soft folds of smoke, high = hair-thin threads."), R("wispy", "Wispy", 0, 1, 0.01, 0.7, "0 = full, soft smoke. 1 = the ink opens into separate threads as it gets old."), R("dens", "Density", 0.1, 8, 0.05, 4, "How black the ink is. Low = diluted, high = solid."),
+          R("soft", "Soft end", 0, 1, 0.01, 0.7, "How the ink ends. 0 = it breaks into fine, sharp threads. 1 = the threads get wide, soft and pale, like ink melting in water."),
           R("draw", "Draw time", 0.02, 1, 0.01, 0.3, "Part of the animation the dash, the burst or the ring takes to shoot out. Short = fast.", { when: p => p.play === "once" && p.form !== "in" }), R("life", "Dissolve time", 0.05, 1, 0.01, 0.65, "How long the ink needs to dissolve once it is there, as a part of the animation. Draw time + Dissolve time = 1 or less leaves the last frame empty.", { when: p => p.play === "once" }), S("layers", "Layers", [["1", "1"], ["2", "2"], ["3", "3"]], "2", "Sheets of ink on top of each other. More = richer folds, slower to compute. 2 is enough on a phone.", { struct: true }), R("seed", "Seed", 0, 99, 1, 3, "Another random draw.")],
         fx: c => {
           const has = c.linked("x"), src = has ? c.input("x") : null, L = +c.val("layers") || 1, p = c.p;
@@ -71,9 +76,9 @@ float ik_paper(vec2 uv, float s){ return ik_gn(uv*14.,14.,s)+0.7*ik_gn(uv*vec2(3
   float x=P.x/len+0.5, r=length(P)/(0.5*len);
   if(form<0.5) a = flow>0.5 ? 1.-x : (t-td*(1.-sqrt(clamp(1.-x,0.,1.))))/life; else if(form<2.5) a = flow>0.5 ? r : t/life; else a = flow>0.5 ? 0.6 : t/life;
   vec2 bd=min(vUv,1.-vUv); float bm=smoothstep(0.,0.16,min(bd.x,bd.y));   // the flow dies near the border: the ink stays in the frame
-  float A=clamp(a,0.,1.), acc=0., cor=0., thr=0.;
+  float A=clamp(a,0.,1.), calm=${p("soft")}*smoothstep(0.15,0.75,A), acc=0., cor=0., thr=0.;
   for(int k=0;k<${L};k++){ float fk=float(k);
-    vec2 q=ik_back(${c.tx(V)},vUv-dr*A*A,vec2(0.37,0.21)*fk,${p("curl")}*pow(A,0.8)*(1.+0.35*fk)*bm,M,max(${p("stretch")},0.2));
+    vec2 q=ik_back(${c.tx(V)},vUv-dr*A*A,vec2(0.37,0.21)*fk,${p("curl")}*pow(A,0.8)*(1.-0.4*calm)*(1.+0.35*fk)*bm,M,max(${p("stretch")},0.2),1.-calm*0.7);
     vec2 Q=M*(q-0.5-off); float X=Q.x/len+0.5, E=0., w=wid*0.5*(1.+${p("spread")}*A)*(1.-0.18*fk); vec2 T;
     if(form<0.5){ float h=flow>0.5?1.:go, tip=clamp((h-X)*len/(wid*2.5),0.,1.), tail=smoothstep(0.,0.25,X);
       w*=sqrt(tip)*(0.25+0.75*tail); E=X>h||X<0. ? 0. : exp(-pow(abs(Q.y)/max(w,1e-4),2.)*1.2)*smoothstep(0.,0.06,X);
@@ -83,13 +88,14 @@ float ik_paper(vec2 uv, float s){ return ik_gn(uv*14.,14.,s)+0.7*ik_gn(uv*vec2(3
       if(form<1.5){ float R=g*(0.75+0.5*fxS(${c.tx(F)},vec2(0.13+fk*0.2,th*2.),1.).b); E=1.-smoothstep(R*0.35,max(R,1e-3),rr); }
       else if(form<2.5){ float R=g*0.8; E=exp(-pow((rr-R)*0.5*len/max(w,1e-4),2.)*1.2); T=vec2(th*2.,rr*len*${p("threads")}/16.+fk*0.23); }
       else { E=${has ? `fxS(${c.tx(src)},q,0.).r*step(0.,min(q.x,q.y))*step(max(q.x,q.y),1.)` : "0."}; T=vec2(Q.x*0.35+fk*0.37,Q.y*${p("threads")}/8.); } }
-    float J=length(fwidth(q))/max(length(fwidth(vUv)),1e-7); E/=1.+J*J*0.025;   // ink stretched too thin fades, like the real one
-    vec2 s=ik_thread(${c.tx(F)},T,${p("sharp")}); float W=${p("wispy")}, m=clamp(W*(0.35+A*1.4),0.,1.), dis=A*A*A;
+    float J=length(fwidth(q))/max(length(fwidth(vUv)),1e-7); E/=1.+J*J*mix(0.025,0.05,calm);   // ink stretched too thin fades, like the real one
+    vec2 s=ik_thread(${c.tx(F)},T,${p("sharp")},calm); float W=${p("wispy")}, m=clamp(W*(0.35+A*1.4),0.,1.), dis=A*A*A;
     float body=E*mix(1.,s.x,m)*(1.-m*0.75), line=E*s.y*m; body=max(body-dis*0.9,0.); line*=1.-clamp((A-0.45)/0.55,0.,1.);
     cor+=body; thr+=line; }
   float al=1.-exp(-(cor+thr)*${p("dens")}/${L}.*1.6); 
   outC=vec4(al,1.-exp(-cor*${p("dens")}),1.-exp(-thr*${p("dens")}),A);`);
-          const o = `texture(${c.tx(D)}, vUv)`; return c.out([D], { out: `${o}.r`, core: `${o}.g`, wisps: `${o}.b`, age: `${o}.a` });
+          const Z = c.stage([D], `outC=ik_melt(${c.tx(D)},vUv,${p("soft")}*0.016);`);
+          const o = `texture(${c.tx(Z)}, vUv)`; return c.out([Z], { out: `${o}.r`, core: `${o}.g`, wisps: `${o}.b`, age: `${o}.a` });
         } },
 
       ik_splat: { title: "Ink Splat", cat: "gen", anim: true, kw: "ink splat stain blot spot drop drops drip splatter sumi-e calligraphy paper tache encre goutte coulure éclaboussure",

@@ -1,4 +1,4 @@
-/* VFX All-in-One · ex-ink.js (v117) — ready-made ink examples and the pages of the ink nodes in the Nodes guide.
+/* VFX All-in-One · ex-ink.js (v117, v118) — ready-made ink examples and the pages of the ink nodes in the Nodes guide.
  * Ink is black: its Output is Color + alpha, for a Translucent material (Additive cannot darken). */
 (function () {
   "use strict";
@@ -25,13 +25,13 @@
     n("output", OUT(), { value: s });
   });
   flip("inkPuff", "Ink puff 8×4 (Ink Smoke + Ink Splat)", "oneshot", {}, n => {
-    const s = n("ik_smoke", { form: "burst", play: "once", len: 0.62, curl: 0.2, curls: 3, det: 0.35, stretch: 1, threads: 9, wispy: 0.7, dens: 4.5, draw: 0.22, life: 1, seed: 3 });
+    const s = n("ik_smoke", { form: "burst", play: "once", len: 0.64, curl: 0.17, curls: 3, det: 0.15, stretch: 1, threads: 6, soft: 0.9, wispy: 0.7, dens: 4.5, draw: 0.22, life: 1, seed: 3 });
     const d = n("ik_splat", { size: 0.05, needles: 14, nlen: 2, drops: 0.5, dsize: 0.7, reach: 0.42, el: 1, bleed: 0, wash: 0, grow: "life", gtime: 0.22, seed: 11 });
     const f = n("curve", { v0: 1.3, v1: 0, delay: 0.2, dur: 0.35, ease: "in" }), k = n("mul", {}, { a: d, b: f }), m = n("max", {}, { a: s, b: k });
     n("output", OUT(), { value: m });
   });
   flip("inkRing", "Ink shockwave 8×4 (Ink Smoke)", "oneshot", {}, n => {
-    const s = n("ik_smoke", { form: "ring", play: "once", len: 0.85, wid: 0.075, curl: 0.14, curls: 7, det: 0.3, stretch: 1, spread: 1.4, threads: 14, wispy: 0.6, dens: 4.5, draw: 0.5, life: 1, seed: 6 });
+    const s = n("ik_smoke", { form: "ring", play: "once", len: 0.85, wid: 0.075, curl: 0.13, curls: 6, det: 0.15, stretch: 1, spread: 1.4, threads: 10, soft: 0.9, wispy: 0.6, dens: 4.5, draw: 0.5, life: 1, seed: 6 });
     n("output", OUT(), { value: s });
   });
   flip("inkSlash", "Ink slash that turns to smoke 8×4 (Brush Stroke + Ink Smoke)", "oneshot", {}, n => {
@@ -47,6 +47,10 @@
   flip("inkSplatAtlas", "Ink stains atlas 2×2 (Random atlas, Ink Splat)", "loop", { cols: 2, rows: 2, cell: 512, fps: 8, vary: true, stillT: 0, varyMoment: 0 }, n => {
     const d = n("ik_splat", { size: 0.13, wob: 0.6, needles: 15, nlen: 0.9, drops: 0.55, reach: 0.38, wash: 0.35, bleed: 0.12, seed: 4 });
     n("output", OUT(), { value: d });
+  });
+  flip("inkWispAtlas", "Ink wisps atlas 4×4 (Random atlas, Ink Smoke)", "loop", { cols: 4, rows: 4, cell: 512, fps: 8, vary: true, stillT: 0.5, varyMoment: 0 }, n => {
+    const s = n("ik_smoke", { form: "dash", play: "once", len: 0.86, wid: 0.12, curl: 0.4, curls: 3, det: 0.25, stretch: 2.2, spread: 1.6, threads: 10, wispy: 0.8, soft: 0.6, dens: 4.5, draw: 0.3, life: 0.8, seed: 3 });
+    n("output", OUT(), { value: s });
   });
   flip("inkImpact", "Ink stain that hits a wall and drips 8×4 (Ink Splat)", "oneshot", {}, n => {
     const d = n("ik_splat", { size: 0.12, needles: 16, nlen: 0.9, drops: 0.5, reach: 0.33, drips: 6, dlen: 0.4, offY: 0.12, wash: 0.5, bleed: 0.2, grow: "life", gtime: 0.14, seed: 4 }), f = n("curve", { v0: 1, v1: 0, delay: 0.72, dur: 0.27, ease: "inout" }), k = n("mul", {}, { a: d, b: f });
@@ -76,7 +80,7 @@
       { name: "Stain on the ground", tex: "tex:inkStain", life: 1.25, size: 210, s0: 0.85, s1: 1, px: -110, pz: 1, align: "ground", blend: "alpha", alpha: 0.9, fin: 0.04, fout: 0.35 } ] }
   };
   Object.assign(AF.nodeGuide = AF.nodeGuide || {}, {
-    ik_smoke: "The ink dash of a ninja: Form Dash, Draw time 0.3, Curl 0.4, Stretch 2.6, in a One-shot flipbook on a sprite placed behind the character. Life = Flows forever gives the trail that follows a projectile. Plug a rune or a slash into Shape and it dissolves into smoke. Pack Body and Threads in two channels to color them separately in Unreal. Translucent material, never Additive: black ink would be invisible.",
+    ik_smoke: "The ink dash of a ninja: Form Dash, Draw time 0.3, Curl 0.4, Stretch 2.6, in a One-shot flipbook on a sprite placed behind the character. Life = Flows forever gives the trail that follows a projectile. Plug a rune or a slash into Shape and it dissolves into smoke. For wisps picked at random by each particle, choose Random atlas: every cell gets its own Seed (example Ink wisps atlas 4×4). Pack Body and Threads in two channels to color them separately in Unreal. Translucent material, never Additive: black ink would be invisible.",
     ik_splat: "Stains for an ink style: a 2×2 Random atlas so every hit is different, a decal on the ground, a stain that runs down a wall (Drips). With Size 0 only the drops are left: put them in front of a dash, with Throw 1.",
     ik_brush: "An ink slash: Bend 150, Drawing = Draws itself. The finished stroke at 1024 px is a texture for a slash mesh (Sweep once along U in the Effect space). Bend 335 draws an ensō circle for a magic seal.",
     ik_bleed: "Text, a rune or a stroke drunk by wet paper: put it just before the Output. Over the life, the halo grows: a title card, a map, a seal being printed."

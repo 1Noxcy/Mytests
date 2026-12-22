@@ -4,7 +4,18 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 117** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 118** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v118 : une encre propre jusqu'à la dernière image (22 décembre 2026)
+
+- **Ink Smoke** : en fin de vie, les filaments se repliaient jusqu'à devenir du grain. Maintenant ils s'élargissent, s'adoucissent et pâlissent, comme de l'encre qui fond dans l'eau. Nouveau réglage **Soft end** (groupe **Ink**) : 0 = filaments fins et nets jusqu'au bout, 1 = très doux. Il vaut 0.7 par défaut, donc un projet fait en v117 change un peu d'aspect à la fin ; mets-le à 0 pour garder des filaments nets.
+- `Ink puff` et `Ink shockwave` ont moins de petits plis.
+- Nouvel exemple `Ink wisps atlas 4×4` : 16 volutes d'encre toutes différentes dans une seule texture de 2048 px, à tirer au hasard par particule.
+
+**Dans Niagara, une seule texture suffit** : la planche exportée, un matériau **Translucent**, et **Sub Image Size** égal à la grille dans le **Sprite Renderer** (8 et 4 pour `Ink dash`, 4 et 4 pour l'atlas). Pour un flipbook, ajoute le module **Sub UV Animation**. Pour l'atlas, donne à **SubImage Index** un nombre au hasard entre 0 et 15 à la naissance de la particule.
+
+- Vérifié dans Chromium, sans carte graphique : `scripts/check.sh` (67 flipbooks, 52 textures, 40 meshes, 188 types de nœuds), `tests/ink-check.js` (réglages, boucles, axes, **VFX Check** sans remarque sur les exemples d'encre), `tests/perf-check.js`, `tests/effect-check.js` sur `Ink dash` (script Python contrôlé avec un **faux** module `unreal`), `tests/ui-v108.js`, `tests/phone-check.js` (un seul échec, le double toucher sur le Subgraph déjà noté en v117). Les dernières images de chaque encre ont été comparées à l'œil avec la v117.
+- **Pas encore testé** : Unreal, un vrai téléphone, une vraie carte graphique. L'exe Windows 1.29.0 est construit mais n'a pas été lancé.
 
 ## Nouveautés v117 : l'encre, en fumée, en taches et au pinceau (22 décembre 2026)
 

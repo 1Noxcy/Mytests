@@ -35,7 +35,7 @@ const { chromium } = require('playwright');
     const st = await run('ik_brush', {}), br = await run('ik_brush', { bend: 150 }); ok(br.com[0][1] > -20 && st.sum[0] > 0, 'Brush Stroke bends and stays in the frame');
   }
   if (!part || part === 'presets') {
-    const keys = await p.evaluate(() => [...Object.keys(AF.flipbookPresets).filter(k => /^ink/.test(k)), ...Object.keys(AF.texturePresets).filter(k => /^ink/.test(k)).map(k => 'tex:' + k)]); ok(keys.length === 14, keys.length + ' ink examples (12 new)');
+    const keys = await p.evaluate(() => [...Object.keys(AF.flipbookPresets).filter(k => /^ink/.test(k)), ...Object.keys(AF.texturePresets).filter(k => /^ink/.test(k)).map(k => 'tex:' + k)]); ok(keys.length === 15, keys.length + ' ink examples (13 new)');
     for (const k of keys) { const r = await p.evaluate(async k => { const l = await AF.v111.checkPreset(k); return JSON.stringify(l && l.list ? l.list.map(i => i.t) : l); }, k); ok(r === '[]' || r === undefined, `VFX Check ${k}: ${r}`); }
     const px = k => p.evaluate(async k => { document.getElementById('preset').onchange({ target: { value: k } }); __atelier.flushSheet(); await new Promise(r => setTimeout(r, 600)); const c = document.getElementById('pv'); return [...c.getContext('2d').getImageData(1, 1, 1, 1).data]; }, k);
     const i = await px('inkTrail'), f = await px('flame'); ok(i[0] > 180, 'black ink is shown on paper ' + i); ok(f[0] < 80, 'a flame keeps the dark checker ' + f);
