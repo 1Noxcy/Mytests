@@ -943,33 +943,4 @@
     return defs;
   });
 
-  /* ---------- Presets ---------- */
-  const out = (id, x, y) => ({ id, type: "meshout", x, y, p: {} });
-  const L = (from, to, ti) => ({ from, fo: "out", to, ti: ti || "mesh" });
-  const slashGraph = name => ({ name, nodes: [
-      { id: 1, type: "mcarc", x: 0, y: 40, p: { r: 100, a0: -60, a1: 120, n: 64, plane: "xz" } },
-      { id: 2, type: "msweep", x: 280, y: 40, p: { profile: "ribbon", width: 40, align: "left", segs: 64, shape: "taper", wStart: 0, wEnd: 0.15, taperLen: 0.5, ease: "out" } },
-      { id: 3, type: "meshout", x: 560, y: 40, p: {} }],
-    links: [L(1, 2, "curve"), L(2, 3)] });
-  AF.meshPresets.default = () => slashGraph("Slash (simple)");
-  AF.meshPresets.slash = () => ({ name: "Slash", nodes: [
-      { id: 1, type: "mcarc", x: 0, y: 40, p: { r: 120, a0: -80, a1: 150, n: 80, plane: "xz" } },
-      { id: 2, type: "msweep", x: 280, y: 40, p: { profile: "ribbon", width: 55, align: "left", segs: 96, wsegs: 4, shape: "taper", wStart: 0, wEnd: 0.1, taperLen: 0.45, ease: "out", twist: 0.08, double: true } },
-      { id: 3, type: "mxform", x: 560, y: 40, p: { rx: 0, rz: 18, ty: 100 } },
-      out(4, 840, 40)],
-    links: [L(1, 2, "curve"), L(2, 3), L(3, 4)] });
-  AF.meshPresets.shockwave = () => ({ name: "Shockwave", nodes: [
-      { id: 1, type: "mdisc", x: 0, y: 40, p: { ro: 150, ri: 110, seg: 96, rings: 2, orient: "up", uvmode: "radial" } },
-      out(2, 300, 40)],
-    links: [L(1, 2)] });
-  AF.meshPresets.tornado = () => ({ name: "Tornado", nodes: [
-      { id: 1, type: "mcspiral", x: 0, y: 40, p: { turns: 3, r0: 15, r1: 80, h: 300, res: 48 } },
-      { id: 2, type: "msweep", x: 280, y: 40, p: { profile: "tube", radius: 12, segs: 192, sides: 12, shape: "ramp", wStart: 0.25, wEnd: 1.2, ease: "in", facing: "follow" } },
-      out(3, 560, 40)],
-    links: [L(1, 2, "curve"), L(2, 3)] });
-  AF.meshPresets.beam = () => ({ name: "Beam", nodes: [
-      { id: 1, type: "mcylinder", x: 0, y: 40, p: { rb: 12, rt: 12, h: 600, seg: 24, hseg: 8, open: true, pivot: "base" } },
-      { id: 2, type: "mxform", x: 300, y: 40, p: { rz: -90 } },
-      out(3, 580, 40)],
-    links: [L(1, 2), L(2, 3)] });
 })();

@@ -7,7 +7,7 @@
  *   material math (two distorted samples + lerp by the frame fraction). "MV" in the sheet view shows the MV sheet.
  * - Export: an entry of AF.exportExtras (T_<Name>_MV.png, exact bytes through our own PNG encoder, + the material setup .txt).
  * API: AF.motionvec = { mount(app), generate(), info(), settings(), exportExtra, _debug }
- * AF.flipbookPresets.smokePuffMV: "Smoke puff 4×4 + motion vectors". */
+ * Example: "Smoke puff + motion vectors" (smokePuffMV, presets-flipbook.js). */
 (function () {
   "use strict";
   const AF = window.AF = window.AF || {};
@@ -602,24 +602,6 @@ void main(){
     }
     x.stroke();
   }
-
-  /* ======================= flipbook preset ======================= */
-  const PRE = AF.flipbookPresets = AF.flipbookPresets || {};
-  PRE.smokePuffMV = () => ({
-    name: "Smoke puff 4×4 + motion vectors", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
-    motionvec: { maxMotion: 0.12, smooth: 0.9, quality: "med", auto: true, pfps: 5 },
-    nodes: [
-      { id: 1, type: "particles", x: 0, y: 0, preview: true, p: { mode: "zone", count: 10, areaW: 0.2, areaH: 0.08, offY: -0.3, vx: 0, vy: 0.55, spread: 0.22, grav: 0, s0: 0.12, s1: 0.3, sizeRand: 0.35, soft: 0.14, inner: 0.5, fadeIn: 0, fadeOut: 0.45, wobA: 0.01, wobF: 1, window: 0.04, life: 1, cycles: 1, seed: 7 } },
-      { id: 2, type: "panner", x: 0, y: 380, preview: true, p: { sx: 0, sy: -0.5 } },
-      { id: 3, type: "noise", x: 240, y: 380, preview: true, p: { kind: "fbm", freq: 4, oct: 3, evolve: 1, seed: 2 } },
-      { id: 4, type: "remap", x: 480, y: 380, preview: true, p: { lo: 0.2, hi: 0.85 } },
-      { id: 5, type: "lerp", x: 700, y: 300, preview: true, p: { in_a: 0.5, in_b: 1, in_alpha: 0.5 } },
-      { id: 6, type: "mul", x: 900, y: 120, preview: true, p: {} },
-      { id: 7, type: "output", x: 1120, y: 120, preview: true, p: { lo: 0.04, hi: 0.9, gamma: 1, poster: 0, edge: 0.04, alphaMode: "color", acut: 0, ramp: [[0, "#2b2f38"], [0.6, "#8d94a3"], [1, "#e6e9ef"]] } }
-    ],
-    links: [{ from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "alpha" },
-      { from: 1, fo: "out", to: 6, ti: "a" }, { from: 5, fo: "out", to: 6, ti: "b" }, { from: 6, fo: "out", to: 7, ti: "value" }]
-  });
 
   AF.motionvec = {
     mount, generate, info, settings, exportExtra, recipe, encodePNG,

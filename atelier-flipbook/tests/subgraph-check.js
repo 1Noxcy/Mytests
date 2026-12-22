@@ -1,0 +1,50 @@
+/* v113 Subgraph: the picture never changes when nodes are grouped, opened, saved, undone, ungrouped ; settings, copies, My subgraphs.
+ * node tests/subgraph-check.js   (server on 8765) */
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 950 } }), errs = [], out = []; p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (m.type() === "error") errs.push(m.text().slice(0, 500)); });
+  await p.addInitScript(() => { localStorage.setItem("atelier-flipbook-tour-v1", "1"); localStorage.setItem("atelier-flipbook-tabgraph", "keep"); });
+  await p.goto("http://127.0.0.1:8765/index.html"); await p.click(".start [data-go=flip]"); await p.waitForTimeout(900);
+  const ok = (n, c, x) => { out.push(!!c); console.log((c ? "ok   " : "FAIL ") + n + (x === undefined ? "" : " (" + x + ")")); };
+  const E = (f, a) => p.evaluate(f, a), hash = () => E(async () => { __atelier.flushSheet(); const o = __atelier.sheetPNG(); let c = o && o.then ? await o : o; const bm = await createImageBitmap(c instanceof Blob ? c : await (await fetch(c)).blob()); const k = document.createElement("canvas"); k.width = bm.width; k.height = bm.height; const x = k.getContext("2d"); x.drawImage(bm, 0, 0); const d = x.getImageData(0, 0, k.width, k.height).data; let h = 0, s = 0; for (let i = 0; i < d.length; i++) { h = (h * 31 + d[i]) | 0; s += d[i]; } return h + ":" + s; });
+  const load = d => E(d => { AF.texturePresets.__t = () => JSON.parse(JSON.stringify(d)); document.getElementById("preset").onchange({ target: { value: "tex:__t" } }); }, d);
+  const click = async id => { const q = await p.locator(`.node[data-id="${id}"] .nhead .t`).boundingBox(); await p.mouse.click(q.x + 8, q.y + q.height / 2); }, dbl = async id => { const q = await p.locator(`.node[data-id="${id}"] .nhead .t`).boundingBox(); await p.mouse.dblclick(q.x + 8, q.y + q.height / 2); await p.waitForTimeout(250); };
+  const N = (id, type, x, y, q) => ({ id, type, x, y, p: q || {} }), L = (from, to, ti, fo) => ({ from, fo: fo || "out", to, ti });
+  const base = { name: "t", output: "flipbook", cols: 2, rows: 2, cell: 64, quality: 1, mode: "loop", nodes: [N(1, "panner", 0, 0, { sx: 0, sy: 1 }), N(2, "noise", 250, 0, { freq: 5, seed: 3 }), N(3, "shape", 250, 300, { size: 0.3, soft: 0.1 }), N(4, "mul", 520, 100), N(5, "gblur", 760, 100, { radius: 6 }), N(6, "output", 1020, 100, { lo: 0, alphaMode: "gray" })],
+    links: [L(1, 2, "uv"), L(2, 4, "a"), L(3, 4, "b"), L(4, 5, "x"), L(5, 6, "value")] };
+  await load(base); const h0 = await hash();
+  /* group with the real keys: click, shift+click, Ctrl+G */
+  await click(2); await p.keyboard.down("Shift"); await click(4); await click(5); await p.keyboard.up("Shift"); await p.keyboard.press("Control+g"); await p.waitForTimeout(200);
+  let s = await E(() => ({ n: __atelier.P.nodes.length, t: __atelier.P.nodes.map(n => n.type), keys: Object.keys(__atelier.P.subs) })); ok("Ctrl+G groups 3 nodes", s.n === 4 && s.keys.length === 1, s.t.join(" ")); const type = "sg_" + s.keys[0], id = await E(t => __atelier.P.nodes.find(n => n.type === t).id, type);
+  ok("same picture once grouped", await hash() === h0); await p.screenshot({ path: "/tmp/w/sg1.png" });
+  /* open it, pin a setting, change it */
+  await dbl(id); ok("double-click opens it", await E(() => !!document.querySelector(".sgbar") && __atelier.P.nodes.some(n => n.type === "noise"))); ok("same picture while open", await hash() === h0);
+  await click(5); await p.waitForTimeout(100); await p.locator("#props .row label.scrub", { hasText: "Radius" }).first().click({ button: "right" }); await p.waitForTimeout(200); await p.screenshot({ path: "/tmp/w/sg2.png" });
+  ok("right-click makes a setting of the subgraph", await E(t => AF.app.DEFS[t].params.some(f => f.k === "p5_radius"), type));
+  await E(() => { const n = __atelier.P.nodes.find(n => n.id === 5); AF.app.beginEdit(); n.p.radius = 20; AF.app.paramChanged(false, 5); }); const h20 = await hash(); ok("a change inside shows in the result", h20 !== h0);
+  await p.keyboard.press("Control+z"); await p.waitForTimeout(100); ok("Ctrl+Z inside stays inside and undoes", await E(() => !!document.querySelector(".sgbar")) && await hash() === h0); await p.keyboard.press("Control+y"); await p.waitForTimeout(100); ok("Ctrl+Y redoes", await hash() === h20);
+  const saved = await E(() => JSON.parse(JSON.stringify(AF.sub ? (() => { return null; })() : null))); await p.waitForTimeout(900);
+  const auto = await E(() => { const d = JSON.parse(localStorage.getItem("atelier-flipbook-nodes-v1")); return { n: d.nodes.length, path: !!d.subPath, out: d.nodes.some(n => n.type === "output") }; }); ok("autosave while open keeps the whole graph", auto.n === 4 && !auto.path && auto.out, JSON.stringify(auto));
+  await p.keyboard.press("Escape"); await p.waitForTimeout(200); ok("Esc goes back", await E(() => !document.querySelector(".sgbar") && __atelier.P.nodes.some(n => n.type === "output"))); ok("same picture after closing", await hash() === h20); ok("the node carries the value set inside", await E(i => __atelier.P.nodes.find(n => n.id === i).p.p5_radius, id) === 20);
+  /* two copies, two values */
+  await click(id); await p.keyboard.press("Control+d"); await p.waitForTimeout(150); const two = await E(t => __atelier.P.nodes.filter(n => n.type === t).map(n => n.id), type); ok("duplicated", two.length === 2);
+  await E(i => { const n = __atelier.P.nodes.find(n => n.id === i); n.p.p5_radius = 0; AF.app.paramChanged(false, i); }, two[1]); ok("the copy has its own value, the first one does not move", await hash() === h20);
+  await E(([a, c]) => { const P = __atelier.P, l = P.links.find(l => l.from === a), o = P.links.filter(x => x.to === a); l.from = c; o.forEach(x => P.links.push({ from: x.from, fo: x.fo, to: c, ti: x.ti })); AF.app.structChanged(); }, two); const hc = await hash(); ok("the copy gives its own picture", hc !== h20 && hc !== h0);
+  /* save / reload */
+  const js = await E(() => JSON.stringify(__atelier.P)); await load(JSON.parse(js)); ok("project file round trip", await hash() === hc);
+  await E(k => { const r = JSON.parse(localStorage.getItem("atelier-flipbook-subs") || "{}"); }, 0); await click(two[1]); await p.locator(".sgpanel [data-a=save]").click(); ok("Save to My subgraphs", await E(() => Object.keys(JSON.parse(localStorage.getItem("atelier-flipbook-subs"))).length === 1));
+  await p.locator(".sgpanel [data-a=ung]").click(); await p.waitForTimeout(150); ok("Ungroup: same picture", await hash() === hc); ok("Ungroup: nodes are back", await E(() => __atelier.P.nodes.some(n => n.type === "gblur"))); await p.screenshot({ path: "/tmp/w/sg3.png" });
+  /* another project: found in the search */
+  await load(base); await p.mouse.move(400, 700); await p.keyboard.press("Tab"); await p.waitForTimeout(150); await p.locator("#searchIn").fill("subgraph"); await p.waitForTimeout(100); const li = await E(() => [...document.querySelectorAll("#searchList li.it")].map(x => x.dataset.t + ":" + x.textContent)); ok("My subgraphs are in the search of another project", li.some(x => x.startsWith(type)), li.join(", "));
+  await p.locator(`#searchList [data-t="${type}"]`).click(); await p.waitForTimeout(150); ok("added: the definition comes with it", await E(k => !!__atelier.P.subs[k], s.keys[0])); ok("nothing broken", await hash() === h0);
+  /* nesting: group a subgraph in a subgraph */
+  await E(t => { const P = __atelier.P, g = P.nodes.find(n => n.type === t), l = P.links.find(l => l.to === 6); const D = AF.app.DEFS[t]; P.links = P.links.filter(x => x !== l); P.links.push({ from: l.from, fo: l.fo, to: g.id, ti: D.inputs.find(i => i.t === "f").n }, { from: g.id, fo: D.outputs[0].n, to: 6, ti: "value" }); AF.app.structChanged(); window.__g = g.id; }, type); const hn = await hash();
+  await click(await E(() => window.__g)); await p.keyboard.press("Control+g"); await p.waitForTimeout(200); ok("a subgraph inside a subgraph: same picture", await hash() === hn); const oid = await E(t => __atelier.P.nodes.find(n => /^sg_g/.test(n.type)).id, type); await dbl(oid); const iid = await E(() => __atelier.P.nodes.find(n => /^sg_g/.test(n.type)).id); await dbl(iid); ok("opened on 2 levels", await E(() => __atelier.P.subPath.length === 2) && await hash() === hn);
+  await p.keyboard.press("Tab"); await p.mouse.move(500, 600); await p.keyboard.press("Tab"); await p.waitForTimeout(150); await p.locator("#searchIn").fill("subgraph"); const li2 = await E(() => [...document.querySelectorAll("#searchList li.it")].map(x => x.dataset.t)); ok("it cannot be put inside itself", !li2.includes(type), li2.join()); await p.keyboard.press("Escape");
+  await E(() => { document.querySelector('.tabs3 [data-tab="mesh"]').click(); }); await p.waitForTimeout(400); ok("changing tab closes it", await E(() => __atelier.P.kind === "mesh" && !__atelier.P.subPath)); await E(() => { document.querySelector('.tabs3 [data-tab="flipbook"]').click(); }); await p.waitForTimeout(400); ok("back on the flipbook: same picture", await hash() === hn);
+  /* refused group: a wire that leaves and comes back */
+  await load(base); await E(() => 0); await click(2); await p.keyboard.down("Shift"); await click(5); await p.keyboard.up("Shift"); await p.keyboard.press("Control+g"); await p.waitForTimeout(100); ok("a group that would loop is refused", await E(() => __atelier.P.nodes.length === 6));
+  /* empty subgraph from the search */
+  await p.mouse.move(400, 700); await p.keyboard.press("Tab"); await p.waitForTimeout(100); await p.locator("#searchIn").fill("subgraph"); await p.locator('#searchList [data-t="sg_new"]').click(); await p.waitForTimeout(200); ok("Subgraph from the search makes an empty one", await E(() => __atelier.P.nodes.some(n => /^sg_g/.test(n.type)) && Object.keys(__atelier.P.subs).length === 1));
+  if (errs.length) console.log("FAIL console: " + [...new Set(errs)].slice(0, 6).join("\n")); await b.close(); process.exit(out.every(Boolean) && !errs.length ? 0 : 1);
+})().catch(e => { console.error("CRASH", e.message.slice(0, 1500)); process.exit(2); });

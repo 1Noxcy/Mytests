@@ -116,24 +116,4 @@ float sp_splash(vec2 uv, vec4 A, vec4 B, vec4 C, vec4 D, vec4 E, vec4 F, vec4 G)
   const addCurve = () => { if (AF.curves && AF.curves.SPECS && !AF.curves.SPECS.sp_splash) AF.curves.SPECS.sp_splash = n => n.p.grow !== "life" ? null :
     ({ label: "Burst", band: true, lo: 0, hi: 1, f: t => { const u = Math.max(0, Math.min(1, t / Math.max(+n.p.gtime || 0.3, 0.02))); return 1 - Math.pow(1 - u, 3); } }); };
   addCurve(); setTimeout(addCurve, 0);
-
-  /* ---- presets ---- */
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  TP.paintSplat = () => ({ name: "Paint splat (Splash)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "sp_splash", x: 0, y: 0, preview: true, p: { size: 0.15, spikes: 16, slen: 0.9, swid: 0.8, drops: 34, dsize: 1, spread: 1, wobble: 0.35, soft: 0.08, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.splashImpact = () => ({ name: "Splash impact 4×4 (bursts, then dries up)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
-    nodes: [
-      { id: 1, type: "sp_splash", x: 0, y: 0, preview: true, p: { size: 0.13, spikes: 18, slen: 1, swid: 0.75, drops: 36, dsize: 1.1, spread: 1.1, wobble: 0.4, soft: 0.1, seed: 7, grow: "life", gtime: 0.3 } },
-      { id: 2, type: "noise", x: 0, y: 360, preview: true, p: { kind: "fbm", freq: 5, oct: 3, evolve: 0, seed: 4 } },
-      { id: 3, type: "ero_node", x: 260, y: 360, preview: true, p: { mode: "life", e0: 0, e1: 1, curve: 3, soft: 0.2, edgeW: 0.08, inv: false } },
-      { id: 4, type: "mul", x: 520, y: 120, preview: true, p: {} },
-      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0.02, hi: 0.6, gamma: 1, poster: 0, edge: 0.03, alphaMode: "color", acut: 0, ramp: [[0, "#3a0508"], [0.55, "#8e0f14"], [1, "#d8323a"]] } }
-    ],
-    links: [{ from: 2, fo: "out", to: 3, ti: "mask" }, { from: 1, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();

@@ -6,7 +6,7 @@
  *   Flow Map        turns a height (noise) into a flowmap for Unreal (RG = direction, 0.5 = still)
  *   Mirror UV       mirrors the UVs (symmetric shapes, wings, slashes)
  *   Histogram Scan  Substance's contrast tool: Position + Contrast
- * Two examples: texture "Wispy smoke (Slope Blur)" and "Flowmap (curl noise)". */
+ * Examples: presets-texture.js. */
 (function () {
   "use strict";
   const AF = window.AF = window.AF || {};
@@ -133,35 +133,6 @@ float st_hscan(float x, float pos, float con){ float w=max(1.-con,0.002)*0.5; re
         code: c => `st_hscan(${c.in("x")}, ${c.p("pos")}, ${c.p("con")})` }
     };
   });
-
-  /* ---- examples ---- */
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.wispySmoke = () => ({ name: "Wispy smoke (Slope Blur)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.24, soft: 0.06, inner: 0.6 } },
-      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 4, oct: 5, evolve: 0, seed: 12 } },
-      { id: 3, type: "st_slope", x: 260, y: 120, preview: true, p: { amount: 46, mode: "0", angle: 0, samples: "32" } },
-      { id: 4, type: "st_curl", x: 520, y: 120, preview: true, p: { amount: 30, mode: "2", angle: 90, samples: "32" } },
-      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0.02, hi: 0.8, gamma: 1.1, poster: 0, edge: 0.03, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "slope" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "slope" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-  TP.curlFlowmap = () => ({ name: "Flowmap (curl noise, tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "noise", x: 0, y: 0, preview: true, p: { kind: "fbm", freq: 3, oct: 3, evolve: 0, seed: 5 } },
-      { id: 2, type: "gblur", x: 260, y: 0, preview: true, p: { radius: 6, quality: "1", tile: true } },
-      { id: 3, type: "st_flow", x: 520, y: 0, preview: true, p: { angle: 90, gain: 1.5, keep: true, flipG: true, tile: true } },
-      { id: 4, type: "output", x: 780, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "Flow" } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 4, ti: "rgba" }] });
-  TP.scatterBubbles = () => ({ name: "Bubbles (Tile Sampler)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "ring", size: 0.38, thick: 0.06, soft: 0.02, inner: 0 } },
-      { id: 2, type: "st_tiles", x: 260, y: 0, preview: true, p: { nx: 7, ny: 7, scale: 0.9, scaleRand: 0.7, posRand: 0.8, rot: 0, rotRand: 0, fill: 0.7, valRand: 0, blend: "0", seed: 4 } },
-      { id: 3, type: "st_round", x: 520, y: 0, preview: true, p: { radius: 3, thr: 0.5, soft: 0.03 } },
-      { id: 4, type: "output", x: 780, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 4, ti: "value" }] });
 })();
 
 /* ---- v31: Lightning generator + Curve node (editable curve, like Photoshop / Substance curves) ---- */
@@ -283,15 +254,6 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
         code: c => `cv_eval(${c.in("x")}, vec4(${c.p("y0")},${c.p("x1")},${c.p("y1")},${c.p("x2")}), vec4(${c.p("y2")},${c.p("x3")},${c.p("y3")},${c.p("y4")}), ${c.p("lin")})` }
     };
   });
-
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.lightning = () => ({ name: "Lightning strike 4×4 (flicker)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.5, ay: 0.97, bx: 0.47, by: 0.05, amp: 0.13, freq: 5, rough: 0.6, thick: 0.01, glowW: 0.03, glowA: 0.6, branches: 4, blen: 0.4, seed: 3, flick: 8, taper: true } },
-      { id: 2, type: "cv_curve", x: 260, y: 0, preview: true, p: { y0: 0, x1: 0.3, y1: 0.09, x2: 0.55, y2: 0.3, x3: 0.8, y3: 0.64, y4: 1, lin: false } },
-      { id: 3, type: "output", x: 520, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.35, "#3b2aa8"], [0.7, "#8fb6ff"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
 })();
 
 /* ---- v31: Echo (time trail): the input rendered again a little earlier in time, several times, fading — motion trails and ghosting
@@ -323,16 +285,6 @@ float cv_eval(float x, vec4 A, vec4 B, float lin){
         } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.cometTrail = () => ({ name: "Comet trail 4×4 (Echo)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "uv", x: 0, y: 0, preview: true, p: {} },
-      { id: 2, type: "rotator", x: 220, y: 0, preview: true, p: { turns: 1, angle: 0 } },
-      { id: 3, type: "shape", x: 440, y: 0, preview: true, p: { shape: "circle", size: 0.06, soft: 0.02, inner: 0.8, offX: 0.3 } },
-      { id: 4, type: "st_echo", x: 660, y: 0, preview: true, p: { copies: "8", spacing: 0.02, decay: 0.75, mode: "1" } },
-      { id: 5, type: "output", x: 880, y: 0, preview: true, p: { lo: 0.02, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#1d5bd8"], [0.75, "#7fd0ff"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
 
 /* ---- v32: More Shapes (slash crescent, polygon, cross, spiral, heart) + Lighting (bakes light on a height: lit smoke, embossed shapes) ---- */
@@ -397,34 +349,6 @@ float st_light(sampler2D h, vec2 uv, vec4 P, vec4 Q, float tile){ vec2 e=1.5/vec
         } }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.swordSlash = () => ({ name: "Sword slash (More Shapes)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "ms_shape", x: 0, y: 0, preview: true, p: { kind: "slash", size: 0.34, thick: 0.12, span: 160, taper: 1.2, soft: 0.01, inner: 0.9, rot: 20 } },
-      { id: 2, type: "noise", x: 0, y: 320, preview: true, p: { kind: "ridged", freq: 6, oct: 3, evolve: 0, seed: 9 } },
-      { id: 3, type: "dblur", x: 260, y: 320, preview: true, p: { len: 40, angle: 110, oneSide: false } },
-      { id: 4, type: "mul", x: 520, y: 120, preview: true, p: {} },
-      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0.03, hi: 0.8, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 2, fo: "out", to: 3, ti: "x" }, { from: 1, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-  TP.litSmoke = () => ({ name: "Lit smoke puff (Lighting)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.3, soft: 0.12, inner: 1 } },
-      { id: 2, type: "noise", x: 0, y: 320, preview: true, p: { kind: "cells", freq: 5, oct: 1, evolve: 0, seed: 6 } },
-      { id: 3, type: "mul", x: 260, y: 120, preview: true, p: {} },
-      { id: 4, type: "gblur", x: 520, y: 120, preview: true, p: { radius: 3 } },
-      { id: 5, type: "st_light", x: 780, y: 120, preview: true, p: { az: 120, el: 35, bump: 14, mode: "1", amb: 0.15, mask: true } },
-      { id: 6, type: "output", x: 1040, y: 120, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.sparkVariations = () => ({ name: "Lightning variations 4×2 (Random atlas)", cols: 4, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, fps: 12, quality: 2,
-    nodes: [
-      { id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.5, ay: 0.9, bx: 0.5, by: 0.1, amp: 0.15, freq: 4, rough: 0.6, thick: 0.012, glowW: 0.03, glowA: 0.5, branches: 3, blen: 0.4, seed: 1, flick: 0, taper: true } },
-      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.03, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 5 (v34): Glow, Pixelate, Smooth Union, Wave ---- */
@@ -485,28 +409,6 @@ float st_wave(float x, vec4 A, float sharp){ float t=x*A.y+A.z+A.w*uT; float f=f
         code: c => `st_wave(${c.in("x")}, vec4(${c.p("kind")},${c.p("freq")},${c.p("phase")},${c.p("speed")}), ${c.p("sharp")})` }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.metaballs = () => ({ name: "Liquid blobs (Smooth Union)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.17, soft: 0.22, inner: 0, offX: -0.13, offY: 0.06 } },
-      { id: 2, type: "shape", x: 0, y: 300, preview: true, p: { shape: "circle", size: 0.12, soft: 0.22, inner: 0, offX: 0.19, offY: -0.1 } },
-      { id: 3, type: "st_smooth", x: 280, y: 140, preview: true, p: { mode: "0", k: 1 } },
-      { id: 4, type: "st_hscan", x: 540, y: 140, preview: true, p: { pos: 0.5, con: 0.9 } },
-      { id: 5, type: "output", x: 800, y: 140, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.energyRings = () => ({ name: "Energy rings 4×4 (Wave + Glow)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "gradient", x: 0, y: 0, preview: true, p: { kind: "radial" } },
-      { id: 2, type: "st_wave", x: 260, y: 0, preview: true, p: { kind: "2", freq: 5, phase: 0, speed: -1, sharp: 0.08 } },
-      { id: 3, type: "shape", x: 260, y: 300, preview: true, p: { shape: "circle", size: 0.42, soft: 0.25, inner: 0 } },
-      { id: 4, type: "mul", x: 520, y: 120, preview: true, p: {} },
-      { id: 5, type: "st_glow", x: 760, y: 120, preview: true, p: { thr: 0.3, radius: 14, amt: 1.6, core: 1 } },
-      { id: 6, type: "output", x: 1020, y: 120, preview: true, p: { lo: 0.02, hi: 1.2, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#06102a"], [0.35, "#1e5bff"], [0.7, "#7fe8ff"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
 })();
 
 /* ---- block 6 (v37): color inside the graph — Colorize (gradient map) and Color Blend, into the Output's Packed RGBA pin ---- */
@@ -568,22 +470,6 @@ vec4 cz_blend(vec4 b, vec4 t, float m, float o){ float k=clamp(t.a*o,0.,1.);
         code: c => `cz_blend(${c4in(c, "b")}, ${c4in(c, "t")}, ${c.p("mode")}, ${c.p("op")}*clamp(${c.in("m")},0.,1.))` }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const st = (cols, pos) => { const o = {}; cols.forEach((h, i) => { const [r, g, b] = unhex(h); Object.assign(o, { ["p" + i]: pos[i], ["r" + i]: r, ["g" + i]: g, ["b" + i]: b }); }); return o; };
-  TP.colorOrb = () => ({ name: "Magic orb in color (Colorize + Color Blend)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.3, soft: 0.25, inner: 1.2 } },
-      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 5, oct: 4, evolve: 0, seed: 4 } },
-      { id: 3, type: "mul", x: 260, y: 140, preview: true, p: {} },
-      { id: 9, type: "remap", x: 260, y: 420, preview: true, p: { lo: 0.02, hi: 0.5 } },
-      { id: 4, type: "st_glow", x: 520, y: 300, preview: true, p: { thr: 0.05, radius: 36, amt: 1.6, core: 0 } },
-      { id: 5, type: "st_colorize", x: 520, y: 0, preview: true, p: Object.assign({ amode: "value" }, st(["#1a0838", "#7b3cff", "#d6a8ff", "#ffffff"], [0, 0.35, 0.7, 1])) },
-      { id: 6, type: "st_colorize", x: 780, y: 300, preview: true, p: Object.assign({ amode: "value" }, st(["#000814", "#0a4bd6", "#36d8ff", "#c8f6ff"], [0, 0.4, 0.8, 1])) },
-      { id: 7, type: "st_cblend", x: 1040, y: 140, preview: true, p: { mode: "0", op: 1 } },
-      { id: 8, type: "output", x: 1300, y: 140, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 5, ti: "x" }, { from: 9, fo: "out", to: 4, ti: "x" },
-      { from: 4, fo: "glow", to: 6, ti: "x" }, { from: 6, fo: "out", to: 7, ti: "b" }, { from: 5, fo: "out", to: 7, ti: "t" }, { from: 7, fo: "out", to: 8, ti: "rgba" }] });
 })();
 
 /* ---- block 7 (v38): 6-way lighting lightmaps for Niagara smoke (Unreal 5) ---- */
@@ -615,22 +501,6 @@ vec4 sw_bbfe(sampler2D h, sampler2D em, vec2 uv, vec4 P, float tile){ vec3 n=sw_
         } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  FP.sixWaySmoke = () => ({ name: "Smoke puff 4×4 · 6-way lightmaps (2 outputs)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
-    nodes: [
-      { id: 1, type: "particles", x: 0, y: 0, preview: true, p: { mode: "zone", count: 10, areaW: 0.2, areaH: 0.08, offY: -0.3, vx: 0, vy: 0.55, spread: 0.22, grav: 0, s0: 0.12, s1: 0.3, sizeRand: 0.35, soft: 0.14, inner: 0.5, fadeIn: 0, fadeOut: 0.45, wobA: 0.01, wobF: 1, window: 0.04, life: 1, cycles: 1, seed: 7 } },
-      { id: 2, type: "panner", x: 0, y: 380, preview: true, p: { sx: 0, sy: -0.5 } },
-      { id: 3, type: "noise", x: 240, y: 380, preview: true, p: { kind: "fbm", freq: 4, oct: 4, evolve: 1, seed: 2 } },
-      { id: 4, type: "remap", x: 480, y: 380, preview: true, p: { lo: 0.2, hi: 0.85 } },
-      { id: 5, type: "mul", x: 700, y: 120, preview: true, p: {} },
-      { id: 9, type: "remap", x: 700, y: 420, preview: true, p: { lo: 0, hi: 0.45 } },
-      { id: 6, type: "st_sixway", x: 940, y: 120, preview: true, p: { bump: 16, wrap: 0.45, absorb: 2.5 } },
-      { id: 7, type: "output", x: 1200, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY, oname: "RLTA" } },
-      { id: 8, type: "output", x: 1200, y: 360, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY, oname: "BBFE" } }
-    ],
-    links: [{ from: 2, fo: "out", to: 3, ti: "uv" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" },
-      { from: 5, fo: "out", to: 9, ti: "x" }, { from: 9, fo: "out", to: 6, ti: "x" }, { from: 6, fo: "rlta", to: 7, ti: "rgba" }, { from: 6, fo: "bbfe", to: 8, ti: "rgba" }] });
 })();
 
 /* ---- block 8 (v42): Cracks (radial ground cracks) and Radial Repeat ---- */
@@ -686,53 +556,6 @@ vec2 rr_uv(vec2 uv, float n, float rad, float sc){ vec2 p=uv-0.5; float r=length
         code: c => `rr_uv(${c.in("uv")}, ${c.p("n")}, ${c.p("rad")}, ${c.p("sc")})` }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.groundCracks = () => ({ name: "Ground impact cracks (decal)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "ck_cracks", x: 0, y: 0, preview: true, p: { count: 8, len: 0.44, thick: 0.014, taper: 1, wob: 0.4, det: 14, br: 2, blen: 0.45, crater: 0.06, grow: 1, soft: 0.3, seed: 3 } },
-      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.shuriken = () => ({ name: "Petals (Radial Repeat)", cell: 1024, output: "image",
-    nodes: [
-      { id: 1, type: "rr_repeat", x: 0, y: 0, preview: true, p: { n: 6, rad: 0.24, sc: 1 } },
-      { id: 2, type: "shape", x: 260, y: 0, preview: true, p: { shape: "drop", size: 0.085, soft: 0.006, inner: 0.35, tip: 2.6 } },
-      { id: 3, type: "output", x: 520, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "gray", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "uv" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
-})();
-
-/* ---- block 9 (v43): ready-to-use VFX examples (distortion, cracks spreading) ---- */
-(function () {
-  "use strict";
-  const AF = window.AF = window.AF || {};
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  FP.shockDistort = () => ({ name: "Shockwave distortion 4×4 (normal map)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "ax_arc", x: 0, y: 0, preview: true, p: { start: 90, cw: true, inner: 0.02, outer: 0.08, soft: 0.04, caps: false, in_fill: 1 },
-        anim: { inner: { mode: "linear", a: 0.0, b: 0.42, ease: "out" }, outer: { mode: "linear", a: 0.06, b: 0.48, ease: "out" } } },
-      { id: 2, type: "time", x: 0, y: 320, preview: true, p: {} },
-      { id: 3, type: "oneminus", x: 240, y: 320, preview: true, p: {} },
-      { id: 4, type: "mul", x: 300, y: 60, preview: true, p: {} },
-      { id: 5, type: "gblur", x: 540, y: 60, preview: true, p: { radius: 3 } },
-      { id: 6, type: "output", x: 800, y: 60, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.03, alphaMode: "normal", nstr: 14, ngreen: "dx", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 4, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "x" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "x" }, { from: 5, fo: "out", to: 6, ti: "value" }] });
-  FP.cracksSpread = () => ({ name: "Ground cracks spreading 4×4 (decal)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "ck_cracks", x: 0, y: 0, preview: true, p: { count: 8, len: 0.44, thick: 0.014, taper: 1, wob: 0.4, det: 14, br: 2, blen: 0.45, crater: 0.05, grow: 1, soft: 0.3, seed: 5 },
-        anim: { grow: { mode: "linear", a: 0.05, b: 1, ease: "out" } } },
-      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#000000"], [0.5, "#ff5a1a"], [1, "#fff1c2"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  TP.heatHaze = () => ({ name: "Heat haze distortion (tileable normal)", cell: 512, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "noise", x: 0, y: 0, preview: true, p: { kind: "fbm", freq: 4, oct: 4, evolve: 0, seed: 11 } },
-      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 10, ngreen: "dx", ramp: GRAY } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 10 (v47): Flipbook Sample — read an existing flipbook sheet (EmberGen, Houdini, a stock pack) and replay it ---- */
@@ -842,26 +665,6 @@ float vg_sparkles(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_sparkles(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("speed")},${c.p("sharp")}), vec4(${c.p("seed")},${c.p("glow")},${c.p("rays")},${c.p("area")}))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.torchFlame = () => ({ name: "Torch flame 4×4 (Stylized Flame)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_flame", x: 0, y: 0, preview: true, p: { w: 0.16, h: 0.72, taper: 0.9, turb: 0.35, det: 4, speed: 2, soft: 0.12, base: 0.1, sway: 0.03, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0.05, hi: 0.95, gamma: 1, poster: 3, edge: 0.03, alphaMode: "color", acut: 0.1, ramp: [[0, "#4a0a02"], [0.35, "#d1380c"], [0.7, "#ff9a2a"], [1, "#fff4c8"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.dustPoof = () => ({ name: "Dust poof 4×4 (Smoke Puff + Lighting)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_smoke", x: 0, y: 0, preview: true, p: { r0: 0.1, r1: 0.4, det: 4, turb: 0.55, fade: 0.4, ease: 0.7, swirl: 1, rise: 0.06, seed: 2 } },
-      { id: 2, type: "st_light", x: 280, y: 0, preview: true, p: { az: 120, el: 40, bump: 12, mode: "1", amb: 0.25, mask: true } },
-      { id: 3, type: "output", x: 560, y: 0, preview: true, p: { lo: 0.02, hi: 0.85, gamma: 1, poster: 0, edge: 0.03, alphaMode: "color", acut: 0, ramp: [[0, "#3b3026"], [0.6, "#9c8a72"], [1, "#efe4d0"]] } },
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }, { from: 1, fo: "out", to: 3, ti: "alpha" }] });
-  FP.magicSparkles = () => ({ name: "Magic sparkles 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_sparkles", x: 0, y: 0, preview: true, p: { n: 18, size: 0.035, speed: 2, sharp: 4, rays: 5, glow: 0.6, area: 0.8, seed: 4 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#6a3cff"], [0.75, "#ffd27a"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 12 (v51): Caustics, Vortex, Fireball ---- */
@@ -924,25 +727,6 @@ vec2 vg_fireball(vec2 uv, vec4 A, vec4 B){
         code: c => { const e = `vg_fireball(vUv, vec4(${c.p("r0")},${c.p("r1")},${c.p("det")},${c.p("turb")}), vec4(${c.p("cool")},${c.p("fade")},${c.p("seed")},${c.p("rise")}))`; return { out: `${e}.x`, alpha: `${e}.y` }; } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.waterCaustics = () => ({ name: "Water caustics 4×4 (loop, tiles)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 15, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_caustics", x: 0, y: 0, preview: true, p: { scale: 3, speed: 1, width: 0.32, sharp: 1.8, warp: 0.45, layers: 2, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#2a8fb0"], [1, "#e8fbff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.portalVortex = () => ({ name: "Portal vortex 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_vortex", x: 0, y: 0, preview: true, p: { arms: 4, twist: 1.2, speed: 1, aw: 0.45, soft: 0.12, inner: 0.12, outer: 1, noise: 0.25, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.45, "#4b1fb0"], [0.8, "#3fe0c8"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.fireballBlast = () => ({ name: "Fireball explosion 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_fireball", x: 0, y: 0, preview: true, p: { r0: 0.08, r1: 0.42, det: 3, turb: 0.6, cool: 0.75, fade: 0.55, rise: 0.08, seed: 5 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.03, alphaMode: "color", acut: 0, ramp: [[0, "#1a1512"], [0.25, "#4a2a18"], [0.55, "#e0420e"], [0.8, "#ffb03a"], [1, "#fff6d8"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "alpha", to: 2, ti: "alpha" }] });
 })();
 
 /* ---- block 13 (v52): Make It Tile (Substance "Make It Tile Patch" style) ---- */
@@ -975,19 +759,6 @@ float st_mit(sampler2D s, vec2 uv, vec4 P){
     };
   });
 })();
-(function () {
-  const AF = window.AF; if (!AF || !AF.texturePresets) return;
-  AF.texturePresets.makeItTile = () => ({ name: "Make It Tile (seamless from a non-tiling graph)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "gradient", x: 0, y: 0, preview: true, p: { kind: "radial", offX: 0.18, offY: -0.12, scale: 0.8, rot: 0 } },
-      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 5, oct: 5, evolve: 0, seed: 7 } },
-      { id: 3, type: "mul", x: 260, y: 120, preview: true, p: {} },
-      { id: 4, type: "st_mit", x: 520, y: 120, preview: true, p: { w: 0.2, br: 0.5, seed: 0 } },
-      { id: 5, type: "output", x: 780, y: 120, preview: true, p: { lo: 0, hi: 0.8, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-})();
-
 /* ---- block 14 (v53): Beam / Trail strip, Shockwave Ring ---- */
 (function () {
   "use strict";
@@ -996,7 +767,7 @@ float st_mit(sampler2D s, vec2 uv, vec4 P){
   AF.registerTextureGlsl(`
 /* beam: A = core width, glow width, strands (whole), wobble ; B = scroll speed (whole = loops), detail (whole), end fade, seed ; C = breakup, 0,0,0 */
 vec2 vg_beam(vec2 uv, vec4 A, vec4 B, vec4 C){
-  float sp=floor(B.x+0.5), D=max(floor(B.y+0.5),1.), y=uv.y-0.5, core=0., glow=0.;
+  float D=max(floor(B.y+0.5),1.), sp=sign(B.x)*ceil(abs(floor(B.x+0.5))/D)*D, y=uv.y-0.5, core=0., glow=0.;
   for(int i=0;i<6;i++){ if(float(i)>=max(A.z,1.)) break; float fi=float(i);
     float off=(fbm(vec3(uv.x*D-uT*sp, fi*3.1, 0.2), vec3(D, 1e4, 1e4), 3., B.w+fi)-0.5)*A.w*2.;
     float d=abs(y-off*(0.3+0.7*fi/max(A.z-1.,1.)));
@@ -1023,7 +794,7 @@ vec2 vg_shock(vec2 uv, vec4 A, vec4 B, vec4 C){
         inputs: [], outputs: [{ n: "out", t: "f", label: "Beam" }, { n: "core", t: "f", label: "Core" }],
         params: [R("cw", "Core width", 0.002, 0.2, 0.001, 0.025, "Half-thickness of the bright core."), R("gw", "Glow width", 0.005, 0.4, 0.001, 0.08, "Size of the soft glow."),
           R("strands", "Strands", 1, 6, 1, 3, "Number of wobbly lines."), R("wob", "Wobble", 0, 0.5, 0.005, 0.12, "How far the strands snake up and down."),
-          R("speed", "Scroll speed", -8, 8, 1, 2, "Scrolls per loop (whole number)."), R("det", "Detail", 1, 12, 1, 3, "Waves along the strip (whole number keeps the tiling)."),
+          R("speed", "Scroll speed", -8, 8, 1, 2, "Waves that pass during the loop. Rounded up to a multiple of Detail, so the scroll always closes perfectly."), R("det", "Detail", 1, 12, 1, 3, "Waves along the strip (whole number keeps the tiling)."),
           R("brk", "Breakup", 0, 1, 0.01, 0.3, "Gaps along the beam."), R("ends", "End fade", 0, 0.5, 0.005, 0, "Fade at the left and right ends. Keep 0 for a tiling ribbon."),
           R("seed", "Seed", 0, 99, 1, 2, "Another beam.")],
         code: c => { const e = `vg_beam(vUv, vec4(${c.p("cw")},${c.p("gw")},${c.p("strands")},${c.p("wob")}), vec4(${c.p("speed")},${c.p("det")},${c.p("ends")},${c.p("seed")}), vec4(${c.p("brk")},0.,0.,0.))`;
@@ -1040,19 +811,6 @@ vec2 vg_shock(vec2 uv, vec4 A, vec4 B, vec4 C){
           return { out: `${e}.x`, dist: `${e}.y` }; } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.laserBeam = () => ({ name: "Laser beam strip 4×4 (tiles in U, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_beam", x: 0, y: 0, preview: true, p: { cw: 0.025, gw: 0.08, strands: 3, wob: 0.12, speed: 2, det: 3, brk: 0.3, ends: 0, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [0.4, "#1d4fff"], [0.8, "#7fe8ff"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.shockRing = () => ({ name: "Shockwave ring 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [
-      { id: 1, type: "vg_shock", x: 0, y: 0, preview: true, p: { r0: 0.04, r1: 0.46, w0: 0.08, w1: 0.01, noise: 0.35, det: 5, soft: 0.7, fade: 0.5, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#ff8a3c"], [1, "#fff2d6"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 15 (v54): Flood Fill to Random Grayscale, Ambient Occlusion (from height) ---- */
@@ -1113,17 +871,6 @@ float st_ao(sampler2D s, vec2 uv, vec4 A, float tile){
           return c.out([A], `st_ao(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("depth")}, ${c.p("amt")}, ${c.p("n")}), ${c.p("tile")})`); } }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  TP.floodStones = () => ({ name: "Stones: Flood Fill (random gray per stone) × AO", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "ax_cells", x: -280, y: 0, preview: true, p: { kind: "edge", freq: 6, jit: 1 } },
-      { id: 7, type: "smooth", x: 0, y: 0, preview: true, p: { edge: 0.12, soft: 0.01 } },
-      { id: 2, type: "st_flood", x: 280, y: 0, preview: true, p: { thr: 0.5, size: 200, lo: 0.25, hi: 1, seed: 0, tile: true } },
-      { id: 3, type: "st_ao", x: 280, y: 320, preview: true, p: { radius: 24, depth: 1.2, amt: 0.9, n: 12, tile: true } },
-      { id: 4, type: "mul", x: 820, y: 0, preview: true, p: {} },
-      { id: 5, type: "output", x: 1080, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: [[0, "#000000"], [1, "#ffffff"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 7, ti: "x" }, { from: 7, fo: "out", to: 2, ti: "x" }, { from: 1, fo: "out", to: 3, ti: "x" }, { from: 2, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
 
 /* ---- block 16 (v56): Magic Circle, Embers, Rising Aura ---- */
@@ -1141,7 +888,7 @@ float vg_magic(vec2 uv, vec4 A, vec4 B){
   float nr=max(floor(A.x+0.5),0.);
   for(int i=0;i<4;i++){ if(float(i)>=nr) break; v=max(v, mc_ring(r, B.z+ (0.62-B.z)*float(i)/max(nr-1.,1.), w)); }
   /* glyph band between 0.8 and 0.92, turning */
-  float G=max(floor(A.y+0.5),3.), ag=a+sp/G, cell=floor(ag/TAU*G), fa=fract(ag/TAU*G)-0.5;
+  float G=max(floor(A.y+0.5),3.), ag=a+sp, cell=floor(ag/TAU*G), fa=fract(ag/TAU*G)-0.5;
   vec4 h=hpart(int(mod(cell,G)), B.x, 71u); vec2 q=vec2(fa*TAU/G*0.86, r-0.86)/max(B.w,1e-3);
   float g=0.;
   if(h.x<0.33) g=1.-smoothstep(0.08,0.12,abs(q.x))*1.; else if(h.x<0.66) g=mc_ring(length(q),0.32,0.12); else g=1.-smoothstep(0.05,0.1,min(abs(q.x-q.y*0.6),abs(q.x+q.y*0.6)));
@@ -1150,7 +897,7 @@ float vg_magic(vec2 uv, vec4 A, vec4 B){
   /* star polygon, turning the other way */
   float n=max(floor(B.y+0.5),3.), as=a-sp/n*0.5, k=TAU/n;
   float sd=1e9; for(int i=0;i<12;i++){ if(float(i)>=n) break; float a0=float(i)*k+as*0., a1=a0+k*floor((n-1.)/2.);
-    vec2 P0=0.8*vec2(cos(a0-sp/n*0.5),sin(a0-sp/n*0.5)), P1=0.8*vec2(cos(a1-sp/n*0.5),sin(a1-sp/n*0.5));
+    vec2 P0=0.8*vec2(cos(a0-sp/n),sin(a0-sp/n)), P1=0.8*vec2(cos(a1-sp/n),sin(a1-sp/n));
     vec2 pa=p-P0, ba=P1-P0; float t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.); sd=min(sd,length(pa-ba*t)); }
   v=max(v, 1.-smoothstep(w*0.5, w*0.5+0.004, sd));
   return clamp(v,0.,1.); }
@@ -1185,7 +932,7 @@ float vg_aura(vec2 uv, vec4 A, vec4 B){
         desc: "A summoning circle in one node: outer rings, a band of glyphs that turns, inner rings and a star polygon that turns the other way. Spin is a whole number so it loops. Great as a ground decal or behind a spell.",
         inputs: [], outputs: [{ n: "out", t: "f", label: "" }],
         params: [R("rings", "Inner rings", 0, 4, 1, 2, "Extra rings inside the star."), R("glyphs", "Glyphs", 3, 48, 1, 18, "Number of glyphs in the band."),
-          R("spin", "Spin", -4, 4, 1, 1, "Turns per loop (whole number). 0 = still."), R("w", "Line width", 0.002, 0.06, 0.001, 0.012, "Thickness of every line."),
+          R("spin", "Spin", -4, 4, 1, 1, "Full turns of the glyph band per loop (whole number); the star turns the other way, one point per turn. 0 = still."), R("w", "Line width", 0.002, 0.06, 0.001, 0.012, "Thickness of every line."),
           R("star", "Star points", 3, 12, 1, 6, "Points of the star polygon."), R("inner", "Inner radius", 0.05, 0.6, 0.005, 0.2, "Radius of the smallest inner ring."),
           R("gs", "Glyph size", 0.02, 0.2, 0.001, 0.06, "Size of the glyphs."), R("seed", "Seed", 0, 99, 1, 3, "Other glyphs.")],
         code: c => `vg_magic(vUv, vec4(${c.p("rings")},${c.p("glyphs")},${c.p("spin")},${c.p("w")}), vec4(${c.p("seed")},${c.p("star")},${c.p("inner")},${c.p("gs")}))` },
@@ -1207,21 +954,6 @@ float vg_aura(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_aura(vUv, vec4(${c.p("n")},${c.p("w")},${c.p("speed")},${c.p("h")}), vec4(${c.p("seed")},${c.p("base")},${c.p("soft")},0.))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const out = (ramp, extra) => Object.assign({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp }, extra || {});
-  FP.magicCircle = () => ({ name: "Magic circle 4×4 (loop, decal)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_magic", x: 0, y: 0, preview: true, p: { rings: 2, glyphs: 18, spin: 1, w: 0.012, star: 6, inner: 0.2, gs: 0.06, seed: 3 } },
-      { id: 2, type: "st_glow", x: 280, y: 0, preview: true, p: { thr: 0.2, radius: 10, amt: 1.2, core: 1 } },
-      { id: 3, type: "output", x: 560, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#ff6a1a"], [0.8, "#ffd36b"], [1, "#ffffff"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
-  FP.campEmbers = () => ({ name: "Embers rising 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_embers", x: 0, y: 0, preview: true, p: { n: 30, size: 0.028, rise: 1, drift: 0.35, spread: 0.6, flick: 0.5, fade: 0.9, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#c2300a"], [0.8, "#ffae3d"], [1, "#fff3c8"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.healAura = () => ({ name: "Heal aura 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_aura", x: 0, y: 0, preview: true, p: { n: 10, w: 0.05, speed: 1, h: 0.9, soft: 0.6, base: 0.6, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#1f9e5a"], [0.85, "#9dffb8"], [1, "#ffffff"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 17 (v57): Dissolve (burn edge) ---- */
@@ -1261,18 +993,6 @@ vec2 vg_dissolve(vec2 uv, float x, float m, vec4 A, vec4 B){
         } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.burnAway = () => ({ name: "Burn away 4×4 (Dissolve, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
-    nodes: [
-      { id: 1, type: "shape", x: 0, y: 0, preview: true, p: { shape: "circle", size: 0.4, soft: 0.02, inner: 0 } },
-      { id: 2, type: "vg_dissolve", x: 260, y: 0, preview: true, p: { mode: "life", amt: 0.5, edge: 0.07, soft: 0.01, scale: 5, dir: "1", dw: 0.45, seed: 4 } },
-      { id: 3, type: "st_glow", x: 520, y: 160, preview: true, p: { thr: 0.1, radius: 8, amt: 1.4, core: 1 } },
-      { id: 4, type: "add", x: 780, y: 0, preview: true, p: {} },
-      { id: 5, type: "mul", x: 520, y: -120, preview: true, p: {} },
-      { id: 7, type: "constant", x: 260, y: -200, preview: false, p: { value: 0.3 } },
-      { id: 6, type: "output", x: 1040, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.2, "#3a2a26"], [0.35, "#6b5a50"], [0.6, "#ff5a10"], [0.85, "#ffc14a"], [1, "#fff6dc"]] } }
-    ],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 5, ti: "a" }, { from: 7, fo: "out", to: 5, ti: "b" }, { from: 2, fo: "edge", to: 3, ti: "x" }, { from: 5, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 6, ti: "value" }] });
 })();
 
 /* ---- block 18 (v60): Slash Arc, Rain / Snow, Bubbles ---- */
@@ -1349,20 +1069,6 @@ float vg_bubbles(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_bubbles(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("speed")},${c.p("wob")}), vec4(${c.p("seed")},${c.p("rim")},${c.p("hl")},${c.p("spread")}))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const out = (ramp) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp });
-  FP.slashArc = () => ({ name: "Sword slash arc 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 30, quality: 2,
-    nodes: [{ id: 1, type: "vg_slash", x: 0, y: 0, preview: true, p: { rad: 0.7, th: 0.2, arc: 200, start: 160, sweep: 0.35, tail: 0.8, streaks: 2, sdet: 4, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.4, "#2f6bff"], [0.8, "#9fd8ff"], [1, "#ffffff"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.rainLoop = () => ({ name: "Rain 4×4 (loop, tiles)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 24, quality: 2,
-    nodes: [{ id: 1, type: "vg_fall", x: 0, y: 0, preview: true, p: { n: 60, size: 0.006, speed: 2, wind: 0.15, stretch: 1, tw: 0, layers: 3, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [1, "#cfe3ff"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.poisonBubbles = () => ({ name: "Poison bubbles 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_bubbles", x: 0, y: 0, preview: true, p: { n: 16, size: 0.04, speed: 1, wob: 0.6, rim: 0.18, hl: 0.9, spread: 0.7, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [0.5, "#4fd13a"], [1, "#eaffd0"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 19 (v65): Shield Impact (hex), Clock Wipe (cooldown) ---- */
@@ -1423,32 +1129,6 @@ vec2 vg_clock(vec2 uv, vec4 A, vec4 B){
           return { out: `${e}.x`, edge: `${e}.y` }; } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.shieldHit = () => ({ name: "Shield impact hex 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [{ id: 1, type: "vg_shield", x: 0, y: 0, preview: true, p: { hexes: 12, lw: 0.08, rim: 0.25, speed: 1, ix: 0.62, iy: 0.6, rw: 0.14, fade: 0.55, base: 0.12, flash: 1.4 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.35, "#0f5fbf"], [0.75, "#59d6ff"], [1, "#ffffff"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.cooldownRing = () => ({ name: "Cooldown ring 4×4 (UI)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 15, quality: 2,
-    nodes: [{ id: 1, type: "vg_clock", x: 0, y: 0, preview: true, p: { mode: "life", amt: 0.6, start: 0, dir: "1", glow: 0.4, soft: 0.004, inner: 0.7, outer: 0.92, ticks: 12 } },
-      { id: 3, type: "add", x: 280, y: 0, preview: true, p: {} },
-      { id: 2, type: "output", x: 540, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: [[0, "#000000"], [0.5, "#c9a227"], [1, "#fff6cf"]] } }],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "edge", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
-})();
-
-/* ---- block 20 (v67): Texture presets that use the new nodes ---- */
-(function () {
-  const AF = window.AF; if (!AF) return;
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const RAMP = (r) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: r });
-  TP.lavaCracks = () => ({ name: "Lava cracks (tileable, glow)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "ax_cells", x: 0, y: 0, preview: true, p: { kind: "crack", freq: 5, jit: 1 } },
-      { id: 2, type: "noise", x: 0, y: 300, preview: true, p: { kind: "fbm", freq: 6, oct: 4, evolve: 0, seed: 11 } },
-      { id: 3, type: "distort", x: 280, y: 120, preview: true, p: { strength: 0.025, mode: "center", angle: 90, tile: true } },
-      { id: 4, type: "st_glow", x: 560, y: 120, preview: true, p: { thr: 0.2, radius: 18, amt: 1.6, core: 1, tile: true } },
-      { id: 5, type: "output", x: 840, y: 120, preview: true, p: RAMP([[0, "#0b0605"], [0.25, "#4a0d04"], [0.55, "#e0400c"], [0.8, "#ffb028"], [1, "#fff4c0"]]) }
-    ],
-    links: [{ from: 1, fo: "out", to: 3, ti: "src" }, { from: 2, fo: "out", to: 3, ti: "map" }, { from: 3, fo: "out", to: 4, ti: "x" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
 })();
 
 /* ---- block 21 (v70): Speed Lines, Dust Ring (landing), Impact Star (anime hit) ---- */
@@ -1511,20 +1191,6 @@ vec2 vg_star(vec2 uv, vec4 A, vec4 B){
         code: c => { const e = `vg_star(vUv, vec4(${c.p("n")},${c.p("inner")},${c.p("outer")},${c.p("sharp")}), vec4(${c.p("seed")},${c.p("flash")},${c.p("ring")},0.))`; return { out: `${e}.x`, core: `${e}.y` }; } }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const out = r => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "black", ramp: r });
-  FP.speedLines = () => ({ name: "Speed lines 4×4 (anime, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 12, quality: 2,
-    nodes: [{ id: 1, type: "vg_speed", x: 0, y: 0, preview: true, p: { n: 90, inner: 0.55, jit: 0.35, th: 0.012, speed: 2, soft: 0.3, seed: 1 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: out([[0, "#000000"], [1, "#ffffff"]]) }], links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.dustLanding = () => ({ name: "Dust ring landing 4×4 (side view)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_dust", x: 0, y: 0, preview: true, p: { rad: 0.38, th: 0.15, det: 4, turb: 1, fade: 0.35, h: 1, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#3a3026"], [0.6, "#9c8a72"], [1, "#efe4d0"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
-  FP.animeHit = () => ({ name: "Anime hit star 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 24, quality: 2,
-    nodes: [{ id: 1, type: "vg_star", x: 0, y: 0, preview: true, p: { n: 9, inner: 0.18, outer: 0.8, sharp: 3, flash: 0.15, ring: 0.8, seed: 2 } },
-      { id: 3, type: "add", x: 280, y: 0, preview: true, p: {} },
-      { id: 2, type: "output", x: 540, y: 0, preview: true, p: out([[0, "#000000"], [0.45, "#ff7a00"], [0.8, "#ffe14d"], [1, "#ffffff"]]) }],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 1, fo: "core", to: 3, ti: "b" }, { from: 3, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 22 (v71): Tornado, Frost Spread, Ripples ---- */
@@ -1596,20 +1262,6 @@ float vg_ripple(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_ripple(vUv, vec4(${c.p("n")},${c.p("rad")},${c.p("w")},${c.p("waves")}), vec4(${c.p("seed")},${c.p("str")},0.,0.))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  FP.tornadoLoop = () => ({ name: "Tornado 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_tornado", x: 0, y: 0, preview: true, p: { base: 0.1, top: 0.75, flare: 1.6, wob: 0.18, spin: 2, det: 3, con: 1.8, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 0.9, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#2a2f3a"], [0.6, "#8f9aac"], [1, "#e8eef7"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
-  FP.frostSpread = () => ({ name: "Frost spread 4×4 (one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_frost", x: 0, y: 0, preview: true, p: { rad: 0.55, rough: 1.2, scale: 9, sharp: 4, glow: 0.6, edge: 0, seed: 4 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#0b2440"], [0.5, "#4fb3e8"], [1, "#f2fbff"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "mask", to: 2, ti: "alpha" }] });
-  FP.rainRipples = () => ({ name: "Rain ripples 4×4: height + normal map (puddles, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_ripple", x: 0, y: 0, preview: true, p: { n: 6, rad: 0.3, w: 0.05, waves: 2, str: 1, seed: 5 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#000000"], [1, "#ffffff"]], oname: "H" } },
-      { id: 3, type: "output", x: 300, y: 330, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 10, ngreen: "dx", ntile: true, ramp: [[0, "#000000"], [1, "#ffffff"]], oname: "N" } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 3, ti: "value" }] });
 })();
 
 /* ---- block 23 (v73): Substance-style Height Blend, Bricks / Tiles, Scratches ---- */
@@ -1675,36 +1327,6 @@ float st_scratch(vec2 uv, vec4 A, vec4 B){
         code: c => `st_scratch(vUv, vec4(${c.p("n")},${c.p("len")},${c.p("w")},${c.p("ang")}), vec4(${c.p("spread")},${c.p("seed")},${c.p("ivar")},${c.p("soft")}))` }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  const OUT = (mode, ramp) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: mode, ramp: ramp || GRAY, nstr: 6, ngreen: "dx", ntile: true });
-  TP.pavers = () => ({ name: "Stone pavers: height + normal map (tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
-      { id: 2, type: "st_scratch", x: 0, y: 260, preview: true, p: { n: 40, len: 0.35, w: 0.002, ang: 20, spread: 40, ivar: 0.6, soft: 0.4, seed: 6 } },
-      { id: 3, type: "sub", x: 280, y: 100, preview: true, p: {} },
-      { id: 4, type: "output", x: 540, y: 100, preview: true, p: Object.assign(OUT("gray"), { oname: "H" }) },
-      { id: 5, type: "output", x: 540, y: 430, preview: true, p: Object.assign(OUT("normal"), { nstr: 8, oname: "N" }) }],
-    links: [{ from: 1, fo: "out", to: 3, ti: "a" }, { from: 2, fo: "out", to: 3, ti: "b" }, { from: 3, fo: "out", to: 4, ti: "value" }, { from: 3, fo: "out", to: 5, ti: "value" }] });
-  TP.scratchedIce = () => ({ name: "Scratched ice: color + normal map (skate marks, tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "st_scratch", x: 0, y: 0, preview: true, p: { n: 80, len: 0.6, w: 0.0015, ang: 10, spread: 25, ivar: 0.7, soft: 0.5, seed: 9 } },
-      { id: 3, type: "noise", x: 0, y: 260, preview: true, p: { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 4 } },
-      { id: 6, type: "constant", x: 0, y: 480, preview: false, p: { value: 0.6 } },
-      { id: 4, type: "mul", x: 280, y: 260, preview: true, p: {} },
-      { id: 5, type: "max", x: 540, y: 100, preview: true, p: {} },
-      { id: 2, type: "output", x: 800, y: 100, preview: true, p: Object.assign(OUT("black", [[0, "#0d2a44"], [0.4, "#5aa9d6"], [1, "#f4fbff"]]), { oname: "Color" }) },
-      { id: 7, type: "oneminus", x: 540, y: 430, preview: true, p: {} },
-      { id: 8, type: "output", x: 800, y: 430, preview: true, p: Object.assign(OUT("normal"), { nstr: 3, oname: "N" }) }],
-    links: [{ from: 3, fo: "out", to: 4, ti: "a" }, { from: 6, fo: "out", to: 4, ti: "b" }, { from: 1, fo: "out", to: 5, ti: "a" }, { from: 4, fo: "out", to: 5, ti: "b" }, { from: 5, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 7, ti: "x" }, { from: 7, fo: "out", to: 8, ti: "value" }] });
-})();
-
-/* ---- block 24 (v74): ready-to-use normal map presets from the new generators ---- */
-(function () {
-  "use strict";
-  const AF = window.AF = window.AF || {};
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
-  const NRM = s => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: s, ngreen: "dx", ntile: true, ramp: [[0, "#000000"], [1, "#ffffff"]] });
 })();
 
 /* ---- block 25 (v76): Ice Shards burst, Plasma Orb, Rising Symbols (heal / buff) ---- */
@@ -1793,20 +1415,6 @@ float vg_symbols(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_symbols(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("rise")},${c.p("sway")}), vec4(${c.p("seed")},${c.p("shape")},${c.p("th")},0.))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const O = (ramp, mode) => ({ lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: mode || "black", acut: 0, ramp });
-  FP.iceShatter = () => ({ name: "Ice shatter 4×4 (shards, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 20, quality: 2,
-    nodes: [{ id: 1, type: "vg_shards", x: 0, y: 0, preview: true, p: { n: 14, len: 0.09, w: 0.025, reach: 0.38, spin: 0.6, grav: 0.4, fade: 0.55, seed: 7 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#06223a"], [0.5, "#4fb3e8"], [1, "#f2fbff"]], "color") }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
-  FP.plasmaOrb = () => ({ name: "Plasma orb 4×4 (loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_orb", x: 0, y: 0, preview: true, p: { rad: 0.4, arcs: 5, aw: 0.008, rim: 0.6, core: 0.9, speed: 1, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#000000"], [0.4, "#3a2cff"], [0.75, "#58d6ff"], [1, "#ffffff"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-  FP.healPlus = () => ({ name: "Heal crosses 4×4 (rising, loop)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_symbols", x: 0, y: 0, preview: true, p: { shape: "0", n: 8, size: 0.075, rise: 0.75, sway: 0.4, th: 0.3, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: O([[0, "#000000"], [0.5, "#2fd47a"], [1, "#eaffd9"]]) }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
 /* ---- block 26 (v77): Curvature, Highpass, Edge Wear (Substance-style height tools) ---- */
@@ -1866,44 +1474,6 @@ float st_wear(sampler2D s, vec2 uv, vec4 A, float seed, float tile){
         fx: c => { const A = c.input("x"); return c.out([A], `st_wear(${c.tx(A)}, vUv, vec4(${c.p("radius")}/512., ${c.p("amt")}, ${c.p("scale")}, ${c.p("brk")}), ${c.p("seed")}, ${c.p("tile")})`); } }
     };
   });
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  TP.paversWear = () => ({ name: "Pavers: curvature + edge wear (tileable)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "st_bricks", x: 0, y: 0, preview: true, p: { cols: 4, rows: 8, off: 0.5, gap: 0.012, bev: 0.02, hvar: 0.3, seed: 1 } },
-      { id: 2, type: "st_wear", x: 280, y: 0, preview: true, p: { radius: 2.5, amt: 0.55, scale: 48, brk: 0.9, seed: 2, tile: true } },
-      { id: 3, type: "st_curv", x: 280, y: 260, preview: true, p: { mode: "2", radius: 3, str: 8, tile: true } },
-      { id: 4, type: "sub", x: 800, y: 120, preview: true, p: {} },
-      { id: 5, type: "output", x: 1060, y: 120, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#1c1712"], [0.45, "#6d6152"], [0.8, "#b9ab95"], [1, "#efe6d6"]] } },
-      { id: 6, type: "add", x: 540, y: -120, preview: true, p: {} },
-      { id: 7, type: "constant", x: 280, y: -200, preview: false, p: { value: 0.55 } },
-      { id: 8, type: "mul", x: 800, y: -120, preview: true, p: {} }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 1, fo: "out", to: 3, ti: "x" }, { from: 1, fo: "out", to: 6, ti: "a" }, { from: 2, fo: "out", to: 6, ti: "b" },
-      { from: 6, fo: "out", to: 8, ti: "a" }, { from: 7, fo: "out", to: 8, ti: "b" }, { from: 8, fo: "out", to: 4, ti: "a" }, { from: 3, fo: "out", to: 4, ti: "b" }, { from: 4, fo: "out", to: 5, ti: "value" }] });
-})();
-
-/* ---- block 27 (v78): Frozen lake, a full texture set (color + normal + roughness) in one graph ---- */
-(function () {
-  "use strict";
-  const AF = window.AF = window.AF || {};
-  const TP = AF.texturePresets = AF.texturePresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  TP.frozenLake = () => ({ name: "Frozen lake floor: color + normal + roughness + height (tileable set)", cell: 1024, output: "image", seam: "wrap",
-    nodes: [
-      { id: 1, type: "ax_cells", x: 0, y: 0, preview: true, p: { kind: "crack", freq: 4, jit: 1, thick: 0.015, soft: 0.01, evolve: 0, seed: 3 } },
-      { id: 2, type: "st_scratch", x: 0, y: 280, preview: true, p: { n: 70, len: 0.6, w: 0.0018, ang: 15, spread: 30, ivar: 0.7, soft: 0.5, seed: 9 } },
-      { id: 3, type: "noise", x: 0, y: 560, preview: true, p: { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 4 } },
-      { id: 4, type: "max", x: 280, y: 140, preview: true, p: {} },
-      { id: 5, type: "constant", x: 0, y: 820, preview: false, p: { value: 0.55 } },
-      { id: 6, type: "mul", x: 280, y: 560, preview: true, p: {} },
-      { id: 7, type: "add", x: 560, y: 300, preview: true, p: {} },
-      { id: 8, type: "oneminus", x: 560, y: 60, preview: true, p: {} },
-      { id: 9, type: "output", x: 840, y: 470, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "black", ramp: [[0, "#071c30"], [0.35, "#1f6f9e"], [0.7, "#8fd3f0"], [1, "#f4fcff"]], oname: "BaseColor" } },
-      { id: 10, type: "output", x: 840, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "normal", nstr: 4, ngreen: "dx", ntile: true, ramp: GRAY, oname: "N" } },
-      { id: 11, type: "output", x: 840, y: 940, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "R" } },
-      { id: 12, type: "output", x: 1120, y: 470, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "gray", ramp: GRAY, oname: "H" } }],
-    links: [{ from: 1, fo: "out", to: 4, ti: "a" }, { from: 2, fo: "out", to: 4, ti: "b" }, { from: 3, fo: "out", to: 6, ti: "a" }, { from: 5, fo: "out", to: 6, ti: "b" },
-      { from: 6, fo: "out", to: 7, ti: "a" }, { from: 4, fo: "out", to: 7, ti: "b" }, { from: 4, fo: "out", to: 8, ti: "x" },
-      { from: 7, fo: "out", to: 9, ti: "value" }, { from: 8, fo: "out", to: 10, ti: "value" }, { from: 4, fo: "out", to: 11, ti: "value" }, { from: 7, fo: "out", to: 12, ti: "value" }] });
 })();
 
 /* ---- block 28 (v79): Scorch Mark (decal), Falling Leaves / Petals ---- */
@@ -1967,34 +1537,5 @@ float vg_leaves(vec2 uv, vec4 A, vec4 B){
         code: c => `vg_leaves(vUv, vec4(${c.p("n")},${c.p("size")},${c.p("fall")},${c.p("sway")}), vec4(${c.p("seed")},${c.p("flut")},${c.p("shape")},0.))` }
     };
   });
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {}, TP = AF.texturePresets = AF.texturePresets || {};
-  FP.scorchBurn = () => ({ name: "Scorch mark burn-in 4×4 (decal, one-shot)", cols: 4, rows: 4, cell: 256, mode: "oneshot", fps: 12, quality: 2,
-    nodes: [{ id: 1, type: "vg_scorch", x: 0, y: 0, preview: true, p: { rad: 0.42, rough: 0.6, det: 5, streak: 0.8, rim: 1.3, burn: 1, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0.02, alphaMode: "color", acut: 0, ramp: [[0, "#0a0806"], [0.4, "#7a1d00"], [0.75, "#ff7a1a"], [1, "#ffe07a"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "alpha" }, { from: 1, fo: "embers", to: 2, ti: "value" }] });
-  FP.sakuraPetals = () => ({ name: "Falling petals 4×4 (loop, wraps)", cols: 4, rows: 4, cell: 256, mode: "loop", fps: 16, quality: 2,
-    nodes: [{ id: 1, type: "vg_leaves", x: 0, y: 0, preview: true, p: { shape: "1", n: 14, size: 0.09, fall: 1, sway: 0.8, flut: 1, seed: 2 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "color", acut: 0, ramp: [[0, "#c4457a"], [0.6, "#ff9fc4"], [1, "#fff0f6"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }, { from: 1, fo: "out", to: 2, ti: "alpha" }] });
-  TP.scorchDecal = () => ({ name: "Scorch mark decal (soot alpha)", cell: 1024, output: "image",
-    nodes: [{ id: 1, type: "vg_scorch", x: 0, y: 0, preview: true, p: { rad: 0.38, rough: 0.6, det: 5, streak: 0.8, rim: 0, burn: 0, seed: 3 } },
-      { id: 2, type: "output", x: 300, y: 0, preview: true, p: { lo: 0, hi: 1, gamma: 1, poster: 0, edge: 0, alphaMode: "color", acut: 0, ramp: [[0, "#0d0a08"], [1, "#2a2018"]] } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "alpha" }, { from: 1, fo: "out", to: 2, ti: "value" }] });
 })();
 
-/* ---- block 29 (v83): Random atlas examples (2×2 like hand-made smoke / electricity sheets: any cell, any order) ---- */
-(function () {
-  "use strict";
-  const AF = window.AF = window.AF || {};
-  const FP = AF.flipbookPresets = AF.flipbookPresets || {};
-  const GRAY = [[0, "#000000"], [1, "#ffffff"]];
-  FP.smokeAtlas = () => ({ name: "Smoke puffs atlas 2×2 (Random atlas)", cols: 2, rows: 2, cell: 256, mode: "oneshot", vary: true, stillT: 0.42, varyMoment: 0.25, fps: 8, quality: 2,
-    nodes: [{ id: 1, type: "vg_smoke", x: 0, y: 0, preview: true, p: { r0: 0.12, r1: 0.42, det: 3, turb: 0.7, fade: 0.9, ease: 0.6, swirl: 0.6, rise: 0, seed: 2 } },
-      { id: 2, type: "gblur", x: 280, y: 0, preview: true, p: {} },
-      { id: 3, type: "output", x: 560, y: 0, preview: true, p: { lo: 0.05, hi: 0.6, gamma: 1, poster: 0, edge: 0.04, alphaMode: "gray", ramp: GRAY } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "x" }, { from: 2, fo: "out", to: 3, ti: "value" }] });
-  FP.electricAtlas = () => ({ name: "Electric arcs atlas 2×2 (Random atlas)", cols: 2, rows: 2, cell: 256, mode: "loop", vary: true, stillT: 0.5, varyMoment: 0, varyTurn: true, fps: 12, quality: 2,
-    nodes: [{ id: 1, type: "lg_bolt", x: 0, y: 0, preview: true, p: { ax: 0.2, ay: 0.75, bx: 0.8, by: 0.25, amp: 0.32, freq: 3, rough: 0.75, thick: 0.01, glowW: 0.02, glowA: 0.35, branches: 3, blen: 0.45, seed: 4, flick: 0, taper: true } },
-      { id: 2, type: "output", x: 280, y: 0, preview: true, p: { lo: 0.02, hi: 1, gamma: 1, poster: 0, edge: 0.04, alphaMode: "gray", ramp: GRAY } }],
-    links: [{ from: 1, fo: "out", to: 2, ti: "value" }] });
-})();

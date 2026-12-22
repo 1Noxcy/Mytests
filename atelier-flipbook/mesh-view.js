@@ -493,7 +493,7 @@ void main(){
     catch (e) { res = { values: new Map(), errors: new Map([[-1, e.message || String(e)]]) }; }
     if (!res.upstream) res.upstream = new Set();
     lastEval = res;
-    animated = P.nodes.some(n => { const d = app.DEFS[n.type]; return d && d.domain === "mesh" && (d.animated || d.anim || (AF.anim && AF.anim.has(n))); });   // animated settings (node.anim) count too
+    animated = P.nodes.some(n => { const d = app.DEFS[n.type]; return d && d.domain === "mesh" && (((d.animated || d.anim) && !(d.still && d.still(n))) || (AF.anim && AF.anim.has(n))); });   // animated settings (node.anim) count too
     evCount++; evCost = performance.now() - t0;
   }
   function pickShown() {
@@ -1134,6 +1134,11 @@ void main(){
       if (wantGlb) files.push({ name: it.name + ".glb", data: buildGLB(it.m, o, it.name) });
       if (wantObj) { const ob = buildOBJ(it.m, o, it.name); if (!ob.nf) throw new Error(FLAT_MSG); files.push({ name: it.name + ".obj", data: enc.encode(ob.obj) }); if (o.mtl) files.push({ name: it.name + ".mtl", data: enc.encode(buildMTL(it.name)) }); }
     }
+    if (o.raw) {   // v108 "Export file": the mesh file alone (a .zip only when there are several pieces)
+      const ms = files.filter(f => /\.(fbx|glb|obj)$/.test(f.name));
+      if (ms.length === 1) return { blob: new Blob([ms[0].data], { type: "application/octet-stream" }), filename: ms[0].name, files: ms.map(f => ({ name: f.name, size: f.data.length })) };
+      return { blob: zipStore(ms), filename: base + ".zip", files: ms.map(f => ({ name: f.name, size: f.data.length })) };
+    }
     files.push({ name: "README_Unreal.txt", data: enc.encode(exportNotes(o, base, wantObj, wantGlb, wantFbx, parts ? list.length : 0)) });
     if (AF.unreal && AF.unreal.meshFiles) try { AF.unreal.meshFiles({ base, o, mesh: r.mesh, wantObj, wantGlb, files: files.filter(f => /\.(fbx|glb|obj)$/.test(f.name)).map(f => f.name) }).forEach(f => files.push(f)); } catch (e) { console.warn("unreal mesh sheet", e); }
     return { blob: zipStore(files), filename: base + ".zip", files: files.map(f => ({ name: f.name, size: f.data.length })) };
@@ -1155,67 +1160,63 @@ void main(){
       for (let i = 0; i < P.length; i += 3) { P[i] -= c[0]; P[i + 1] -= y; P[i + 2] -= c[2]; } }
     return o;
   }
+  /* v108: simplified mesh Export. Two big buttons: "Unreal Engine" (FBX + import notes; VAT when the mesh is animated)
+     or "file" (FBX, GLB or OBJ alone). Kept: the name and, for a mesh made of pieces, one file per piece.
+     Everything else uses the settings that are right for Unreal (cm, Z up, front +X, normals, UVs, vertex colors, UV 2). */
+  const XP_DEF = { normals: true, uvs: true, colors: true, uv2: true, scale: 1, up: "z", objAxes90: true, front: "x", flip: false, mtl: true, quads: true, pivot: "center" };
   function exportDialog() {
     if (!app) return;
     const r = outputMesh();
     if (r.err) { app.toast(r.err); return; }
-    const o = Object.assign({}, S.exp), m = r.mesh, b = AF.mesh.bounds(m);
-    const md = $c("div", "modal mv-modal"); md.setAttribute("role", "dialog"); md.setAttribute("aria-label", "Export mesh");
-    md.innerHTML = `<div class="box"><b style="font-size:15px">Export mesh for Unreal (.zip)</b>
-      <div class="row wide" data-tip="Asset name. Unreal's convention for static meshes is the SM_ prefix. Letters, digits and _ only."><label for="mvName">File name</label><input type="text" id="mvName" spellcheck="false"></div>
-      <div class="row wide" data-tip="glTF binary (.glb) carries normals and UVs with exact units (meters, converted by Unreal). OBJ is the most universal. FBX: Unreal's classic format, in cm, with normals, UVs, UV 2 and vertex colors. Everything is packed in one .zip."><label for="mvFmt">Format</label><select id="mvFmt"><option value="both">GLB + OBJ</option><option value="glb">glTF binary (.glb)</option><option value="obj">OBJ</option><option value="fbx">FBX (binary)</option></select></div>
-      <div class="row wide" id="mvSplitRow" data-tip="This mesh is made of separate pieces (Debris chunks, or the inputs of a Merge). On: one file per piece (SM_Name_01, _02…) in the .zip, each with its own pivot, ready to be several meshes of a Niagara Mesh Renderer. Off: one single mesh."><label for="mvSplit">Pieces</label><select id="mvSplit"><option value="1">One file per piece</option><option value="0">One single mesh</option></select></div>
-      <div class="row wide" id="mvPivotRow" data-tip="Origin of each piece's file. Centre: the middle of the piece (it spins around itself as a Niagara mesh particle). Bottom: middle, resting on Z = 0. Keep: the piece stays where it is in the scene."><label for="mvPivot">Piece pivot</label><select id="mvPivot"><option value="center">Centre of the piece</option><option value="bottom">Bottom of the piece (Z = 0)</option><option value="keep">Keep its place</option></select></div>
-      <div class="row wide" data-tip="Size multiplier. 1 = keep the sizes shown here (1 unit = 1 cm, like Unreal). 0.5 makes it half as big."><label for="mvScale">Scale</label><input type="number" id="mvScale" min="0.001" max="1000" step="0.1"></div>
-      <div class="row wide" data-tip="Which Unreal direction the side facing you here should point to. +X is Unreal's forward axis (what most Blueprints and Niagara mesh orientation expect). +Y is what Blender files give by default."><label for="mvFront">Front faces</label><select id="mvFront"><option value="x">Unreal +X (forward)</option><option value="y">Unreal +Y</option></select></div>
-      <div class="row wide" data-tip="OBJ only (the .glb is always right, Unreal converts glTF by itself). Unreal 5 reads an OBJ as Z-up (checked on UE 5.8 Interchange: file (x, y, z) becomes Unreal (x, -y, z)), so keep Unreal for Unreal. Pick Blender / Y-up only for tools that read OBJ as Y-up (Blender default, Maya)."><label for="mvUp">OBJ axes</label><select id="mvUp"><option value="z">Unreal (Z-up)</option><option value="y">Blender / Y-up</option></select></div>
-      <div class="checks">
-        <label class="check" data-tip="Write the vertex normals so Unreal keeps the shading you see here (smooth or hard edges)."><input type="checkbox" id="mvN"> Normals</label>
-        <label class="check" data-tip="Write the UVs (texture coordinates). Needed for any texture or flipbook on the mesh."><input type="checkbox" id="mvUV"> UVs</label>
-        <label class="check" data-tip="Write the vertex colors (RGBA, from UV Fade → Vertex Color) into the .glb as COLOR_0. In Unreal use them with a Vertex Color node (e.g. Opacity × A). OBJ cannot carry them."><input type="checkbox" id="mvCol"> Vertex colors</label>
-        <label class="check" data-tip="Write the second UV channel into the .glb (TEXCOORD_1, UV channel 1 in Unreal). OBJ cannot carry it."><input type="checkbox" id="mvUV2"> UV 2</label>
-        <label class="check" data-tip="Add a .mtl file next to the .obj with a placeholder material slot, so Unreal creates one material slot with a clear name."><input type="checkbox" id="mvMtl"> .mtl file</label>
-        <label class="check" data-tip="Reverse every triangle (winding and normals). Use it only if the mesh shows red (back) faces where you expect the front."><input type="checkbox" id="mvFlip"> Flip faces</label>
+    const m = r.mesh, b = AF.mesh.bounds(m), nParts = (meshParts(m) || []).length, IC = AF.XP_ICON || {};
+    let fmt = ["fbx", "glb", "obj"].includes(S.exp.fileFmt) ? S.exp.fileFmt : "fbx";
+    const md = $c("div", "modal xp"); md.setAttribute("role", "dialog"); md.setAttribute("aria-label", "Export mesh");
+    md.innerHTML = `<div class="box">
+      <div class="xp-h"><b>Export mesh</b><span class="xp-sub">${animated ? "Animated mesh: Unreal gets the whole animation as a VAT" : "Static mesh, Unreal axes (X forward, Y right, Z up), in cm"}</span></div>
+      <div class="xp-f">
+        <label data-tip="Asset name. Unreal's convention for static meshes is the SM_ prefix. Letters, digits and _ only."><span>Name</span><input type="text" id="mvName" spellcheck="false" autocomplete="off"></label>
+        ${nParts ? `<label data-tip="This mesh is made of ${nParts} separate pieces (Debris chunks, or the inputs of a Merge). One file per piece: SM_Name_01, _02…, each with its pivot at its centre, ready for a Niagara Mesh Renderer."><span>Pieces</span><select id="mvSplit"><option value="1">One file per piece</option><option value="0">One single mesh</option></select></label>` : "<span></span>"}
       </div>
-      <p class="hint" id="mvInfo"></p>
-      <p class="hint" data-tip="The export is one static mesh. Animated settings (◆) are frozen at the current frame of the timeline.">${animated ? `<b>Animated mesh:</b> <b>Export .zip</b> freezes frame ${(app.frame | 0) + 1} as a static mesh; <b>Export VAT</b> keeps the whole animation (mesh + 2 textures + a .txt with the values to type in Unreal).` : "Exports a static mesh. Animate a setting (◆) to unlock the VAT export."}</p>
-      <div class="ue"><b>Import into Unreal</b><ol>
-        <li>Unzip, then drag the <code>.glb</code> (or <code>.fbx</code>, <code>.obj</code>) into the Content Browser. It becomes a Static Mesh (one per piece when the pieces are split).</li>
-        <li>Keep <code>Import Uniform Scale</code> at 1: sizes come in in centimeters.</li>
-        <li>Keep the file's normals (do not recompute them).</li>
-        <li>UVs are converted to each format's origin (OBJ bottom-left, glTF top-left), so textures land as shown here (to verify).</li>
-        <li>Up and front are already converted: Z up, front toward the Front setting (checked in UE 5.8 for the .glb and the .obj with OBJ axes = Unreal). Leave <code>Import Rotation</code> at 0.</li>
-        <li>Red faces here = back faces: make the material <code>Two Sided</code> or tick Flip faces.</li></ol></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="mvCancel">Cancel</button>${animated ? `<button class="btn" id="mvVat" data-tip="Vertex Animation Texture: plays this animated mesh in Unreal without a skeleton (Niagara mesh particles, props). Exports the mesh at rest + a 16-bit position texture and a normal texture (one column per vertex, one row per frame of the timeline) + the material recipe. Uses the scale and front settings above.">Export VAT (.zip)</button>` : ""}<button class="btn primary" id="mvGo">Export .zip</button></div></div>`;
+      <p class="xp-info" id="mvInfo"></p>
+      <div class="xp-go">
+        <button type="button" class="xp-card xp-ue" id="mvGo" data-tip="${animated ? "Vertex Animation Texture: the mesh at rest + a position texture and a normal texture + a .txt with the values to type in your VAT material. Plays the animation in Unreal without a skeleton." : "A .zip with the .fbx (Unreal's classic format: cm, normals, UVs, UV 2, vertex colors) and a README with the import settings."}">
+          <i>${IC.ue || ""}</i><b>Export for Unreal Engine</b><small>${animated ? "VAT: mesh + 2 textures + the values to type" : "FBX + import notes, axes already right"}</small><kbd>Enter</kbd></button>
+        <button type="button" class="xp-card" id="mvFile" data-tip="Only the mesh file${animated ? ", frozen at the current frame" : ""}. FBX for Unreal, GLB or OBJ for Blender and other tools.">
+          <i>${IC.file || ""}</i><b>Export <span id="mvFmtName">.fbx</span></b><small>The mesh file only${animated ? " (current frame)" : ""}</small></button>
+      </div>
+      <div class="xp-foot"><span class="xp-lab" data-tip="Format of the file-only export. FBX: Unreal's classic format (cm, normals, UVs, UV 2, vertex colors). GLB: glTF binary, for Blender and the web. OBJ: the most universal, without vertex colors or UV 2.">File format</span><span class="xp-seg" id="mvSeg">${["fbx", "glb", "obj"].map(f => `<button type="button" data-f="${f}">${f.toUpperCase()}</button>`).join("")}</span><span class="grow"></span><button class="btn" id="mvCancel" type="button">Cancel</button></div></div>`;
     document.body.appendChild(md);
     const q = s => md.querySelector(s);
-    q("#mvName").value = meshBaseName(); q("#mvFmt").value = o.fmt; q("#mvScale").value = o.scale; q("#mvFront").value = o.front; q("#mvUp").value = o.up; q("#mvSplit").value = o.split === false ? "0" : "1"; q("#mvPivot").value = o.pivot || "center";
-    q("#mvN").checked = o.normals; q("#mvUV").checked = o.uvs; q("#mvMtl").checked = o.mtl; q("#mvFlip").checked = o.flip; q("#mvCol").checked = o.colors; q("#mvUV2").checked = o.uv2;
-    const hasCol = !!(m.colors && m.colors.length), hasUV2 = !!(m.uv2 && m.uv2.length);
-    const read = () => { o.fmt = q("#mvFmt").value; o.scale = Math.max(0.001, Math.min(1000, parseFloat(q("#mvScale").value) || 1)); o.front = q("#mvFront").value; o.up = q("#mvUp").value;
-      o.normals = q("#mvN").checked; o.uvs = q("#mvUV").checked; o.mtl = q("#mvMtl").checked; o.flip = q("#mvFlip").checked; o.colors = q("#mvCol").checked; o.uv2 = q("#mvUV2").checked; o.split = q("#mvSplit").value === "1"; o.pivot = q("#mvPivot").value; };
+    q("#mvName").value = meshBaseName(); if (q("#mvSplit")) q("#mvSplit").value = S.exp.split === false ? "0" : "1";
+    const opts = extra => Object.assign({}, XP_DEF, { fmt, split: q("#mvSplit") ? q("#mvSplit").value === "1" : false, name: q("#mvName").value.trim() }, extra || {});
     const upd = () => {
-      read(); const hasObj = o.fmt === "obj" || o.fmt === "both", nParts = (meshParts(m) || []).length;
-      q("#mvSplitRow").hidden = !nParts; q("#mvPivotRow").hidden = !nParts || !o.split;
-      q("#mvUp").closest(".row").hidden = !hasObj; q("#mvMtl").closest("label").hidden = !hasObj;
-      q("#mvCol").closest("label").hidden = !hasCol || o.fmt === "obj"; q("#mvUV2").closest("label").hidden = !hasUV2 || o.fmt === "obj";
-      const s = ueSize(b, o.front).map(v => v * o.scale);
-      q("#mvInfo").innerHTML = `<b>${fmtN(m.indices.length / 3)}</b> triangles · <b>${fmtN(m.positions.length / 3)}</b> vertices · size in Unreal <b>X ${fmtL(s[0])} × Y ${fmtL(s[1])} × Z ${fmtL(s[2])} cm</b>` + (m.uvs ? "" : " · <b>no UVs</b> in this mesh") + ((hasCol || hasUV2) && hasObj ? ` · the .obj leaves out the ${[hasCol && "vertex colors", hasUV2 && "UV 2"].filter(Boolean).join(" and ")} (OBJ cannot carry them): use the .glb` : "") + (previewId != null ? " · exports the Mesh Output, not the previewed node" : "") + (nParts && o.split ? ` · <b>${nParts} pieces</b>: one file each` : "");
+      md.querySelectorAll("#mvSeg button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.f === fmt))); q("#mvFmtName").textContent = "." + fmt;
+      const s = ueSize(b, "x"), split = q("#mvSplit") && q("#mvSplit").value === "1";
+      q("#mvInfo").innerHTML = `<b>${fmtN(m.indices.length / 3)}</b> triangles · <b>${fmtN(m.positions.length / 3)}</b> vertices · <b>${fmtL(s[0])} × ${fmtL(s[1])} × ${fmtL(s[2])} cm</b> (X × Y × Z)` + (m.uvs ? "" : " · <b>no UVs</b>") + (previewId != null ? " · exports the Mesh Output, not the previewed node" : "") + (nParts && split ? ` · <b>${nParts} pieces</b>, one file each` : "");
     };
-    md.querySelectorAll("input,select").forEach(e => e.addEventListener("input", upd)); upd();
+    md.querySelectorAll("#mvSeg button").forEach(x => x.onclick = () => { fmt = x.dataset.f; upd(); });
+    if (q("#mvSplit")) q("#mvSplit").onchange = upd;
+    upd();
     const close = () => md.remove();
-    q("#mvCancel").onclick = close; md.onclick = e => { if (e.target === md) close(); };
-    md.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
+    q("#mvCancel").onclick = close; md.onclick = e => { if (e.target === md && !md.classList.contains("working")) close(); };
+    md.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); if (!md.classList.contains("working")) close(); } });
+    q("#mvName").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); q("#mvGo").click(); } });
+    const busy = (btn, t) => { md.classList.add("working"); q("#mvGo").disabled = q("#mvFile").disabled = true; btn.classList.add("busy"); const sm = btn.querySelector("small"), s0 = sm.textContent; sm.textContent = t;
+      return () => { md.classList.remove("working"); q("#mvGo").disabled = q("#mvFile").disabled = false; btn.classList.remove("busy"); sm.textContent = s0; }; };
+    const remember = () => { S.exp = Object.assign({}, S.exp, { fileFmt: fmt, split: q("#mvSplit") ? q("#mvSplit").value === "1" : S.exp.split }); saveS(); };
     q("#mvGo").onclick = async () => {
-      read(); S.exp = Object.assign({}, o); saveS(); updateInfo(); dirty = true;
-      const go = q("#mvGo"); go.disabled = true; go.textContent = "Packing…";
-      try { const r2 = buildExport(Object.assign({}, o, { name: q("#mvName").value.trim() })); close(); await app.offer(r2.filename, r2.blob); }
-      catch (e) { go.disabled = false; go.textContent = "Export .zip"; app.toast("Export failed: " + e.message); }
+      remember(); const btn = q("#mvGo"), undo = busy(btn, animated ? "Baking the animation…" : "Packing…");
+      await new Promise(r => setTimeout(r, 30));
+      try {
+        if (animated) { const r3 = await buildVAT(opts({ fmt: "glb" })); close(); app.toast(`VAT: ${r3.nv} vertices × ${r3.frames} frames`); await app.offer(r3.filename, r3.blob); }
+        else { const r2 = buildExport(opts({ fmt: "fbx" })); close(); await app.offer(r2.filename, r2.blob); }
+      } catch (e) { undo(); app.toast((animated ? "VAT failed: " : "Export failed: ") + e.message); }
     };
-    if (q("#mvVat")) q("#mvVat").onclick = async () => {
-      read(); S.exp = Object.assign({}, o); saveS(); const b2 = q("#mvVat"); b2.disabled = true; b2.textContent = "Baking…";
-      try { const r3 = await buildVAT(Object.assign({}, o, { name: q("#mvName").value.trim() })); close(); app.toast(`VAT: ${r3.nv} vertices × ${r3.frames} frames`); await app.offer(r3.filename, r3.blob); }
-      catch (e) { b2.disabled = false; b2.textContent = "Export VAT (.zip)"; app.toast("VAT failed: " + e.message); }
+    q("#mvFile").onclick = async () => {
+      remember(); const btn = q("#mvFile"), undo = busy(btn, "Writing…");
+      await new Promise(r => setTimeout(r, 30));
+      try { const r2 = buildExport(opts({ raw: true, mtl: false })); close(); await app.offer(r2.filename, r2.blob); }
+      catch (e) { undo(); app.toast("Export failed: " + e.message); }
     };
     setTimeout(() => q("#mvGo").focus(), 0);
   }
@@ -1224,6 +1225,6 @@ void main(){
     mount, pump, setPreview, exportDialog,
     resetUVView() { uvViewSt = null; uvDirty = true; framedFor = null; },   // also reframes the 3D view on the next mesh   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
-    _debug: { buildExport, buildVAT, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
+    _debug: { buildExport, buildVAT, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
 })();
