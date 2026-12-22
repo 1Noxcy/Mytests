@@ -142,7 +142,7 @@
     ax_cycle: "Cycle time: repeats the time N times in the animation, for a loop inside a loop.",
     /* ---------- Texture · output ---------- */
     output: "The final texture: levels, color ramp, alpha mode (color, black, gray, normal map). Add a second Output to export a normal map from the same graph.",
-    chanpack: "Packs 4 grayscale masks into R, G, B, A of one texture: one sample in Unreal instead of four.",
+    chanpack: "Packs 4 grayscale masks into R, G, B, A of one texture: one sample in Unreal instead of four. Typical VFX pack: R = opacity (shape), G = erosion noise, B = emissive (hot core), A = distortion. Set each channel's Use and export with the Unreal import sheet: its Python script imports the texture (sRGB off, Masks) and builds the material M_… and its instance, already wired.",
     st_flow: "Flow map: encodes a direction field (from a curl noise) to make a texture flow in Unreal.",
     st_sixway: "6-way lightmaps: lights smoke from 6 directions so Unreal can relight it in the scene.",
     /* ---------- Mesh ---------- */

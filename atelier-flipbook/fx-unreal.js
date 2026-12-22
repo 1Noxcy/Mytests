@@ -192,7 +192,8 @@
                 particleLifetimeSeconds: +dur.toFixed(4) } });
     }
     const add = alphaMode() === "black", t = TEX[kind] || TEX.color;
-    const mat = kind === "packed" || kind === "gray" ? [
+    const pkMat = kind === "packed" ? safe(() => AF.pack && AF.pack.materialRecipe ? AF.pack.materialRecipe({ isImg: c.isImg, base: c.name, texName: (c.files.find(f => f.kind === "packed") || {}).name }) : null) : null;
+    const mat = pkMat ? pkMat : kind === "packed" || kind === "gray" ? [
         `Material: Surface, Blend Mode ${add ? "Additive" : "Translucent"}, Shading Model Unlit, tick Usage > Used with Niagara Sprites.`,
         `${c.isImg ? "Texture Sample" : "Particle SubUV"} node: Texture = ${c.name}, Sampler Type = ${t.sampler}${c.isImg ? "" : ", Blend ticked"}.`,
         `Color: Particle Color.RGB x your tint (Vector Parameter) -> Emissive Color.`,
@@ -387,7 +388,7 @@
           const meta = [];
           for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
           const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
-          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta) });
+          files.push({ name: ctx.name + "_Unreal.txt", data: sh.txt }, { name: ctx.name + "_unreal.json", data: sh.json }, { name: ctx.name + "_import_unreal.py", data: pyScript(meta, ctx) });
         }
         setLast(st.prof.id);
         const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
@@ -398,7 +399,9 @@
   }
 
   /* Editor Python script: imports every PNG of the zip and applies its texture settings (compression, sRGB, Effects group, clamp for ramps) */
-  function pyScript(meta) {
+  function pyScript(meta, ctx) {
+    const pf = meta.find(f => f.kind === "packed" && /\.png$/i.test(f.name));
+    const matPy = pf && ctx ? safe(() => AF.pack && AF.pack.materialPy ? AF.pack.materialPy({ isImg: ctx.isImg, base: ctx.name, texName: pf.name }) : []) || [] : [];
     const PYC = { color: "TC_DEFAULT", gray: "TC_GRAYSCALE", packed: "TC_MASKS", mv: "TC_VECTOR_DISPLACEMENTMAP", normal: "TC_NORMALMAP" };
     const rows = meta.filter(f => /\.png$/i.test(f.name)).map(f => { const k = TEX[f.kind] ? f.kind : "color", t = TEX[k];
       return `    (${JSON.stringify(f.name)}, "${PYC[k]}", ${t.srgb ? "True" : "False"}, ${/_Ramp\.png$/i.test(f.name) ? "True" : "False"}),`; });
@@ -406,7 +409,7 @@
       "# VFX All-in-One - Unreal import script (Editor Python).",
       "# 1. Unzip this folder.  2. In Unreal: Edit > Plugins > enable \"Python Editor Script Plugin\" (restart once).",
       "# 3. Tools > Execute Python Script... (or File > Execute Python Script) and pick this file.",
-      "# It imports the PNGs next to this file into DEST and sets their texture settings. Names of the Python API to verify on your UE version.",
+      "# It imports the PNGs next to this file into DEST and sets their texture settings (and, for a packed mask, builds its material). Names of the Python API to verify on your UE version.",
       "import os",
       "import unreal",
       "",
@@ -416,6 +419,7 @@
       "# file, compression, sRGB, clamp (ramps)",
       "FILES = [", ...rows, "]",
       "",
+      "IMPORTED = {}   # file name -> imported texture",
       "tasks = []",
       "for name, comp, srgb, clamp in FILES:",
       "    t = unreal.AssetImportTask()",
@@ -439,10 +443,146 @@
       "            tex.set_editor_property(\"address_x\", unreal.TextureAddress.TA_CLAMP)",
       "            tex.set_editor_property(\"address_y\", unreal.TextureAddress.TA_CLAMP)",
       "        unreal.EditorAssetLibrary.save_asset(path)",
+      "        IMPORTED[name] = tex",
       "        unreal.log(\"VFX All-in-One: imported \" + path)",
+      ...(matPy.length ? matPy : basicMaterialPy(meta, ctx)),
       ""].join("\r\n");
   }
 
-  AF.exportUI = { mount };
-  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, resolveName, _last: null };
+  /* v108: material for a color flipbook / texture or a grayscale mask (packed masks have their own in fx-pack).
+     Particle SubUV (flipbook) or Texture Sample (texture) x Particle Color -> Emissive, alpha -> Opacity, then MI_<name>.
+     Layout: Particle Color above the texture for Emissive, a second Particle Color below for Opacity, so no wire crosses. */
+  function basicMaterialPy(meta, ctx) {
+    if (!ctx) return [];
+    const main = meta.find(f => /\.png$/i.test(f.name)); if (!main) return [];
+    const kind = main.kind || "color"; if (kind !== "color" && kind !== "gray") return [];   // normal map / motion vectors: textures only
+    const q = JSON.stringify, add = alphaMode() === "black", flip = !ctx.isImg, gray = kind === "gray";
+    const mn = "M_" + (String(ctx.name || "FX").replace(/^T_/, "") || "FX");
+    return ["", "# ---------------- Material (VFX All-in-One v108) ----------------",
+      `# ${flip ? "Particle SubUV (Blend on)" : "Texture Sample"} x Particle Color -> Emissive Color${add ? " (Additive: black = transparent), Particle Color.A -> Opacity" : ", alpha x Particle Color.A -> Opacity"}, then a Material Instance.`,
+      "# Change MAT_DEST to put the material elsewhere. Set BUILD_MATERIAL = False to only import the textures.",
+      "BUILD_MATERIAL = True",
+      "MAT_DEST = DEST",
+      ...spriteMaterialVars({ name: mn, file: main.name, flip, add, gray }),
+      "",
+      ...spriteMaterialDef(),
+      "",
+      "if BUILD_MATERIAL:",
+      "    build_material()"];
+  }
+  const spriteMaterialVars = o => [`MAT_NAME = ${JSON.stringify(o.name)}`, `MAIN_FILE = ${JSON.stringify(o.file)}`, `FLIPBOOK = ${o.flip ? "True" : "False"}`, `ADDITIVE = ${o.add ? "True" : "False"}`,
+    `GRAY = ${o.gray ? "True" : "False"}   # grayscale mask: the mask is the shape, Particle Color gives the color`];
+  /* v111: def build_material(), shared with the Effect workspace (several materials in one script) */
+  function spriteMaterialDef() {
+    return [
+      "def build_material():",
+      "    tex = IMPORTED.get(MAIN_FILE)",
+      "    if tex is None:",
+      "        unreal.log_warning(\"VFX All-in-One: \" + MAIN_FILE + \" was not imported, no material made.\")",
+      "        return",
+      "    mel = unreal.MaterialEditingLibrary",
+      "    tools = unreal.AssetToolsHelpers.get_asset_tools()",
+      "    path = MAT_DEST + \"/\" + MAT_NAME",
+      "    if unreal.EditorAssetLibrary.does_asset_exist(path):",
+      "        mat = unreal.EditorAssetLibrary.load_asset(path)",
+      "        mel.delete_all_material_expressions(mat)",
+      "    else:",
+      "        mat = tools.create_asset(MAT_NAME, MAT_DEST, unreal.Material, unreal.MaterialFactoryNew())",
+      "    mat.set_editor_property(\"blend_mode\", unreal.BlendMode.BLEND_ADDITIVE if ADDITIVE else unreal.BlendMode.BLEND_TRANSLUCENT)",
+      "    mat.set_editor_property(\"shading_model\", unreal.MaterialShadingModel.MSM_UNLIT)",
+      "    mat.set_editor_property(\"used_with_niagara_sprites\", True)",
+      "    def node(cls, x, y):",
+      "        return mel.create_material_expression(mat, cls, x, y)",
+      "    def comment(text, x, y, w, h):",
+      "        c = node(unreal.MaterialExpressionComment, x, y)",
+      "        c.set_editor_property(\"text\", text)",
+      "        c.set_editor_property(\"size_x\", w)",
+      "        c.set_editor_property(\"size_y\", h)",
+      "    link = mel.connect_material_expressions",
+      "",
+      "    # texture (one sample)",
+      "    if FLIPBOOK:",
+      "        ts = node(unreal.MaterialExpressionParticleSubUV, -1300, 0)",
+      "        ts.set_editor_property(\"blend\", True)",
+      "    else:",
+      "        ts = node(unreal.MaterialExpressionTextureSample, -1300, 0)",
+      "    ts.set_editor_property(\"texture\", tex)",
+      "    ts.set_editor_property(\"sampler_type\", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE if GRAY else unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)",
+      "    shape = \"R\" if GRAY else \"RGB\"",
+      "",
+      "    # Emissive Color = EmissiveStrength x (Particle Color.RGB x texture)",
+      "    comment(\"Emissive Color\", -1340, -440, 1200, 420)",
+      "    strength = node(unreal.MaterialExpressionScalarParameter, -1000, -380)",
+      "    strength.set_editor_property(\"parameter_name\", \"EmissiveStrength\")",
+      "    strength.set_editor_property(\"default_value\", 1.0)",
+      "    pc = node(unreal.MaterialExpressionParticleColor, -1300, -220)",
+      "    m1 = node(unreal.MaterialExpressionMultiply, -1000, -150)",
+      "    link(pc, \"RGB\", m1, \"A\")",
+      "    link(ts, shape, m1, \"B\")",
+      "    m2 = node(unreal.MaterialExpressionMultiply, -700, -250)",
+      "    link(strength, \"\", m2, \"A\")",
+      "    link(m1, \"\", m2, \"B\")",
+      "    mel.connect_material_property(m2, \"\", unreal.MaterialProperty.MP_EMISSIVE_COLOR)",
+      "",
+      "    # Opacity = texture alpha (or the mask) x Particle Color.A. Additive too: without it the fades of Scale Color do nothing",
+      "    comment(\"Opacity\", -1340, 160, 1200, 300)",
+      "    pca = node(unreal.MaterialExpressionParticleColor, -1300, 300)",
+      "    if ADDITIVE and GRAY:",
+      "        mel.connect_material_property(pca, \"A\", unreal.MaterialProperty.MP_OPACITY)",
+      "    else:",
+      "        ma = node(unreal.MaterialExpressionMultiply, -700, 200)",
+      "        link(ts, \"R\" if GRAY else \"A\", ma, \"A\")",
+      "        link(pca, \"A\", ma, \"B\")",
+      "        mel.connect_material_property(ma, \"\", unreal.MaterialProperty.MP_OPACITY)",
+      "",
+      "    mel.recompile_material(mat)",
+      "    unreal.EditorAssetLibrary.save_asset(path)",
+      "    unreal.log(\"VFX All-in-One: material \" + path)",
+      "    mi_name = \"MI_\" + MAT_NAME[2:]",
+      "    mi_path = MAT_DEST + \"/\" + mi_name",
+      "    if unreal.EditorAssetLibrary.does_asset_exist(mi_path):",
+      "        mi = unreal.EditorAssetLibrary.load_asset(mi_path)",
+      "    else:",
+      "        mi = tools.create_asset(mi_name, MAT_DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())",
+      "    mel.set_material_instance_parent(mi, mat)",
+      "    unreal.EditorAssetLibrary.save_asset(mi_path)",
+      "    unreal.log(\"VFX All-in-One: material instance \" + mi_path + \" (use it in the Sprite Renderer of your emitter)\")"];
+  }
+
+  /* v108: the simplified Export. Two ways only:
+     - "unreal": PNG(s) + <name>_import_unreal.py (imports, sets the texture settings, builds M_ and MI_) + <name>_Unreal.txt (what to type in Niagara), in a .zip
+     - "file":   the PNG alone (a .zip of PNGs when the graph gives several: other outputs, motion vectors, seed variations)
+     The profile is picked from the graph (detect), the useful extras switch on by themselves. host: { isImg, cols, rows, frames, exportAt } */
+  function patternFor(g) { const d = detect(), prof = profileById(d.profile) || BUILTIN[0]; return { prof, kind: mainKind(prof), name: resolveName(prof.pattern, g), why: d.why }; }
+  async function exportSimple(mode, png, o) {
+    o = o || {};
+    const p = P() || {}, g = { cols: o.cols || 1, rows: o.rows || 1, frames: o.frames || 1, isImg: !!o.isImg, cell: o.cell };
+    const pf = patternFor(g), nm0 = o.name ? resolveName(o.name, g) : pf.name;
+    const ctx = { name: nm0, base: baseName(), fileName: sfx => "T_" + baseName() + (sfx ? "_" + sfx : ""), cell: o.cell, quality: o.quality,
+      cols: g.cols, rows: g.rows, frames: g.frames, fps: p.fps || 30, loop: p.mode === "loop", isImg: g.isImg, P: p, exportAt: o.exportAt, profile: pf.prof, kind: pf.kind, png };
+    const sfx = safe(() => AF.app.outputSuffix()) || "", nm = sfx ? ctx.name + "_" + sfx : ctx.name, files = [{ name: nm + ".png", blob: png, kind: pf.kind }];
+    const pats = (pf.prof.extras || []).map(s => String(s).toLowerCase());
+    const auto = x => x.id === "seeds" ? !!o.seeds : x.id === "pack-notes" || x.id === "ramp" ? false   // the import sheet already says what each channel holds
+      : (!!x.on && safe(() => x.on(ctx)) === true) || pats.some(s => x.id.toLowerCase().includes(s));
+    const list = AF.exportExtras.filter(x => x && x.id && typeof x.files === "function" && (!x.when || safe(() => x.when(ctx)) !== false) && auto(x));
+    for (const x of list) {
+      if (o.job && o.job.abort) throw new Error("cancelled");
+      const r = await x.files(ctx);
+      (Array.isArray(r) ? r : []).forEach(f => { if (!f || !f.name) return; if (mode === "file" && !/\.png$/i.test(f.name)) return;
+        let fn = f.name, k = 2; while (files.some(q => q.name === fn)) fn = f.name.replace(/(\.[^.]*)?$/, m => "_" + k++ + m);
+        files.push(Object.assign({}, f, { name: fn, kind: f.ue && f.ue.kind || (/\.png$/i.test(f.name) ? pf.kind : null) })); });
+    }
+    if (mode === "unreal") {
+      const meta = [];
+      for (const f of files) { const b = /\.png$/i.test(f.name) ? await bytesOf(f) : null, s = b && pngSize(b); meta.push({ name: f.name, kind: f.kind, width: s ? s.width : null, height: s ? s.height : null }); }
+      const sh = buildSheet(Object.assign({}, ctx, { files: meta, pack: packInfo(), mv: mvInfo() }));
+      files.push({ name: ctx.name + "_import_unreal.py", data: pyScript(meta, ctx) }, { name: ctx.name + "_Unreal.txt", data: sh.txt });
+    }
+    const out = files.length > 1 ? { name: ctx.name + ".zip", blob: await zip(files) } : { name: nm + ".png", blob: png };
+    AF.unreal._last = { name: out.name, files: files.map(f => f.name), blob: out.blob, mode };
+    return out;
+  }
+
+  AF.exportUI = { mount, exportSimple, patternFor };
+  AF.unreal = { sections: SECTIONS, zip, detect, profiles: allProfiles, builtin: BUILTIN, saveProfile, deleteProfile, buildSheet, niagaraText, meshFiles, TEX, pyScript, basicMaterialPy, spriteMaterialVars, spriteMaterialDef, resolveName, exportSimple, patternFor, _last: null };
 })();

@@ -4,7 +4,126 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 103** (17 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 112** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v112 : tous les préréglages redessinés (22 décembre 2026)
+
+Tous les exemples fournis avec l'outil ont été refaits pour être plus beaux, **sauf la petite flamme de Julien** (« Flame · drop minus circles »), qui n'a pas changé d'un pixel.
+
+- **50 flipbooks** : fumées et poussières avec du volume et de la lumière, feu et explosions avec des croûtes sombres et un cœur chaud, éclairs ramifiés, portails, impacts, slashes, boucliers, glace, pétales. La plupart passent en **8×4 cases de 256 px** (planche 2048×1024, puissance de deux).
+- **47 textures** en 1024 px : flashs, traînées, éclaboussures, glace, lave, pavés, pierres, eau, cercles magiques. Les masques restent en gris, et les textures qui se répètent se répètent toujours. `Ice floor layers` garde ses canaux (R fissures de surface, G fractures profondes, B bulles, A hauteur) pour le matériau parallax.
+- **35 meshes** : slashes en deux ou trois couches, onde de choc avec une couronne, dômes avec un anneau, éclair avec des branches, débris plus variés. **Les formes qui partent vers l'avant (Muzzle Cone, X-Cards, Beam, Beam double helix, Lightning Bolt, Trail Ribbon) sont maintenant orientées vers +X**, l'avant d'Unreal ; elles partaient sur l'axe Y. Le papillon garde ses 50 sommets.
+- **Les 8 effets prêts** de l'espace Effect utilisent ces nouvelles images ; trois calques ont été réglés de nouveau (Fireball, Slash, Arcs).
+- Les nœuds de chaque exemple sont rangés en colonnes, comme avec le bouton **Tidy**. Les vignettes de la **Library** sont refaites.
+- Un projet déjà enregistré ne change pas : seuls les exemples chargés à partir de maintenant sont nouveaux.
+- Restent simples exprès, parce que ce sont des points de départ : « Texture », « Empty project » et « Mesh ».
+- Dans le code : les exemples sont regroupés dans `presets-flipbook.js`, `presets-texture.js` et `presets-mesh.js` ; `presets-layout.js` (position des nœuds) est écrit par `tests/layout-presets.js`.
+
+- Vérifié dans Chromium (rendu logiciel) : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), **VFX Check** sur tous les flipbooks et textures, `tests/effect-check.js` sur les 8 effets, `tests/ui-v108.js`, `tests/v111-check.js`, `tests/axes-check.js` (47/47), `tests/debris-check.js`, `tests/export-simple.js`. Les scripts Python exportés passent leurs contrôles avec un **faux** module `unreal`.
+- **Pas encore testé dans Unreal** : aucun de ces nouveaux exemples n'y a été importé. L'exe Windows 1.24.0 n'a pas été lancé.
+- Il reste quelques croisements de fils dans les graphes les plus chargés (7 dans les deux exemples de feuilles, 4 au maximum ailleurs).
+- Repéré, pas corrigé ici : le nœud Beam / Trail ne boucle proprement que si Speed est un multiple de Detail, et Magic Circle seulement si Spin = 0.
+
+## Nouveautés v111 : l'espace Effect, pour voir l'effet entier avant Unreal (21 décembre 2026)
+
+**Effect** est un quatrième espace dans la barre de gauche (touche 4 sur l'accueil). On y empile des calques, et chaque calque correspond à un emitter Niagara.
+
+- **Un calque** = un flipbook, une texture ou un mesh (de la Library ou du projet ouvert) avec ses réglages : Spawn (Burst ou Rate), Lifetime, Size, vitesse, gravité, couleur, mélange (Additive, Translucent, mesh éclairé). Boutons **+ Sprite** et **+ Mesh**, S = solo, œil = masquer, glisser = changer l'ordre.
+- **8 effets prêts** (bouton **Ready-made**) : explosion, coup d'épée, feu de camp, soin, éclair, frappe au sol, portail, glace.
+- **La vue** montre l'effet en 3D aux axes Unreal (X avant, Y droite, Z haut), avec un personnage de 180 cm pour l'échelle, le bloom, et **Overdraw** pour repérer les zones où trop de sprites se superposent.
+- **La timeline** : on tire une barre pour changer le Delay, et son bord droit pour changer la durée.
+- **Edit its graph** ouvre le graphe du calque dans son espace ; **Back to the effect** ramène à l'effet avec la modification.
+- **Export...** donne un .zip : toutes les textures, les meshes en FBX, `_import_unreal.py` (importe tout et crée les matériaux) et `_Niagara.txt` (valeurs de chaque emitter, module par module). L'onglet **Niagara** du panneau de droite montre les mêmes valeurs. **Le Niagara System lui-même reste à assembler à la main dans Unreal.** Bouton **GIF** pour partager un aperçu.
+
+Dans les trois autres espaces :
+
+- **VFX Check** (dans la carte Export, espaces Flipbook et Texture) : cherche les défauts courants d'une planche (image coupée au bord de la case, saut de boucle, dernière image qui ne disparaît pas, image trop faible...) et propose un bouton de réparation quand il y en a un.
+- **Tidy** (barre du graphe, **Maj+Q**) : range les nœuds en colonnes avec le moins de fils croisés possible. Avec plusieurs nœuds sélectionnés, il ne range que ceux-là.
+- **Plage de boucle** : deux poignées sous le curseur de la timeline pour ne lire qu'une partie de l'animation. Double-clic = toute l'animation. C'est seulement pour l'aperçu, l'export ne change pas.
+- **Aperçu Result environ deux fois plus grand** dans la disposition par défaut. Si une disposition des panneaux est déjà enregistrée, elle est gardée : Ctrl+K puis « Reset panel layout » pour voir la nouvelle.
+- **Correction dans l'export Unreal** : le matériau Additive créé par le script ne branchait pas l'alpha de Particle Color. Une disparition en fondu réglée dans Niagara n'avait donc aucun effet. L'Opacity est maintenant branchée. Les matériaux exportés avant la v111 sont à réexporter pour en profiter.
+
+- Vérifié dans Chromium (rendu logiciel) : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), `tests/v111-check.js`, `tests/effect-check.js` sur les 8 effets, `tests/ui-v108.js` (26 contrôles), `tests/axes-check.js` (47/47), `tests/export-simple.js`, et le GIF d'un effet.
+- La version bureau (Electron, lancée sous Linux) ouvre l'accueil et l'espace Effect sans erreur. L'exe Windows 1.23.0 lui-même n'a pas été lancé.
+- Les scripts Python générés passent `tests/effect-material-check.py` et `tests/basic-material-check.py`, qui les exécutent avec un **faux** module `unreal` (fils branchés, aucun croisement).
+- **Pas encore testé dans Unreal** : l'import du .zip d'un effet, les matériaux des calques mesh (défilement de la texture) et l'Opacity du matériau Additive. Les noms des modules dans `_Niagara.txt` peuvent différer un peu selon la version. La vue est une approximation : le rendu final dépend du post-process du projet.
+
+## Nouveautés v110 : panneaux déplaçables façon Substance Designer (21 décembre 2026)
+
+- **Toute l'interface est modulable.** Chaque panneau a un onglet : Graph, Inspector, Output settings, Result, Sheet, 3D view, UV layout, Timeline, Export. On prend un onglet et on le lâche :
+  - au milieu d'un autre panneau ou sur sa barre d'onglets : les deux panneaux s'empilent en onglets ;
+  - sur un bord d'un panneau (gauche, droite, haut, bas) : il se place à côté, la zone dorée montre où ;
+  - sur le bord gauche, droit ou bas de toute la zone : il prend une colonne ou une rangée entière.
+- On tire les espaces entre les panneaux pour les redimensionner (double-clic = parts égales). La disposition est gardée d'une session à l'autre. Pour revenir à celle par défaut : clic droit sur un onglet, ou Ctrl+K « Reset panel layout ».
+- Les panneaux qui n'ont rien à montrer se replient et laissent la place aux autres : l'**Inspector disparaît quand aucun nœud n'est sélectionné** et revient au clic sur un nœud ; Result et Sheet en Mesh, 3D view et UV layout en Flipbook / Texture. Par défaut, Result et 3D view partagent un emplacement, comme Sheet et UV layout.
+- Exe : l'écran d'accueil a une bande en haut pour les boutons Windows (réduire, agrandir, fermer). Ils ne passent plus par-dessus « Open a project file… », et on déplace la fenêtre en tirant cette bande.
+- Vérifié dans Chromium : `scripts/check.sh` et `tests/ui-v108.js` (26 contrôles, dont : pas d'Inspector sans sélection, redimensionner Result / Sheet, Sheet tiré à gauche du Graph, Result empilé sur Sheet, Reset layout). Pas encore vu dans l'exe 1.22.0 (bande de l'accueil sous Windows).
+
+## Nouveautés v109 : nouvelle icône « Étincelle » (21 décembre 2026)
+
+- Julien a choisi l'icône **E. Étincelle** parmi les propositions : une étoile or à quatre branches dans un anneau fin, sur fond noir. Elle remplace le cube dans la barre du haut, sur l'écran d'accueil (l'étoile tourne en apparaissant, l'anneau s'agrandit) et comme icône de l'exe (`desktop/build/icon.png` et `icon.ico`, de 16 à 256 px). Au survol du logo, l'étoile tourne d'un huitième de tour.
+- Vérifié : `scripts/check.sh` et captures dans Chromium. Pas encore vu dans l'exe 1.21.0 (icône de la fenêtre et de la barre des tâches Windows).
+
+## Nouveautés v108 : export en deux boutons et interface complète (21 décembre 2026)
+
+**Export simplifié** (demande de Julien : « un bouton ou deux grand max »). La fenêtre Export ne garde que le nom et la taille, puis deux gros boutons :
+- **Export for Unreal Engine** : Texture / Flipbook = un .zip avec le PNG (et les autres sorties du graphe, la planche de motion vectors si elle existe), `_import_unreal.py` et `_Unreal.txt` (valeurs Niagara). Le script importe les textures avec les bons réglages **et construit le matériau `M_<nom>` + son instance `MI_<nom>`** : Particle SubUV (planche) ou Texture Sample × Particle Color → Emissive (avec `EmissiveStrength`), alpha × Particle Color.A → Opacity (Translucent ; Additive quand l'Output est en mode noir = transparent ; masque en niveaux de gris = Linear Grayscale). Masque empaqueté : le matériau de la v107. Normal map et motion vectors : textures seules. Mesh statique = FBX + notes d'import ; mesh animé = VAT (mesh + 2 textures + valeurs à taper).
+- **Export PNG** / **Export .fbx** (ou .glb, .obj) : le fichier seul.
+- Choisis tout seuls d'après le graphe : profil, lissage (4× si la planche fait 2048 px ou moins, sinon 2×), extras. Gardés : nom, taille, « + 4 seed variations » quand le graphe a un Seed, GIF preview, et pour un mesh en plusieurs morceaux « One file per piece ». Retirés de l'interface : profils, cases d'extras, nom par motifs, axes / échelle / cases du mesh (réglages Unreal par défaut : cm, Z haut, avant +X, normales, UV, UV 2, couleurs de sommets).
+
+**Interface** (les 12 propositions) :
+1. Inspecteur fixe à droite du graphe, onglets **Settings** / **Info** (type, catégorie, entrées, sorties, lien vers le guide) ; message quand rien n'est sélectionné.
+2. Panneau **Assets** (rail à gauche, Maj+A) : nœuds par catégorie et exemples avec vignettes, à glisser dans le graphe (ou double-clic).
+3. Palette de commandes **Ctrl+K** : actions, nœuds, exemples par leur nom. **Ctrl+E** ouvre l'Export.
+4. Carte **Export** toujours visible sous l'aperçu : Unreal Engine / PNG en un clic.
+5. Exe : barre de titre sur mesure (la barre du haut sert à déplacer la fenêtre, Windows y dessine ses boutons réduire / agrandir / fermer).
+6. Transport : première / précédente / suivante / dernière image (← → Fin), numéro d'image à taper, vitesse de lecture 0,25× à 2× (aperçu seulement). La plage en boucle n'a pas été faite.
+7. Mini-barre au-dessus du nœud sélectionné : aperçu, bypass, dupliquer, guide, supprimer.
+8. **Historique** (bouton horloge à côté d'Annuler) : chaque modification, clic = revenir juste avant.
+9. Point or sur un réglage modifié ; **double-clic sur son nom** = valeur par défaut.
+10. Séparateur entre les deux vues de droite (double-clic = moitié-moitié).
+11. Barre d'état : rendu en cours, temps par image, taille de la planche, nombre de nœuds, enregistré ou non.
+12. Visite guidée en 7 étapes au premier lancement (remplace Quick start ; relançable par Ctrl+K « Guided tour »).
+
+Vérifié dans Chromium : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds), `tests/axes-check.js` (47/47), `tests/ui-v108.js` (22 contrôles au clic : visite, inspecteur, remise à zéro, historique, mini-barre, glisser depuis Assets, Ctrl+K, transport, séparateur, barre d'état, carte Export, export VAT et fichier seul du mesh), `tests/export-simple.js` puis `tests/basic-material-check.py` et `tests/packed-material-check.py` (scripts Python lancés contre un faux module `unreal` : M_ et MI_ créés, Emissive / Opacity branchés, aucun fil croisé). **Pas encore testé dans Unreal** (le nouveau matériau couleur / masque) **ni dans l'exe 1.20.0** (barre de titre : à confirmer sous Windows, en particulier que la fenêtre se déplace et que les trois boutons sont à droite sans cacher Export).
+
+## Nouveautés v107 : canaux empaquetés prêts pour Unreal (21 décembre 2026)
+
+- Le nœud **Channel Pack (RGBA)** (Texture, branché sur l'entrée **Packed RGBA** de l'Output) range toujours quatre masques noir et blanc dans R, G, B et A, exportés sans sRGB (Masks). Nouveau : pour chaque canal, un menu **Use** dit à quoi il sert dans le matériau : **Opacity**, **Emissive**, **Erosion**, **Distortion** ou **Other** (pas branché). **Auto** devine d'après le nom du canal (Shape = Opacity, Hot core = Emissive, Erosion = Erosion, Distortion = Distortion) : les anciens projets marchent tels quels.
+- Export avec le profil **UE Packed mask** et la case **Unreal import sheet** cochée : le script `_import_unreal.py` importe la texture (sRGB off, Masks, groupe Effects) **et construit le matériau `M_<nom>` et son instance `MI_<nom>`** : Translucent, Unlit, Used with Niagara Sprites ; un seul Texture Sample (Particle SubUV pour une planche) en Sampler Type Masks ; une Named Reroute par canal juste à côté (R, G, B, A de haut en bas) ; puis un cadre de commentaire par sortie, dans l'ordre des pins :
+  - Emissive Color = masque Emissive × `EmissiveStrength` (4) × Particle Color ;
+  - Opacity = masque Opacity × Saturate((masque Erosion − Dynamic Parameter Param1) / `ErosionSoftness`) × Particle Color.A (Param1 piloté dans Niagara par Dynamic Material Parameters, 0 = entier, 1 = disparu) ;
+  - Refraction = Lerp(1, `RefractionIOR` (1,15), masque Distortion).
+  Sans aucun canal Opacity / Emissive / Erosion (par exemple Ice floor layers), le script importe seulement la texture, comme avant. La même recette est écrite dans `_Unreal.txt` ; la liste CHANNELS donne maintenant le nom, le nœud source et l'usage de chaque canal.
+- L'exemple **Packed VFX mask (RGBA)** a ses quatre usages réglés (R Opacity, G Erosion, B Emissive, A Distortion) ; guide du nœud complété.
+- Vérifié : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds) ; export réel dans Chromium (`atelier-flipbook/tests/packed-material-check.js`) : PNG RGBA 8 bits sans profil de couleur, quatre canaux bien distincts ; le script Python de l'export lancé contre un faux module `unreal` (`tests/packed-material-check.py`) : texture en Masks sans sRGB, 27 nœuds, 19 fils, Emissive / Opacity / Refraction branchés, tous les fils vont de gauche à droite et aucun ne croise un autre. **Pas encore testé dans Unreal** : les noms de l'API Python (Named Reroute surtout, avec repli sur un fil direct si elle manque) et la réfraction sur un matériau Unlit sont à confirmer dans UE 5.8.
+
+## Nouveautés v106 : exemple « Glowing arcs atlas 2×2 » (21 décembre 2026)
+
+- Nouvel exemple Flipbook **Glowing arcs atlas 2×2 (Random atlas, Path Stroke)**, d'après les références de Julien (cadre gothique, traits blancs avec glow) : quatre variantes d'arcs pour Niagara (Sub UV Random), en Random atlas 2×2, cases de 512 px (planche de 1024 px), sortie Grayscale (mask) à colorer dans le matériau ou par la couleur de particule.
+- Le graphe : **Path Stroke** (une arche gothique en miroir, une arche intérieure et un losange) → **Multiply** par un **Noise** lu le long du trait (Along → Append → Noise → Levels : le trait se coupe par endroits) → **Distort by Map** avec un second **Noise** fin (le trait devient électrique) → **Glow (Bloom)** réglable (Radius, Intensity) → **Output**.
+- Chaque case est différente : avec le bouton ± du Random atlas, la hauteur de la pointe, la largeur des arches, la place du losange, l'épaisseur du trait et la force de la distorsion sont tirées au hasard ; les deux Noise changent de seed à chaque case. Distorsion faible = rune propre, forte = arc électrique. Le menu Shape du Path Stroke ou ses points permettent de partir d'un autre dessin en gardant toute la chaîne.
+- Vérifié : `scripts/check.sh` (52 flipbook, 48 texture, 36 mesh, 165 nœuds, tous compilent ; minimum flipbook relevé à 52) et rendu de la planche 1024 px dans Chromium (quatre arches différentes, traits brisés et électriques, glow). Pas encore vérifié dans l'exe 1.18.0 ni dans Unreal (import de la planche et Sub UV Random dans Niagara).
+
+## Nouveautés v105 : aperçus nets, Splash en groupes, guide des nœuds (18 décembre 2026)
+
+- Aperçus des nœuds aussi nets que l'écran : ils suivent la taille du nœud affiché (zoom) jusqu'à la taille de frame (Frame 1024 px → jusqu'à 1024 px dans le nœud). Les filtres d'un nœud (flous…) sont calculés à la taille de frame, comme l'aperçu principal.
+- **Splash** : réglages en groupes repliables (General form, Spikes, Tip orbs, Droplets, Animation), un wobble par groupe, épaisseur de la pointe et variation de longueur des spikes, orbes au bout des spikes réglables (part, largeur, longueur, distance, wobble), gouttes (variation de taille, longueur, wobble). Les anciens projets gardent le même rendu.
+- **Path Stroke** : clic molette dans l'éditeur = ajoute un point (bouton gardé enfoncé pour le placer), comme le Curve Editor d'Unreal.
+- **Guide des nœuds** : bouton « Nodes » sous Library (Maj+G, ou « ? » dans le panneau d'un nœud) : chaque nœud avec ce qu'il fait, un cas pratique, ses entrées/sorties, ses réglages et les exemples qui l'utilisent (clic = charger), plus « Add to my graph ».
+- 12 nouveaux exemples pour les nœuds de la v104 (barre d'énergie, anneaux qui pulsent, nuage et fumée toon, ornement en miroir, glace profonde, feuilles sans répétition, splat et burst d'encre, barre qui se remplit, atlas de feuilles, débris avec une case d'atlas par morceau).
+- Doublons retirés : Ice floor normal (déjà une 2e sortie de Ice floor layers) ; les normal maps des pavés, de la glace rayée et des gouttes de pluie deviennent une 2e sortie de leur exemple ; caustiques et cercle magique en Texture retirés (ils existent en Flipbook).
+- Vérifié : `scripts/check.sh` (tous les presets compilent), guide, clic molette et groupes du Splash dans Chromium. Pas encore vérifié dans l'exe ni dans Unreal.
+- Retours de Julien (18 décembre, exe 1.17.1) : dans l'éditeur du **Path Stroke**, Ctrl+Z / Ctrl+Y annulent et refont l'ajout d'un point (avant, le Ctrl+Z était avalé par l'éditeur), aussi dans le grand éditeur ⤢ ; bouton **Delete point** (ou touche Suppr) pour retirer le point sélectionné. Shader du Path Stroke allégé (longueurs calculées avec moins d'échantillons, segments éloignés sautés aussi pour les tracés fermés), rendu identique. Vérifié dans Chromium (ajout, Ctrl+Z, Ctrl+Y, Delete point, grand éditeur) ; le gain de vitesse sur une vraie carte graphique n'a pas été mesuré.
+- Retours de Julien (21 décembre, exe 1.17.2) : un aperçu de nœud qui restait parfois vide se redessine tout seul. Trois causes corrigées : un rendu que la carte graphique a laissé tomber (image entièrement vide) est refait au lieu d'effacer l'aperçu, l'ancienne image restant affichée en attendant ; si Windows réinitialise la carte graphique, les aperçus récupèrent leur contexte au lieu de rester vides ; avec Frame 2048, un nœud très zoomé demandait une vignette plus grande que l'atlas et bloquait tous les aperçus (maintenant 1024 px au plus dans un nœud). Vérifié dans Chromium (check.sh : 51 flipbook, 48 texture, 36 mesh, 165 nœuds ; perte puis retour du contexte simulés : les aperçus reviennent). Le bug exact vu par Julien n'a pas pu être reproduit ici (pas de vraie carte graphique) : à confirmer sur son PC.
+
+## Nouveautés v104 : recherche façon Unreal, Path Stroke, sauvegarde à la fermeture (17 décembre 2026)
+
+- Recherche de nœuds comme dans Unreal : `*` Multiply, `/` Divide, `-` Subtract, `+` Add, `^` Power, `1-` One Minus, `%` Fmod… Taper un nombre pose une Constant à cette valeur.
+- **Path Stroke (Spline)** : trait dessiné à la main (glisser, double-clic, coin vif, miroir, glow, Draw on / Travelling dash), formes prêtes (flèche, cadre gothique, rune…) ; **Outline (Stroke)** autour d'un masque.
+- Nœuds Math (Fmod, Sine, If, Step, Round, Sqrt, Distance), UV (Arc Bend, UV Wrap Mode, Bump Offset, Random Tile) et Mesh (UV Atlas per Piece).
+- Fermer avec des changements non enregistrés propose de les enregistrer ; Ctrl+S réenregistre le même fichier dans l'exe.
+- Passer de Flipbook à Texture demande : garder le même graphe, le copier ou partir d'un graphe vide (bouton chaîne pour relier / séparer).
 
 ## Nouveautés v103 : listes déroulantes lisibles (17 décembre 2026)
 
@@ -241,7 +360,7 @@ En local, l'export de fichiers passe par le navigateur ; certaines fonctions pr�
 
 ## Fonctionnalités principales
 
-- Trois onglets : **Flipbook** (planche animée, Loop / One-shot, lissage 2×/4×), **Texture** (image seule jusqu'à 4096 px), **Mesh**.
+- Quatre espaces : **Effect** (assembler un effet complet), **Flipbook** (planche animée, Loop / One-shot, lissage 2×/4×), **Texture** (image seule jusqu'à 4096 px), **Mesh**.
 - Plus de 90 nodes : générateurs, UV, maths, temps, filtres (flous, Dilate/Erode, Distance Field…), Erosion, Splash, Channel Pack.
 - Animation de n'importe quel réglage (◇), courbes sur les nodes, aperçu d'un node au double-clic.
 - **Seamless** : Off / Tileable graph / Blend edges, avec Preview 2×2.

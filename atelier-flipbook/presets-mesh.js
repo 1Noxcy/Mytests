@@ -1,170 +1,156 @@
-/* VFX All-in-One · presets-mesh.js — standard VFX mesh presets (see mesh-core.js for the format).
- * Owner: mesh presets. Units cm, Y-up. UV rule: U along the length / around, V across.
- * Shown in the Mesh tab menu as "mesh:<key>". The 5 base presets (default, slash, shockwave, tornado, beam) live in mesh-geo.js. */
+/* VFX All-in-One · presets-mesh.js (v112) — every ready-made mesh of the Mesh tab ("mesh:<key>"), redrawn. Only "basic" (the empty starter) lives in mesh-core.js.
+ * n(type, parameters, { input: node }) ; nodes placed by presets-layout.js. Units cm, Unreal axes: X forward, Y right, Z up. What shoots (muzzles, beams, bolts, trails) goes along +X.
+ * UV rule: U along the length / around, V across. Soft ends = UV Fade → Vertex Color (alpha), to multiply with Opacity in the Unreal material. */
 (function () {
   "use strict";
   const AF = window.AF = window.AF || {};
   const P = AF.meshPresets = AF.meshPresets || {};
-  const N = (id, type, x, y, p) => ({ id, type, x, y, p: p || {} });
-  const out = (id, x, y) => N(id, "meshout", x, y);
-  const L = (from, to, ti) => ({ from, fo: "out", to, ti: ti || "mesh" });
-  const X = i => i * 280;   // column spacing of the graph layout
-
-  /* ---- Animated (export it as a VAT: Export > Export VAT) ---- */
-  P.butterfly = () => ({ name: "Butterfly wings flapping (VAT)", nodes: [
-      N(1, "mplane", X(0), 40, { w: 40, h: 30, sx: 4, sy: 4, orient: "up" }),
-      N(2, "mxform", X(1), 40, { tx: 20 }),
-      Object.assign(N(3, "mxform", X(2), 40, { rz: 0 }), { anim: { rz: { mode: "osc", a: -55, b: 55, cycles: 2, phase: 0, ease: "smooth", keys: [] } } }),
-      N(4, "mxform", X(3), 220, { sx: -1 }),
-      N(5, "mmerge", X(4), 40),
-      out(6, X(5), 40)],
-    links: [L(1, 2), L(2, 3), L(3, 4), L(3, 5, "a"), L(4, 5, "b"), L(5, 6)] });
-
-  /* ---- Shields / volumes ---- */
-  P.dome = () => ({ name: "Half Dome (shield / impact)", nodes: [
-      N(1, "msphere", X(0), 40, { r: 100, seg: 48, rings: 12, cut: 0 }),
-      out(2, X(1), 40)],
-    links: [L(1, 2)] });
-
-  P.sphere = () => ({ name: "Energy Sphere", nodes: [
-      N(1, "msphere", X(0), 40, { r: 50, seg: 32, rings: 16, cut: -90 }),
-      N(2, "mxform", X(1), 40, { ty: 50 }),
-      out(3, X(2), 40)],
-    links: [L(1, 2), L(2, 3)] });
-
-  P.pillar = () => ({ name: "Aura Pillar (open cylinder)", nodes: [
-      N(1, "mcylinder", X(0), 40, { rb: 70, rt: 55, h: 280, seg: 32, hseg: 4, open: true, pivot: "base" }),
-      out(2, X(1), 40)],
-    links: [L(1, 2)] });
-
-  /* ---- Muzzle flash ---- */
-  // apex at the origin, opening toward +X (the firing direction)
-  P.cone = () => ({ name: "Muzzle Cone", nodes: [
-      N(1, "mcylinder", X(0), 40, { rb: 0, rt: 22, h: 70, seg: 24, hseg: 4, open: true, pivot: "base" }),
-      N(2, "mxform", X(1), 40, { rz: -90 }),
-      out(3, X(2), 40)],
-    links: [L(1, 2), L(2, 3)] });
-
-  // three double-sided cards along +X, rolled 0 / 60 / 120 degrees: reads from every angle
-  P.xcards = () => {
-    const card = roll => ({ profile: "ribbon", width: 40, segs: 2, wsegs: 1, shape: "const", up: "y", roll, double: true });
-    return { name: "Muzzle X-Cards (3 planes)", nodes: [
-        N(1, "mcline", X(0), 160, { x0: 0, y0: 0, z0: 0, x1: 80, y1: 0, z1: 0, n: 2 }),
-        N(2, "msweep", X(1), 0, card(0)),
-        N(3, "msweep", X(1), 160, card(60)),
-        N(4, "msweep", X(1), 320, card(120)),
-        N(5, "mmerge", X(2), 160),
-        out(6, X(3), 160)],
-      links: [L(1, 2, "curve"), L(1, 3, "curve"), L(1, 4, "curve"), L(2, 5, "a"), L(3, 5, "b"), L(4, 5, "c"), L(5, 6)] };
+  const add = (key, name, fn) => {
+    P[key] = () => {
+      const nodes = [], links = [], pos = (AF.presetLayout || {})["mesh:" + key] || [];
+      const n = (type, p, ins, more) => {
+        const id = nodes.length + 1, at = pos[id - 1] || [(id - 1) * 280, 40];
+        nodes.push(Object.assign({ id, type, x: at[0], y: at[1], p: p || {} }, more || {}));
+        Object.entries(ins || {}).forEach(([ti, s]) => links.push({ from: s.id, fo: "out", to: id, ti })); return { id };
+      };
+      const m = fn(n); n("meshout", {}, { mesh: m.main || m }); if (m.side) m.side.forEach(f => f()); return { name, nodes, links };
+    };
   };
+  const RIB = { profile: "ribbon", align: "left", facing: "fixed", up: "Z", double: true }, TUBE = { profile: "tube", facing: "follow", up: "Z" };
+  const arc = (n, r, ua0, ua1, p) => n("mcarc", Object.assign({ r, ua0, ua1, n: 96, plane: "xz", uoff: 0 }, p || {}));
+  const sweep = (n, c, base, p) => n("msweep", Object.assign({}, base, p), { curve: c });
+  const move = (n, m, p) => n("mxform", Object.assign({ ux: 0, uy: 0, uz: 0, roll: 0, pitch: 0, yaw: 0 }, p), { mesh: m });
+  const fade = (n, m, fin, fout, fside, p) => n("muvfade", Object.assign({ ch: "0", fin, fout, fside, curve: "smooth", range: "piece", write: "a", mult: true, inv: false }, p || {}), { mesh: m });
+  const merge = (n, a, b, c, d) => n("mmerge", {}, Object.assign({ a, b }, c ? { c } : {}, d ? { d } : {}));
+  const cyl = (n, rb, rt, h, p) => n("mcylinder", Object.assign({ rb, rt, h, seg: 64, hseg: 16, sweep: 360, open: true, pivot: "base" }, p || {}));
+  const torus = (n, R, r, p) => n("mtorus", Object.assign({ R, r, seg: 96, sides: 12, sweep: 360 }, p || {}));
 
-  /* ---- Trails / slashes ---- */
-  // head at +X (U = 0), thin tail at -X (U = 1). UV 0 = 0..1 mask, UV 1 = tiles every 100 cm for a panning noise.
-  P.trail = () => ({ name: "Trail Ribbon (straight)", nodes: [
-      N(1, "mcline", X(0), 40, { x0: 150, y0: 0, z0: 0, x1: -150, y1: 0, z1: 0, n: 2 }),
-      N(2, "msweep", X(1), 40, { profile: "ribbon", width: 40, segs: 32, wsegs: 1, shape: "ramp", wStart: 1, wEnd: 0.15, ease: "in", up: "z", double: true }),
-      N(3, "muvlen", X(2), 40, { ch: "1", along: "u", mode: "world", texel: 100, whole: true }),
-      out(4, X(3), 40)],
-    links: [L(1, 2, "curve"), L(2, 3), L(3, 4)] });
+  /* ======== slashes and trails ======== */
+  add("default", "Slash (simple)", n => sweep(n, arc(n, 100, -30, -210), RIB, { width: 46, segs: 96, wsegs: 3, shape: "taper", wStart: 0, wEnd: 0.05, taperLen: 0.5, ease: "out" }));
+  // the blade bends like a bowl and a thin second streak follows it
+  add("slash", "Slash", n => {
+    const a = sweep(n, arc(n, 120, -10, -240), RIB, { width: 58, segs: 128, wsegs: 5, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.1 }), b = sweep(n, arc(n, 134, -30, -215, { uoff: 7 }), RIB, { width: 9, segs: 96, wsegs: 1, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.1 });
+    return move(n, fade(n, merge(n, a, b), 0.06, 0.45, 0), { uz: 100, roll: 18 });
+  });
+  add("crescentWide", "Crescent (wide)", n => move(n, sweep(n, arc(n, 90, -20, -160), RIB, { width: 70, segs: 96, wsegs: 5, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.05 }), { uz: 100 }));
+  add("crescentThin", "Crescent (thin, vertical)", n => {
+    const S = (r, a0, a1, width) => sweep(n, arc(n, r, a0, a1, { plane: "xy" }), RIB, { up: "X", width, segs: 128, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "inout" });
+    return fade(n, merge(n, S(150, -160, -380, 20), S(162, -185, -350, 4), S(124, -200, -365, 6)), 0.08, 0.35, 0);
+  });
+  add("spinSlash", "Spin Slash (360°)", n => {
+    const S = (r, a0, a1, width, uoff) => sweep(n, arc(n, r, a0, a1, { n: 128, uoff }), RIB, { width, segs: 128, wsegs: 4, shape: "ramp", wStart: 0, wEnd: 1, ease: "out", twist: 0.04 });
+    return move(n, fade(n, merge(n, S(112, -90, -430, 54, 0), S(126, -130, -425, 7, 10), S(50, -170, -420, 12, -8)), 0.35, 0.04, 0), { uz: 100 });
+  });
+  // head at +X (U = 0), thin tail behind (U = 1). UV 0 = 0..1 mask, UV 1 = tiles every 100 cm for a panning noise
+  add("trail", "Trail Ribbon (straight)", n => {
+    const c = n("mcline", { ux0: 150, uy0: 0, uz0: 0, ux1: -150, uy1: 0, uz1: 0, n: 2 }), S = roll => sweep(n, c, RIB, { align: "center", up: "Y", roll, width: 40, segs: 64, wsegs: 2, shape: "ramp", wStart: 1, wEnd: 0.08, ease: "in" });
+    return fade(n, n("muvlen", { ch: "1", along: "u", mode: "world", texel: 100, whole: true }, { mesh: merge(n, S(0), S(90)) }), 0.05, 0.6, 0.15);
+  });
+  // two bands turning around a character (roll 90 = the ribbon faces outward)
+  add("spiral", "Magic Swirl (spiral ribbon)", n => {
+    const S = (ua0, r0, r1, width) => sweep(n, n("mcspiral", { turns: 2.25, r0, r1, h: 220, res: 64, dir: "ccw", ua0 }), RIB, { align: "center", width, segs: 200, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.35, ease: "inout", roll: 90 });
+    return fade(n, merge(n, S(-90, 55, 38, 34), S(90, 60, 42, 12)), 0.2, 0.3, 0);
+  });
 
-  // wide crescent lying flat: outer edge = the arc, thick in the middle, pointed ends
-  P.crescentWide = () => ({ name: "Crescent (wide)", nodes: [
-      N(1, "mcarc", X(0), 40, { r: 90, a0: -70, a1: 70, n: 64, plane: "xz" }),
-      N(2, "msweep", X(1), 40, { profile: "ribbon", width: 70, align: "left", segs: 64, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", double: true }),
-      N(3, "mxform", X(2), 40, { ty: 100 }),
-      out(4, X(3), 40)],
-    links: [L(1, 2, "curve"), L(2, 3), L(3, 4)] });
+  /* ======== shock waves, rings, ground ======== */
+  // a flat ring on the ground + a flared crown: the wave has some height seen from the side
+  add("shockwave", "Shockwave", n => {
+    const flat = n("mdisc", { ro: 160, ri: 95, seg: 128, rings: 6, orient: "up", uvmode: "radial", ustart: -90 }), crown = cyl(n, 118, 150, 30, { seg: 128, hseg: 6 }), low = cyl(n, 100, 116, 14, { seg: 128, hseg: 4 });
+    return fade(n, merge(n, flat, crown, low), 0, 0, 0.35);
+  });
+  add("energyRing", "Energy ring (thin torus, flat)", n => merge(n, torus(n, 80, 3.2, { seg: 128 }), torus(n, 92, 0.9, { seg: 128, sides: 8 }), torus(n, 68, 0.9, { seg: 128, sides: 8 })));
+  // round card (less overdraw than a square): UV 0 = flat texture, UV 1 = polar, which drives the soft rim
+  add("decal", "Ground Decal (disc card)", n => fade(n, n("muvproj", { ch: "1", type: "polar", axis: "z", pc: "top", fit: "stretch" }, { mesh: n("mdisc", { ro: 150, ri: 0, seg: 64, rings: 8, orient: "up", uvmode: "planar", ustart: -90 }) }), 0, 0, 0.12, { ch: "1" }));
+  // two frames, four crystals and the inner surface (planar UVs for a swirl material), base on the ground
+  add("portal", "Portal (ring + surface)", n => {
+    const frame = merge(n, torus(n, 100, 7, { sides: 16 }), torus(n, 114, 2.2), torus(n, 89, 1.6)), up = move(n, frame, { pitch: -90 }), disc = n("mdisc", { ro: 92, ri: 0, seg: 96, rings: 12, orient: "front", uvmode: "planar", ustart: -180 });
+    const gem = (uy, uz, roll) => move(n, n("mdebchunk", { style: "ice", size: 34, ilen: 1.8, icuts: 0, ipoint: 0.6, seed: 3 }), { uy, uz, roll });
+    return move(n, merge(n, up, disc, merge(n, gem(0, 114, 0), gem(0, -114, 180), gem(114, 0, 90), gem(-114, 0, -90))), { uz: 132 });
+  });
 
-  // thin overhead swing in the front plane (faces the camera)
-  P.crescentThin = () => ({ name: "Crescent (thin, vertical)", nodes: [
-      N(1, "mcarc", X(0), 40, { r: 150, a0: -20, a1: 200, n: 96, plane: "xy" }),
-      N(2, "msweep", X(1), 40, { profile: "ribbon", width: 16, align: "left", segs: 96, wsegs: 1, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "inout", up: "z", double: true }),
-      out(3, X(2), 40)],
-    links: [L(1, 2, "curve"), L(2, 3)] });
+  /* ======== shields, spheres, pillars ======== */
+  add("dome", "Half Dome (shield / impact)", n => {
+    const d = n("msphere", { r: 100, seg: 64, rings: 24, cut: 0 }), rim = n("mdisc", { ro: 128, ri: 100, seg: 64, rings: 4, orient: "up", uvmode: "radial", ustart: -90 });
+    return merge(n, d, fade(n, rim, 0, 0, 0.45));
+  });
+  add("shieldDome", "Shield dome (half sphere, for Shield Impact)", n => merge(n, n("msphere", { r: 120, seg: 64, rings: 32, cut: 0, sweep: 360, inside: false }), torus(n, 120, 2.4), torus(n, 127, 0.9, { sides: 8 })));
+  add("sphere", "Energy Sphere", n => {
+    const s = n("msphere", { r: 50, seg: 64, rings: 32, cut: -90 }), r1 = move(n, torus(n, 66, 1.4, { sides: 8 }), { roll: 24, pitch: 18 }), r2 = move(n, torus(n, 74, 0.9, { sides: 8 }), { roll: -38, pitch: 12 });
+    return move(n, merge(n, s, r1, r2), { uz: 78 });
+  });
+  add("pillar", "Aura Pillar (open cylinder)", n => fade(n, merge(n, cyl(n, 74, 58, 280, { hseg: 24 }), cyl(n, 50, 44, 230, { hseg: 24 }), cyl(n, 105, 72, 26, { hseg: 6 })), 0, 0, 0.4));
+  add("auraPillar", "Aura pillar (wobbly, for Rising Aura)", n => {
+    const S = (r, h, amount, seed) => n("mnoise", { amount, scale: 55, oct: 2, seed, evo: 1, mode: "normal" }, { mesh: n("mtaper", { axis: "Z", s0: 1, s1: 0.62, ease: "out" }, { mesh: cyl(n, r, r, h, { hseg: 24 }) }) });
+    return fade(n, merge(n, S(62, 190, 6, 3), S(46, 150, 5, 8)), 0, 0, 0.4);
+  });
 
-  // 330 degree spin attack, grows from nothing to full width
-  P.spinSlash = () => ({ name: "Spin Slash (360°)", nodes: [
-      N(1, "mcarc", X(0), 40, { r: 110, a0: 0, a1: 330, n: 96, plane: "xz" }),
-      N(2, "msweep", X(1), 40, { profile: "ribbon", width: 50, align: "left", segs: 96, wsegs: 2, shape: "ramp", wStart: 0, wEnd: 1, ease: "out", double: true }),
-      N(3, "mxform", X(2), 40, { ty: 100 }),
-      out(4, X(3), 40)],
-    links: [L(1, 2, "curve"), L(2, 3), L(3, 4)] });
+  /* ======== tornado, whirlwind ======== */
+  // two strands turning in the same funnel, thin at both ends
+  add("tornado", "Tornado", n => {
+    const S = (ua0, radius, turns) => sweep(n, n("mcspiral", { turns, r0: 10, r1: 85, h: 300, res: 64, dir: "ccw", ua0 }), TUBE, { radius, segs: 200, sides: 12, shape: "taper", wStart: 0.1, wEnd: 0.05, taperLen: 0.5, ease: "inout" });
+    return merge(n, S(-90, 11, 3.5), S(90, 7.5, 3.5), S(0, 4, 4));
+  });
+  add("whirlwind", "Whirlwind cone (twisted, for Tornado)", n => {
+    const S = (rb, rt, h, angle, seed) => n("mnoise", { amount: 5, scale: 70, oct: 2, seed, evo: 1, mode: "normal" }, { mesh: n("mtwist", { angle, axis: "Z" }, { mesh: n("mtaper", { axis: "Z", s0: rb / rt, s1: 1, ease: "in" }, { mesh: cyl(n, rt, rt, h, { hseg: 32 }) }) }) });
+    return fade(n, merge(n, S(18, 95, 240, -260, 2), S(10, 62, 205, -360, 7)), 0, 0, 0.3);
+  });
 
-  // band wrapping around a cylinder (roll 90 = the ribbon faces outward)
-  P.spiral = () => ({ name: "Magic Swirl (spiral ribbon)", nodes: [
-      N(1, "mcspiral", X(0), 40, { turns: 2.5, r0: 45, r1: 45, h: 220, res: 48, dir: "ccw" }),
-      N(2, "msweep", X(1), 40, { profile: "ribbon", width: 35, segs: 192, wsegs: 1, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.25, ease: "inout", facing: "fixed", up: "y", roll: 90, double: true }),
-      out(3, X(2), 40)],
-    links: [L(1, 2, "curve"), L(2, 3)] });
+  /* ======== muzzle, beams, lightning: along +X, the firing direction ======== */
+  add("cone", "Muzzle Cone", n => {
+    const S = (rt, h, s0) => n("mtaper", { axis: "Z", s0, s1: 1, ease: "lin" }, { mesh: cyl(n, rt, rt, h, { seg: 48 }) });
+    return move(n, fade(n, merge(n, S(26, 70, 0.04), S(12, 88, 0.06)), 0, 0, 0.35), { pitch: -90 });
+  });
+  // three double-sided cards rolled 0 / 60 / 120 degrees + one facing the shooter: reads from every angle
+  add("xcards", "Muzzle X-Cards (3 planes)", n => {
+    const c = n("mcline", { ux0: 0, uy0: 0, uz0: 0, ux1: 80, uy1: 0, uz1: 0, n: 2 }), S = roll => sweep(n, c, RIB, { align: "center", width: 42, segs: 8, wsegs: 2, shape: "const", roll });
+    return merge(n, S(0), S(60), S(120), move(n, n("mdisc", { ro: 22, ri: 0, seg: 32, rings: 2, orient: "front", uvmode: "planar", ustart: -180 }), { ux: 14 }));
+  });
+  // bright core + wide soft shell + a flare at the start
+  add("beam", "Beam", n => {
+    const c = cyl(n, 6, 6, 600, { seg: 24, hseg: 32 }), shell = n("mnoise", { amount: 3, scale: 80, oct: 2, seed: 4, mode: "normal" }, { mesh: cyl(n, 17, 17, 600, { seg: 32, hseg: 48 }) }), flare = n("mtaper", { axis: "Z", s0: 1, s1: 0.45, ease: "out" }, { mesh: cyl(n, 38, 38, 60, { seg: 32 }) });
+    return move(n, fade(n, merge(n, c, shell, flare), 0, 0, 0.12), { pitch: -90 });
+  });
+  add("helixBeam", "Beam (double helix)", n => {
+    const S = (ua0, r, radius, turns) => sweep(n, n("mcspiral", { turns, r0: r, r1: r, h: 600, res: 40, dir: "ccw", ua0 }), TUBE, { radius, segs: 256, sides: 8, shape: "taper", wStart: 0.05, wEnd: 0.05, taperLen: 0.2, ease: "out" });
+    return move(n, merge(n, cyl(n, 7, 7, 600, { seg: 24, hseg: 8 }), S(-90, 18, 3, 4), S(-270, 18, 3, 4), S(0, 27, 1, 5)), { pitch: -90 });
+  });
+  // a main bolt and two branches: bent curves (not a bent tube), so the thickness stays clean
+  add("lightning", "Lightning Bolt (jagged)", n => {
+    const S = (a, b, amt, size, seed, radius, pin1) => sweep(n, n("mcnoise", { amt, size, seed, pin0: 0, pin1, resample: true, n: 26 }, { curve: n("mcline", { ux0: a[0], uy0: a[1], uz0: a[2], ux1: b[0], uy1: b[1], uz1: b[2], n: 2 }) }), TUBE, { radius, segs: 160, sides: 6, shape: "taper", wStart: 0.5, wEnd: 0, taperLen: 0.5, ease: "out" });
+    return move(n, merge(n, S([-200, 0, 0], [200, 0, 0], 42, 90, 7, 4, 0), S([-60, 0, 0], [90, 55, 85], 26, 60, 3, 2.2, 0.3), S([30, 0, 0], [150, -60, -70], 24, 55, 12, 1.8, 0.3)), { uz: 100 });
+  });
 
-  // lightning bolt: thin tube + 3D noise, then stretched across (Y, Z) so the zigzag gets tall
-  // without the noise folding the tube along its length. Reads from every angle.
-  P.lightning = () => ({ name: "Lightning Bolt (jagged)", nodes: [
-      N(1, "mcline", X(0), 40, { x0: -200, y0: 0, z0: 0, x1: 200, y1: 0, z1: 0, n: 2 }),
-      N(2, "msweep", X(1), 40, { profile: "tube", radius: 1.5, segs: 160, sides: 6, shape: "taper", wStart: 0.2, wEnd: 0.2, taperLen: 0.3, ease: "out" }),
-      N(3, "mnoise", X(2), 40, { amount: 25, scale: 60, oct: 3, seed: 7, mode: "xyz" }),
-      N(4, "mxform", X(3), 40, { ty: 100, sy: 3, sz: 3 }),
-      out(5, X(4), 40)],
-    links: [L(1, 2, "curve"), L(2, 3), L(3, 4), L(4, 5)] });
+  /* ======== animated: export as a VAT ======== */
+  // still 5 × 5 points per wing (50 vertices): only narrower at the body, so the outline is a wing and the bounds do not change
+  add("butterfly", "Butterfly wings flapping (VAT)", n => {
+    const w = n("mtaper", { axis: "Y", s0: 1, s1: 0.45, ease: "out" }, { mesh: n("mplane", { w: 40, h: 30, sx: 4, sy: 4, orient: "up" }) }), side = move(n, w, { uy: -20 });
+    const flap = n("mxform", { ux: 0, uy: 0, uz: 0, roll: 0, pitch: 0, yaw: 0 }, { mesh: side }, { anim: { roll: { mode: "osc", a: -55, b: 55, cycles: 2, phase: 0, ease: "smooth", keys: [] } } });
+    return merge(n, flap, move(n, flap, { usy: -1 }));
+  });
+  add("pipeBulge", "Pipe with water bulge (VAT)", n => {
+    const c = n("mcedit", { pts: [[-0.95, -0.35, 1], [-0.5, 0.35, 1], [0, 0, 1], [0.5, -0.35, 1], [0.95, 0.35, 1]], mode: "smooth", res: 24, size: 300, plane: "xz", uePlane: true, closed: false }), t = sweep(n, c, TUBE, { radius: 11, segs: 180, sides: 24, shape: "const" });
+    return move(n, n("mbulge", { along: "auto", scale: 1.9, width: 0.17, motion: "auto", cycles: 1, count: 1, pin: 0.05 }, { mesh: t, path: c }), { uz: 40 });
+  });
+  add("vineWrap", "Vines growing around a character (VAT)", n => {
+    const V = (p, radius, t0, t1) => { const c = n("mcvine", p), m = sweep(n, c, TUBE, { radius, segs: 220, sides: 8, shape: "ramp", wStart: 1.5, wEnd: 0.4, ease: "lin" }); return n("mgrow", { motion: "grow", t0, t1, ease: "out", tip: 0.1, grow2: 0.35, thin: 0.55 }, { mesh: m, path: c }); };
+    const m = merge(n, V({ seed: 1, ua0: 0, turns: 2.2, crawl: 160 }, 3.8, 0, 0.8), V({ seed: 7, ua0: 180, turns: 2.6, r0: 38, r1: 20, h: 150, crawl: 120 }, 2.9, 0.12, 0.92), V({ seed: 12, ua0: 90, turns: 3.4, r0: 36, r1: 23, h: 165, crawl: 140, wob: 12 }, 1.6, 0.2, 1));
+    return { main: m, side: [() => n("mwitness", { src: "man", alpha: 0.45 })] };
+  });
+  add("rootTravel", "Root crawling toward a target (VAT)", n => {
+    const V = (uy0, amt, seed, radius, t0, slen) => { const c = n("mcnoise", { amt, size: 70, seed, pin0: 0.05, pin1: 0, n: 160 }, { curve: n("mcline", { ux0: -300, uy0, uz0: 0, ux1: 0, uy1: 0, uz1: 0, n: 64 }) }), m = sweep(n, c, TUBE, { radius, segs: 180, sides: 8, shape: "const" }); return n("mgrow", { motion: "travel", slen, t0, t1: 1, ease: "inout", tip: 0.14 }, { mesh: m, path: c }); };
+    return { main: merge(n, V(0, 18, 3, 5, 0, 0.5), V(14, 26, 9, 2.6, 0.04, 0.4), V(-16, 24, 21, 2, 0.08, 0.35)), side: [() => n("mwitness", { src: "man", alpha: 0.4 })] };
+  });
 
-  /* ---- Beams ---- */
-  // core tube + two helix strands, along +X from 0 to 600 cm
-  P.helixBeam = () => {
-    const strand = a0 => ({ turns: 4, r0: 16, r1: 16, h: 600, a0, res: 32, dir: "ccw" });
-    const tube = { profile: "tube", radius: 3, segs: 256, sides: 8, shape: "taper", wStart: 0.2, wEnd: 0.2, taperLen: 0.1, ease: "out", facing: "follow" };
-    return { name: "Beam (double helix)", nodes: [
-        N(1, "mcylinder", X(1), 0, { rb: 9, rt: 9, h: 600, seg: 16, hseg: 1, open: true, pivot: "base" }),
-        N(2, "mcspiral", X(0), 160, strand(0)),
-        N(3, "msweep", X(1), 160, tube),
-        N(4, "mcspiral", X(0), 320, strand(180)),
-        N(5, "msweep", X(1), 320, Object.assign({}, tube)),
-        N(6, "mmerge", X(2), 160),
-        N(7, "mxform", X(3), 160, { rz: -90 }),
-        out(8, X(4), 160)],
-      links: [L(2, 3, "curve"), L(4, 5, "curve"), L(1, 6, "a"), L(3, 6, "b"), L(5, 6, "c"), L(6, 7), L(7, 8)] };
-  };
-
-  /* ---- Ground / portals ---- */
-  // round card: less overdraw than a square quad for a round texture
-  P.decal = () => ({ name: "Ground Decal (disc card)", nodes: [
-      N(1, "mdisc", X(0), 40, { ro: 150, ri: 0, seg: 32, rings: 1, orient: "up", uvmode: "planar" }),
-      out(2, X(1), 40)],
-    links: [L(1, 2)] });
-
-  // standing ring frame + inner surface (planar UVs for a swirl material), base on the ground
-  P.portal = () => ({ name: "Portal (ring + surface)", nodes: [
-      N(1, "mtorus", X(0), 0, { R: 100, r: 7, seg: 64, sides: 12 }),
-      N(2, "mxform", X(1), 0, { rx: 90 }),
-      N(3, "mdisc", X(1), 180, { ro: 100, ri: 0, seg: 64, rings: 1, orient: "front", uvmode: "planar" }),
-      N(4, "mmerge", X(2), 80),
-      N(5, "mxform", X(3), 80, { ty: 107 }),
-      out(6, X(4), 80)],
-    links: [L(1, 2), L(2, 4, "a"), L(3, 4, "b"), L(4, 5), L(5, 6)] });
-
-  /* ---- v80: meshes for the newer flipbooks (Tornado, Aura, Shield, Shards) ---- */
-  // open cone, wider at the top, twisted: put the Tornado flipbook or a panning streak texture on it
-  P.whirlwind = () => ({ name: "Whirlwind cone (twisted, for Tornado)", nodes: [
-      N(1, "mcylinder", X(0), 40, { rb: 18, rt: 90, h: 240, seg: 48, hseg: 24, sweep: 360, open: true, pivot: "base" }),
-      N(2, "mtwist", X(1), 40, { angle: 220, axis: "y" }),
-      N(3, "muvfade", X(2), 40, { ch: "1", fin: 0.12, fout: 0.3, fside: 0, curve: "smooth", range: "piece", write: "a", mult: true, inv: false }),
-      out(4, X(3), 40)],
-    links: [L(1, 2), L(2, 3), L(3, 4)] });
-  // straight open cylinder that narrows at the top and wobbles: Rising Aura / Heal flipbooks around a character
-  P.auraPillar = () => ({ name: "Aura pillar (wobbly, for Rising Aura)", nodes: [
-      N(1, "mcylinder", X(0), 40, { rb: 60, rt: 60, h: 180, seg: 48, hseg: 16, sweep: 360, open: true, pivot: "base" }),
-      N(2, "mtaper", X(1), 40, { axis: "y", s0: 1, s1: 0.7, ease: "out" }),
-      N(3, "mnoise", X(2), 40, { amount: 4, scale: 60, oct: 2, seed: 3, evo: 1, mode: "normal" }),
-      N(4, "muvfade", X(3), 40, { ch: "1", fin: 0.05, fout: 0.45, fside: 0, curve: "smooth", range: "piece", write: "a", mult: true, inv: false }),
-      out(5, X(4), 40)],
-    links: [L(1, 2), L(2, 3), L(3, 4), L(4, 5)] });
-  // half sphere for the Shield Impact (Hex) flipbook
-  P.shieldDome = () => ({ name: "Shield dome (half sphere, for Shield Impact)", nodes: [
-      N(1, "msphere", X(0), 40, { r: 120, seg: 48, rings: 24, cut: 0, sweep: 360, inside: false }),
-      out(2, X(1), 40)],
-    links: [L(1, 2)] });
-  // flat energy ring for Plasma Orb trails or Magic Circle rims
-  P.energyRing = () => ({ name: "Energy ring (thin torus, flat)", nodes: [
-      N(1, "mtorus", X(0), 40, { R: 80, r: 3, seg: 96, sides: 8, sweep: 360 }),
-      out(2, X(1), 40)],
-    links: [L(1, 2)] });
+  /* ======== debris ======== */
+  const MAN = n => [() => n("mwitness", { src: "man", ux: -170, alpha: 0.4 })];
+  const debris = (n, p) => n("mdebris", Object.assign({ svar: 0.75, pvar: 0.45 }, p));
+  add("rockBurst", "Rock debris burst (VAT)", n => ({ main: debris(n, { layout: "burst", style: "stone", count: 22, size: 48, sdetail: 0, cuts: 13, height: 180, air: 0.42, spread: 42, bounces: 2, bounce: 0.32, spin: 2, stagger: 0.05, seed: 4 }), side: MAN(n) }));
+  add("snowBurst", "Snow impact debris (VAT)", n => ({ main: debris(n, { layout: "burst", style: "snow", count: 24, size: 40, flat: 0.12, height: 130, air: 0.42, spread: 62, bounces: 0, bounce: 0.05, spin: 1, end: "shrink", t1: 0.6, stagger: 0.07, seed: 2 }), side: MAN(n) }));
+  add("iceBurst", "Ice shards burst (VAT)", n => ({ main: debris(n, { layout: "burst", style: "ice", count: 20, size: 56, ilen: 2.8, ipoint: 0.7, height: 180, air: 0.4, spread: 46, bounces: 1, bounce: 0.25, spin: 2, end: "sink", t1: 0.8, seed: 5 }), side: MAN(n) }));
+  add("rubblePile", "Rubble pile (stones)", n => debris(n, { layout: "pile", style: "stone", count: 44, size: 34, radius: 85, svar: 0.85, sdetail: 1, cuts: 14, seed: 6 }));
+  add("rockChunk", "Rock chunk (Niagara mesh particle)", n => n("mdebchunk", { style: "stone", size: 40, sdetail: 2, cuts: 14, depth: 0.4, rough: 0.02, seed: 1 }));
+  add("snowClump", "Snow clump (Niagara mesh particle)", n => n("mdebchunk", { style: "snow", size: 30, flat: 0.12, ndetail: 4, nlumps: 0.2, ncuts: 3, ncrumb: 0.03, seed: 1 }));
+  add("debrisRow", "Debris variations (row, one FBX per chunk)", n => debris(n, { layout: "row", style: "stone", count: 6, size: 34, sdetail: 1, cuts: 14, svar: 0.45, gap: 14, seed: 3 }));
+  // each chunk shows another cell of a 2×2 texture atlas (moss, cracks, snow…)
+  add("debrisAtlas", "Debris, a random atlas cell per chunk (UV Atlas per Piece)", n => n("muvpiece", { ch: "0", cols: 2, rows: 2, order: "rand", fit: true, inset: 0.01, seed: 2 }, { mesh: debris(n, { layout: "pile", style: "stone", count: 18, size: 32, radius: 60, svar: 0.7, cuts: 13, seed: 3 }) }));
 })();

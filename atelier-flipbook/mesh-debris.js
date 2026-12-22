@@ -386,40 +386,5 @@
     return defs;
   });
 
-  /* ======================= examples ======================= */
-  const N = (id, type, x, y, p) => ({ id, type, x, y, p: p || {} });
-  const L = (from, to, ti) => ({ from, fo: "out", to, ti: ti || "mesh" });
-  const MP = AF.meshPresets = AF.meshPresets || {};
-  MP.rockBurst = () => ({ name: "Rock debris burst (VAT)", nodes: [
-      N(1, "mdebris", 0, 40, { layout: "burst", style: "stone", count: 14, size: 26, height: 240, air: 0.4, spread: 60, bounces: 1, bounce: 0.3, spin: 2, stagger: 0.04 }),
-      N(2, "meshout", 300, 40),
-      N(3, "mwitness", 300, 200, { src: "man", ux: -260, alpha: 0.4 })],
-    links: [L(1, 2)] });
-  MP.snowBurst = () => ({ name: "Snow impact debris (VAT)", nodes: [
-      N(1, "mdebris", 0, 40, { layout: "burst", style: "snow", count: 16, size: 22, flat: 0.15, svar: 0.6, height: 150, air: 0.42, spread: 70, bounces: 0, bounce: 0.05, spin: 1, end: "shrink", t1: 0.6, stagger: 0.06 }),
-      N(2, "meshout", 300, 40),
-      N(3, "mwitness", 300, 200, { src: "man", ux: -260, alpha: 0.4 })],
-    links: [L(1, 2)] });
-  MP.iceBurst = () => ({ name: "Ice shards burst (VAT)", nodes: [
-      N(1, "mdebris", 0, 40, { layout: "burst", style: "ice", count: 12, size: 34, height: 260, air: 0.38, spread: 75, bounces: 1, bounce: 0.25, spin: 3, end: "sink", t1: 0.8 }),
-      N(2, "meshout", 300, 40)],
-    links: [L(1, 2)] });
-  MP.rubblePile = () => ({ name: "Rubble pile (stones)", nodes: [
-      N(1, "mdebris", 0, 40, { layout: "pile", style: "stone", count: 30, size: 30, radius: 55, svar: 0.6, seed: 4 }),
-      N(2, "meshout", 300, 40)],
-    links: [L(1, 2)] });
-  MP.rockChunk = () => ({ name: "Rock chunk (Niagara mesh particle)", nodes: [
-      N(1, "mdebchunk", 0, 40, { style: "stone", size: 40, sdetail: 1 }),
-      N(2, "meshout", 300, 40)],
-    links: [L(1, 2)] });
-  MP.snowClump = () => ({ name: "Snow clump (Niagara mesh particle)", nodes: [
-      N(1, "mdebchunk", 0, 40, { style: "snow", size: 30, flat: 0.15, ndetail: 3 }),
-      N(2, "meshout", 300, 40)],
-    links: [L(1, 2)] });
-  MP.debrisRow = () => ({ name: "Debris variations (row, one FBX per chunk)", nodes: [
-      N(1, "mdebris", 0, 40, { layout: "row", style: "stone", count: 6, size: 30, sdetail: 0, svar: 0.3 }),
-      N(2, "meshout", 300, 40)],
-    links: [L(1, 2)] });
-
   AF.debris = { chunkShape, finishChunk, icosphere };   // for tests
 })();

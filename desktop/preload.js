@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("claude", {
 });
 contextBridge.exposeInMainWorld("vfxDesktop", {
   version: ipcRenderer.sendSync("vfx:version"),
+  customTitleBar: true,   // v108: the page draws the title bar (see main.js titleBarOverlay)
   // v104: project files keep their path, so Ctrl+S saves again without a dialog; closing asks to save unsaved work
   saveProject: ({ filename, text, path }) => ipcRenderer.invoke("vfx:saveProject", String(filename || "project.json"), String(text || ""), path ? String(path) : null),
   pathOf: (file) => { try { return webUtils.getPathForFile(file) || null; } catch (e) { return null; } },
