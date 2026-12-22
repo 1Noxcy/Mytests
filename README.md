@@ -4,7 +4,22 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 127** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 128** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v128 : quatre effets dans le style de Valorant (22 décembre 2026)
+
+- **Quatre nouveaux effets** étudiés image par image sur des clips de Valorant vus sur gamevfxdb.com (39 en tout) : `Poison dome` et `Snake bite` (Viper), `Nova pulse` (Astra), `Sky laser` (la frappe orbitale de Brimstone). Peu d'effets, mais proches du clip : mêmes étapes, mêmes couleurs, même rythme. Tout est refait avec les nœuds de l'outil, aucune image du site ni du jeu n'est reprise.
+- **Nouvelles options des calques mesh** (espace **Effect**, groupe **Look**) :
+  - `Rim (Fresnel)` : le bord d'une forme ronde s'allume, avec `Rim thinness`, `Opacity at the center` et `Rim color` ;
+  - `Texture follows the view (MatCap)` : la texture reste face à la caméra et se courbe avec la forme (l'intérieur du dôme) ;
+  - `Front faces only` : l'arrière d'un dôme ne se voit plus à travers l'avant.
+- **Size curve** a un nouveau choix, `Pop, then hold` : la taille finale arrive très vite, puis elle ne bouge plus.
+- **Export Unreal** : le script construit ces matériaux (nœuds `Fresnel`, `PixelNormalWS`, `TransformVector`). Un flipbook posé sur un mesh avec un `Tiling U`, un `Scroll U` ou le MatCap est lu par le matériau avec `Time` (paramètre `FramesPerSecond`), sans module Sub UV Animation.
+- **6 flipbooks**, **9 textures** et **6 meshes** ajoutés, tous modifiables par **Edit its graph**.
+- **Ce qui diffère encore des clips** : les éclaboussures de `Snake bite` s'enroulent moins en fils, le pilier de `Nova pulse` a des rubans moins nets, et la lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 74 flipbooks, 98 textures, 65 meshes et 190 types de nœuds compilent ; les 39 effets s'exportent et leurs scripts passent sur un faux module `unreal` ; les nouvelles options ont leur test (`tests/look-check.js`).
+- **Pas encore testé dans Unreal** : les quatre effets et les matériaux avec Fresnel, MatCap et flipbook lu avec Time. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.39.0, construit mais pas lancé ici.
 
 ## Nouveautés v127 : effets plus fidèles, nœud Revolve (22 décembre 2026)
 

@@ -1,0 +1,18 @@
+/* v128: Rim (Fresnel), Texture follows the view (MatCap), Front faces only, Pop then hold. node tests/look-check.js (server on 8765) */
+const { chromium } = require("playwright");
+(async () => {
+  const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 1000, height: 700 } }), errs = []; p.on("pageerror", e => errs.push(e.message));
+  await p.addInitScript(() => { localStorage.setItem("atelier-flipbook-tour-v1", "1"); localStorage.setItem("atelier-flipbook-tabgraph", "keep"); });
+  await p.goto("http://localhost:8765/index.html"); await p.click(".start [data-go=fx]"); await p.waitForTimeout(700);
+  const load = L => p.evaluate(L => AF.effect.setEffect(AF.effect.clean({ name: "T", dur: 2, layers: [Object.assign({ name: "D", mesh: { key: "mesh:smokeDome" }, tex: { key: "tex:plainLight" }, life: 2, fout: 0, s1: 1 }, L)] })), L);
+  const ready = () => p.waitForFunction(() => !AF.effect.baking && [...AF.effect.cache.keys()].length > 1, null, { timeout: 60000 });
+  // mean brightness of the middle and of the border of the dome
+  const look = cam => p.evaluate(cam => { AF.effect.pause(1); Object.assign(AF.effect.cam, { yaw: 0, pitch: -5, dist: 500, tz: 40, tx: 0, ty: 0 }, cam || {}); const V = AF.effect.view, s = [V.bloom, V.grid, V.char]; V.bloom = 0; V.grid = V.char = false; const c = document.createElement("canvas"); c.width = c.height = 200; const x = c.getContext("2d"); x.drawImage(AF.effect.renderAt(1, 200, 200), 0, 0); [V.bloom, V.grid, V.char] = s; const d = x.getImageData(0, 0, 200, 200).data, row = 104, r = []; for (let i = 0; i < 200; i++) r.push(d[(row * 200 + i) * 4] + d[(row * 200 + i) * 4 + 1] + d[(row * 200 + i) * 4 + 2]); return r; }, cam);
+  const out = [], ok = (n, c, x) => { out.push(!!c); console.log((c ? "ok   " : "FAIL ") + n + (x === undefined ? "" : " (" + x + ")")); };
+  await load({ blend: "alpha", face1: true, bright: 1, c0: "#808080", c1: "#808080" }); await ready(); let r = await look(); const on = r.map((v, i) => v > 150 ? i : -1).filter(i => i >= 0), L = on[0], C = Math.round((on[0] + on[on.length - 1]) / 2), flat = r[C]; ok("plain dome is flat", Math.abs(r[L + 2] - flat) < 8, r[L + 2] + " / " + flat);
+  await load({ blend: "alpha", face1: true, rim: true, rpow: 3, rmin: 0, cr: "#ffffff", bright: 1, c0: "#808080", c1: "#808080" }); r = await look(); ok("rim: bright border, empty center", r[L + 1] > 300 && r[C] < 90, r[L + 1] + " / " + r[C]);
+  await load({ blend: "add", bright: 0.12, face1: false }); r = await look({ pitch: -2 }); const two = r[C]; await load({ blend: "add", bright: 0.12, face1: true }); r = await look({ pitch: -2 }); ok("front faces only: half of the light", r[C] < two - 15, two + " to " + r[C]);
+  await load({ tex: { key: "tex:columnHeat" }, blend: "alpha", face1: true, cap: true }); await p.waitForTimeout(400); await ready(); const a = await look(), bb = await look({ yaw: 90 }), dif = a.reduce((s, v, i) => s + Math.abs(v - bb[i]), 0) / 200; ok("MatCap: same picture from another side", dif < 14, dif.toFixed(1)); ok("MatCap: hot in the middle", a[C] > a[L + 3] + 40, a[C] + " / " + a[L + 3]);
+  await load({ s0: 0, s1: 1, ease: "pop" }); const cu = await p.evaluate(() => JSON.stringify(AF.effect.niagara(AF.app.P.effect.layers[0], "M", "SM"))); ok("pop: full size soon, and written in the values", /\(0\.1, 0\.99|\(0\.1, 1/.test(cu) && /\(0\.25, 1\)/.test(cu));
+  if (errs.length) console.log("FAIL console: " + errs.slice(0, 3).join(" | ")); await b.close(); process.exit(out.every(Boolean) && !errs.length ? 0 : 1);
+})();

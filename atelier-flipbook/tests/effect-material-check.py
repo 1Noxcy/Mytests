@@ -24,11 +24,12 @@ for n in ["MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", 
           "MaterialExpressionNamedRerouteUsage", "MaterialExpressionScalarParameter", "MaterialExpressionParticleColor", "MaterialExpressionMultiply",
           "MaterialExpressionDynamicParameter", "MaterialExpressionSubtract", "MaterialExpressionDivide", "MaterialExpressionSaturate",
           "MaterialExpressionLinearInterpolate", "MaterialExpressionTextureCoordinate", "MaterialExpressionConstant2Vector", "MaterialExpressionConstant", "MaterialExpressionAppendVector",
-          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade", "MaterialExpressionVectorParameter"]:
+          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade", "MaterialExpressionVectorParameter",
+          "MaterialExpressionFresnel", "MaterialExpressionPixelNormalWS", "MaterialExpressionTransform", "MaterialExpressionTime", "MaterialExpressionFrac"]:
     setattr(u, n, mk(n))
 class Enum:
     def __getattr__(self, k): return k
-for n in ["TextureCompressionSettings", "TextureGroup", "TextureAddress", "BlendMode", "MaterialShadingModel", "MaterialSamplerType", "MaterialProperty"]:
+for n in ["TextureCompressionSettings", "TextureGroup", "TextureAddress", "BlendMode", "MaterialShadingModel", "MaterialSamplerType", "MaterialProperty", "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform"]:
     setattr(u, n, Enum())
 class Texture2D(Obj): pass
 class StaticMesh(Obj): pass
