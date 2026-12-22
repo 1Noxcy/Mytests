@@ -4,7 +4,16 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 123** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 124** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v124 : un nœud ne suit plus la souris (22 décembre 2026)
+
+- **Le bug** : un clic sur un nœud ouvre l'**Inspector**, qui prend une partie du graphe. Quand il s'ouvrait avant la fin du clic, le graphe ne voyait pas le bouton se relâcher. Après un réglage, le nœud suivait alors la souris. Cela arrivait surtout au nœud **Output**, tout à droite, mais aussi aux autres.
+- **Corrigé partout** (Flipbook, Texture, Mesh) : l'**Inspector** attend la fin du clic pour s'ouvrir, et un relâchement manqué arrête toujours le déplacement.
+- **Le nœud cliqué reste visible** : si l'**Inspector** s'ouvre par-dessus, le graphe se décale juste assez pour le montrer. Un double-clic sur un nœud de droite n'est plus coupé en deux par le panneau.
+
+- Vérifié dans Chromium : le bug est reproduit sur la v123 dans les trois espaces et a disparu dans la v124 (nouveau test `tests/drag-release-check.js`), plus les tests d'interface sur PC et téléphone.
+- **Pas encore testé** : l'exe Windows 1.35.0, construit mais pas lancé ici.
 
 ## Nouveautés v123 : la bonne couleur pour les Rocks (22 décembre 2026)
 
