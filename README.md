@@ -4,7 +4,22 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 124** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 125** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v125 : des effets bien plus beaux (22 décembre 2026)
+
+- **Sword slash** refait : une traînée fine (`Slash Trail` et `Slash Smear`), un **Lerp** entre deux couleurs et une texture de **dissolve** qui déchire la lame de la queue vers la tête. Le mesh n'est plus rempli en entier.
+- **Campfire** refait : feu bas et compact, avec bûches, pierres et braises. Les flammes étroites sont passées dans un nouvel effet, **Torch**.
+- **Explosion, Heal aura, Lightning strike, Ground slam, Ice burst, Arcane portal, Ink dash** repris, chacun avec sa caméra.
+- **Dix nouveaux effets** dans **Ready-made** : `Blade forest`, `Orbital strike`, `Crystal wall`, `Crystal comet`, `Soul wisps`, `Thorn ring`, `Water swirl`, `Thunder cleave`, `Star blessing`, `Golden cleave`. Ils s'inspirent de clips vus sur gamevfxdb.com (Honkai: Star Rail et Granblue Fantasy: Relink) : formes, rythme et couleurs. Tout est refait avec les nœuds de l'outil, aucune image du site ni des jeux n'est reprise.
+- **Nouveau nœud Volume Smoke** : un vrai nuage en 3D, éclairé d'un côté, qui sert à l'explosion, à la poussière et à la fumée. Sa fiche est dans le guide des nœuds.
+- **Calques mesh de l'espace Effect** : une case **Dissolve texture (optional)** et un groupe **Colors and dissolve** (deuxième couleur, seuil au début et à la fin, douceur, départ par la queue, bord lumineux). Le script d'import crée les mêmes nœuds dans le matériau Unreal.
+- **Vue Effect** : un vrai sol, et des sprites qui s'y fondent comme avec Depth Fade.
+- **Notice Niagara** corrigée : **Playback Mode** = `Loops Per Second` et **Play Rate** = images par seconde / (images - 1), plus une ligne sur le Bloom, plus faible par défaut dans Unreal.
+- 14 textures, 12 meshes et 1 flipbook ajoutés. `Flame · drop minus circles` n'a pas bougé.
+
+- Vérifié dans Chromium : 68 flipbooks, 66 textures, 52 meshes et 189 types de nœuds compilent ; les 20 effets s'exportent et leurs scripts passent sur un faux module `unreal`, sans fils croisés ; VFX Check ne signale rien sur les textures ajoutées. `Frost spread` reste visible sur sa dernière image, c'est voulu : le givre reste au sol. Le test `v111-check.js` attendait 4 calques dans Sword slash, il lit maintenant le nombre réel (5).
+- **Pas encore testé dans Unreal** : les 20 effets, le matériau avec dissolve et Lerp, et son **deuxième Dynamic Material Parameters** (Parameter Index 1), à régler à la main dans Niagara. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.36.0, construit mais pas lancé ici.
 
 ## Nouveautés v124 : un nœud ne suit plus la souris (22 décembre 2026)
 

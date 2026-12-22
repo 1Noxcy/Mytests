@@ -333,4 +333,5 @@
     const p = n("chanpack", { lR: "Surface cracks (front layer)", lG: "Deep fractures (mid layer)", lB: "Bubbles + frozen cloud (back layer)", lA: "Surface height" }, { r: R, g: G, b: B, a: A });
     n("output", MASK({ oname: "Layers" }), { rgba: p }); n("output", NRM(9, { oname: "N" }), { value: A });
   }, { seam: "wrap", seamTile: true });
+  AF.texKit = { add, MASK, WRAP, streaks, slashUV, mulN };   // for presets-ref.js
 })();

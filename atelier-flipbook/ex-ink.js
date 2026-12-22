@@ -11,7 +11,7 @@
   const tex = (key, name, fn) => { TP[key] = AF.presetGraph("tex:" + key, { name, cell: 1024, output: "image" }, fn); };
 
   flip("inkDash", "Ink dash 8×4 (Ink Smoke)", "oneshot", {}, n => {
-    const s = n("ik_smoke", { form: "dash", play: "once", len: 0.86, wid: 0.135, curl: 0.32, curls: 3, det: 0.25, stretch: 2.8, spread: 1.2, threads: 14, wispy: 0.7, soft: 0.85, dens: 5, draw: 0.18, life: 0.78, seed: 3 });
+    const s = n("ik_smoke", { form: "dash", play: "once", len: 0.86, wid: 0.135, curl: 0.32, curls: 3, det: 0.25, stretch: 2.8, spread: 1.2, threads: 14, wispy: 0.7, soft: 0.85, dens: 5, draw: 0.18, life: 0.93, seed: 3 });
     const d = n("ik_splat", { size: 0, drops: 0.12, dsize: 0.4, reach: 0.5, el: 2, angle: 0, damt: 1, offX: -0.3, bleed: 0, wash: 0, rough: 0.1, grow: "life", gtime: 0.35, seed: 8 });
     const f = n("curve", { v0: 1.2, v1: 0, delay: 0.12, dur: 0.3, ease: "in" }), k = n("mul", {}, { a: d, b: f }), m = n("max", {}, { a: s, b: k });
     n("output", OUT(), { value: m });

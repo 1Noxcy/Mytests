@@ -175,4 +175,5 @@
   add("debrisRow", "Debris variations (row, one FBX per chunk)", n => debris(n, { layout: "row", style: "stone", count: 6, size: 34, sdetail: 1, cuts: 14, svar: 0.45, gap: 14, seed: 3 }));
   // each chunk shows another cell of a 2×2 texture atlas (moss, cracks, snow…)
   add("debrisAtlas", "Debris, a random atlas cell per chunk (UV Atlas per Piece)", n => n("muvpiece", { ch: "0", cols: 2, rows: 2, order: "rand", fit: true, inset: 0.01, seed: 2 }, { mesh: debris(n, { layout: "pile", style: "stone", count: 18, size: 32, radius: 60, svar: 0.7, cuts: 13, seed: 3 }) }));
+  AF.meshKit = { add, arc, sweep, move, fade, merge, cyl, torus, RIB };   // for presets-ref.js
 })();
