@@ -2,7 +2,7 @@
 window.AF = window.AF || {};
 AF.niagaraPy = String.raw`# VFX All-in-One: builds the whole Niagara System from the values of the *_Niagara.txt file.
 # Called by *_import_unreal.py. Needs two plugins shipped with Unreal 5.8 (experimental, off by default): "Niagara Toolsets" and "Toolset Registry".
-import unreal, json, re, time
+import unreal, json, math, re, time
 
 SET = "NiagaraToolsets.NiagaraToolset_System"
 EU, P, U = "EmitterUpdateScript", "ParticleSpawnScript", "ParticleUpdateScript"
@@ -78,12 +78,12 @@ def parse(text):
 
 
 class Emitter:
-    def __init__(s, path, name, errs): s.p, s.n, s.errs = path, name, errs
+    def __init__(s, path, name, errs, label=None): s.p, s.n, s.errs, s.label = path, name, errs, label or name
     def ref(s, sc="", m="", inp=(), idx=-1):
         return {"system": {"refPath": s.p}, "emitterName": s.n, "scriptName": sc, "moduleName": m, "rendererIndex": idx, "inputNameStack": list(inp)}
     def go(s, label, fn):
         try: return fn()
-        except Exception as e: s.errs.append("%s/%s: %s" % (s.n, label, str(e)[:260]))
+        except Exception as e: s.errs.append("%s/%s: %s" % (s.label, label, str(e)[:260]))
     def set(s, sc, m, inp, v):
         inp = [inp] if isinstance(inp, str) else inp
         return s.go(m + "/" + "/".join(inp), lambda: tool("SetStackInputData", stackInputRef=s.ref(sc, m, inp), inputData=v))
@@ -125,24 +125,38 @@ def repair_textures(folder):
 
 def build(text, assets, folder, name, tpl="SimpleSpriteBurst"):
     """text: the .txt; assets: folder of the imported textures and materials; folder, name: the Niagara System to create."""
+    n = len(parse(text))
+    with unreal.ScopedSlowTask(n, "VFX All-in-One: %s, %d emitters" % (name, n)) as bar:   # progress bar, the editor does not answer meanwhile
+        bar.make_dialog(False)
+        return _build(text, assets, folder, name, tpl, bar)
+
+
+def _build(text, assets, folder, name, tpl, bar):
     t0, errs, todo = time.time(), [], []
     if not unreal.ToolsetRegistry.is_toolset_registered(SET):
         raise RuntimeError("Turn on the plugins Niagara Toolsets and Toolset Registry, then restart Unreal.")
     repair_textures(assets)
     path = "%s/%s.%s" % (folder, name, name)
     A = lambda n: {"refPath": "%s/%s.%s" % (assets, n.strip(), n.strip())}
-    tool("CreateNiagaraSystem", assetName=name, assetPath=folder, templateSystem={"refPath": "/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst"})
+    # Each change costs more when the system holds more emitters: every emitter is made alone in a temporary system, then copied into the real one.
+    tmp = "%s/%s_tmp" % (folder, name); work = "%s.%s_tmp" % (tmp, name)
+    if unreal.EditorAssetLibrary.does_asset_exist(tmp): unreal.EditorAssetLibrary.delete_asset(tmp)   # left by a build that was stopped
+    def drop(sys, n): tool("RemoveEmitter", emitterToRemove={"system": {"refPath": sys}, "emitterName": n, "scriptName": "", "moduleName": "", "rendererIndex": -1, "inputNameStack": []})
+    for s, a in ((path, name), (work, name + "_tmp")):
+        tool("CreateNiagaraSystem", assetName=a, assetPath=folder, templateSystem={"refPath": "/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst"})
     old = [e["emitterName"] for e in tool("GetSystemSummary", system={"refPath": path})["emitters"]]
     ems = parse(text)
     for idx, (n, M) in enumerate(ems):
-        e = Emitter(path, n, errs); IP = "InitializeParticle"; dynm = None
+        bar.enter_progress_frame(1, "%s: %s (%d / %d)" % (name, n, idx + 1, len(ems)))
+        wn = "W" + chr(97 + idx // 26) + chr(97 + idx % 26)   # temporary name: Unreal renumbers a name that ends with a number (Afterimage_1)
+        e = Emitter(work, wn, errs, n); IP = "InitializeParticle"; dynm = None
         get = lambda s: next((q for q in M if q.name.startswith(s)), None)
         es, sb, sr, ip, mr, spr = get("Emitter State"), get("Spawn Burst"), get("Spawn Rate"), get("Initialize"), get("Mesh Renderer"), get("Sprite Renderer")
-        tool("AddEmitter", system={"refPath": path}, templateEmitter={"refPath": "/Niagara/DefaultAssets/Templates/Emitters/%s.%s" % (tpl, tpl)}, emitterName=n)
+        tool("AddEmitter", system={"refPath": work}, templateEmitter={"refPath": "/Niagara/DefaultAssets/Templates/Emitters/%s.%s" % (tpl, tpl)}, emitterName=wn)
         if idx == 0:
-            for o in old: tool("RemoveEmitter", emitterToRemove={"system": {"refPath": path}, "emitterName": o, "scriptName": "", "moduleName": "", "rendererIndex": -1, "inputNameStack": []})
+            for o in old: drop(work, o)
         e.go("Local Space", lambda: tool("SetEmitterData", emitter=e.ref(), emitterData={"propertyValues": json.dumps({"bLocalSpace": True})}))   # or the particles do not follow the rotation of the actor
-        e.rm(U, "ScaleColor"); e.rm(U, "SolveForcesAndVelocity")
+        e.rm(U, "SolveForcesAndVelocity")
         es.get("Life Cycle Mode"); es.get("Local Space")
         e.set(EU, "EmitterState", "Loop Behavior", enum("ENiagara_EmitterStateOptions", 0 if es["Loop Behavior"] == "Infinite" else 1))
         e.set(EU, "EmitterState", "Loop Duration", f(nums(es["Loop Duration"])[0]))
@@ -194,6 +208,13 @@ def build(text, assets, folder, name, tpl="SimpleSpriteBurst"):
                 t = sum(life) / len(life); O = e.add(U, "Update/Forces/CurlNoiseForce"); [q.get(k) for k in list(q)]; e.set(U, O, "Noise Strength", f(2 * nums(q["Noise Strength"])[0] / t / t))
             elif N == "Gravity Force": O = e.add(U, "Update/Forces/GravityForce"); e.set(U, O, "Gravity", v3(*nums(q["Gravity"])))
             elif N == "Drag": O = e.add(U, "Update/Forces/Drag"); e.set(U, O, "Drag", f(nums(q["Drag"])[0]))
+            elif N == "Rotate Around Point":   # the whole path turns around the Z axis of the effect: the module turns the position, the Set Parameters turns the velocity by the same angle
+                w = nums(q["Rotation Rate"])[0]; ax = nums(q["Axis"]); O = e.add(U, "Spawn/Location/V2/RotateAroundPoint")
+                e.set(U, O, "Rotation Rate", f(w)); e.set(U, O, "Rotation Axis", v3(*ax))
+                c = q.get("Center") or next((k["Offset"] for k in M if k.name.startswith("Shape Location") and dict.get(k, "Offset")), "0, 0, 0")   # the center of the layer
+                e.set(U, O, "Rotation Center", v3(*(nums(c) if "Looped" not in c else (0, 0, 0))))
+                a = "%f*Engine.DeltaTime" % (2 * math.pi * w * (1 if ax[2] >= 0 else -1)); V = "Particles.Velocity"
+                e.var(U, V, hlsl("float3({0}.x*cos({1})-{0}.y*sin({1}),{0}.x*sin({1})+{0}.y*cos({1}),{0}.z)".format(V, a)))
             elif N.startswith("Solve"): e.add(U, "Solvers/SolveForcesAndVelocity")
             elif N == "Sprite Rotation Rate": O = e.add(U, "Update/Orientation/SpriteRotationRate"); e.num(U, O, "Rotation Rate", q["Rotation Rate"])
             elif N == "Update Mesh Orientation":
@@ -235,8 +256,19 @@ def build(text, assets, folder, name, tpl="SimpleSpriteBurst"):
             if spr.get("Sub Image Size"): g = nums(spr["Sub Image Size"]); o["SubImageSize"] = {"x": g[0], "y": g[1]}; o["bSubImageBlend"] = spr.get("Sub UV Blending") == "on"
             if spr.get("Pivot in UV Space"): g = nums(spr["Pivot in UV Space"]); o["PivotInUVSpace"] = {"x": g[0], "y": g[1]}
             e.rend(o)
+        src = next((x for x in ("%s:%s%s" % (work, wn, k) for k in ("_0", "", "_1", "_2")) if unreal.find_object(None, x)), None)
+        real = n; got = None
+        if src: got = e.go("copy", lambda: tool("AddEmitter", system={"refPath": path}, templateEmitter={"refPath": src}, emitterName=n))
+        else: errs.append(n + ": the finished emitter was not found in the temporary system")
+        if idx == 0:
+            for o in old: drop(path, o)
+        if got: real = got["emitterName"]; Emitter(path, real, errs).rm(U, "ScaleColor")   # done here and not before the copy: without a change in the real system, the copy is not compiled and nothing shows
+        if idx < len(ems) - 1: drop(work, wn)
         for q in M: todo += ["%s: %s > %s = %s" % (n, q.name, k, dict.get(q, k)) for k in q if k not in q.used]
+    unreal.EditorAssetLibrary.save_asset("%s/%s" % (folder, name))   # waits for the first compilation
+    for v in (0.99, 1): e = Emitter(path, real, errs); e.set(U, "Color", "Scale Alpha", f(v))   # one change after it: Unreal compiles the copies again, without it nothing shows
     unreal.EditorAssetLibrary.save_asset("%s/%s" % (folder, name))
+    unreal.EditorAssetLibrary.delete_asset(tmp)
     unreal.log("VFX All-in-One: %s built, %d emitters, %.0f s" % (name, len(ems), time.time() - t0)); COST.clear()
     for x in errs: unreal.log_warning("VFX All-in-One: refused by Unreal: " + x)
     for x in todo: unreal.log_warning("VFX All-in-One: to set by hand: " + x)
