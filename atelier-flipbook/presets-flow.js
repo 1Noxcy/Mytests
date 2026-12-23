@@ -222,4 +222,49 @@
   const PAINT = { profile: "ribbon", align: "center", facing: "fixed", up: "Z", double: true, segs: 64, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5 }, C = (n, r, a0, a1, width) => move(n, sweep(n, K.arc(n, r, a0, a1), PAINT, { width }), { pitch: 90 });
   mesh("fl2NovaCrescents", "Crescents (half circle of strokes, pointed at the ground)", n => merge(n, C(n, 100, -87, 18, 26), C(n, 103, -4, 48, 13), C(n, 98, -84, -50, 15)));
   mesh("fl2NovaArcRight", "Crescent, right side (pointed at the ground)", n => C(n, 100, 12, 87, 25));
+  /* ======== seen in Unreal on a black stage: corrections (keys u2...) ======== */
+  // ---- great wave: a roll of foam on the crest and another one at the foot, thick in the middle, pointed at both ends
+  const roll = (n, r, a, radius, uz, amount, scale, seed) => n("mnoise", { amount, scale, oct: 2, seed }, { mesh: move(n, sweep(n, K.arc(n, r, -a, a), { profile: "tube", facing: "fixed", up: "Z" }, { radius, segs: 160, sides: 20, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out" }), { ux: -230, uz }) });
+  mesh("u2CrestRoll", "Roll of foam on the crest of the rolling wave", n => merge(n, roll(n, 240, 31, 10, 187, 13, 17, 4), roll(n, 268, 27, 8, 175, 10, 13, 9)));
+  mesh("u2FootRoll", "Roll of foam at the foot of the rolling wave", n => merge(n, roll(n, 268, 56, 9, 4, 11, 16, 7), roll(n, 284, 42, 6, 2, 8, 12, 3)));
+  tex("u2FoamLight", "Light on foam (white, blue shadow below, for MatCap)", n => {
+    const w = n("warp", { strength: 0.04, wscale: 3, evolve: 0, seed: 5 }), v = add(n, remap(n, xyv(n, w, "y"), 0.15, 0.62, { o1: 0.8 }), remap(n, xyv(n, w, "x"), 0.9, 0.2, { o1: 0.2 }));
+    n("output", COLOR([[0, "#1a7f92"], [0.3, "#49b8c0"], [0.5, "#a4e6e2"], [0.62, "#e4fbf7"], [1, "#ffffff"]], { edge: 0 }), { value: v, alpha: one(n) });
+  });
+  tex("u2Drop", "Drop of water (round, clean border)", n => {
+    const c = n("shape", { shape: "circle", size: 0.36, soft: 0.03 }), i = n("shape", { shape: "circle", size: 0.24, soft: 0.16, offX: -0.05, offY: 0.08 }); n("output", COLOR([[0, "#2fa8b4"], [0.5, "#9ceae4"], [1, "#ffffff"]], { edge: 0 }), { value: i, alpha: c });
+  });
+  // both ends go down to the ground like the shoulders of a real wave
+  tex("u2WaveEnds", "Shape of a rolling wave, shoulders that go down (mask)", n => {
+    const y = xy(n, "y"), b = soft(n, 4, 17), c = soft(n, 7, 8), f = soft(n, 2, 5, 2, 3), e = add(n, mul(n, half(n, b), k(n, 0.1)), mul(n, half(n, c), k(n, 0.08))), lim = remap(n, y, 0.04, 0.9, { curve: "in", pow: 0.9, o0: 0.02, o1: 0.33 }), d = sub(n, add(n, side2(n), mul(n, half(n, f), k(n, 0.2))), lim);
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, d, 0, 0.04), remap(n, add(n, y, e), 0.935, 0.9)), remap(n, add(n, y, mul(n, e, k(n, 0.7))), 0.045, 0.075)) });
+  });
+  // foam left on the ground: a net of bubbles, torn border
+  tex("u2FoamNet", "Net of foam left on the ground (torn border)", n => {
+    const w = n("warp", { strength: 0.06, wscale: 4, evolve: 0, seed: 9 }), r = n("gradient", { kind: "radial" }, { uv: w }), z = soft(n, 3, 12), W = (freq, seed) => n("ax_cells", { kind: "web", freq, jit: 1, thick: 0.06, seed }, { uv: w }), cov = add(n, remap(n, r, 0.05, 0.75), mul(n, half(n, z), k(n, 1.1)));
+    n("output", COLOR([[0, "#2a98a4"], [0.5, "#9ae4e0"], [1, "#ffffff"]], { edge: 0 }), { value: add(n, W(8, 3), k(n, 0.2)), alpha: mul(n, remap(n, max(n, W(8, 3), mul(n, W(14, 8), k(n, 0.7))), 0.22, 0.4), remap(n, cov, 0.2, 0.55)) });
+  });
+  // ---- poison dome: clouds with a different shape each time (few lobes, bent by a strong distortion, low and wide)
+  const cloud = (key, name, ramp, light) => { AF.flipbookPresets[key] = AF.presetGraph(key, { name, mode: "oneshot", cols: 3, rows: 3, cell: 384, fps: 8, quality: 2, vary: true, stillT: 0.5 }, n => {
+    const w = n("warp", { strength: 0.2, wscale: 2, evolve: 0, seed: 3 }), w2 = n("warp", { strength: 0.03, wscale: 8, evolve: 0, seed: 6 }, { uv: w }), a = n("sm_puff", { count: 9, size: 0.19, stretch: 0.05, tail: 0.5, light, soft: 0.16, seed: 1 }, { uv: w2 }), z = soft(n, 4, 4), r = radial(n);
+    n("output", COLOR(ramp, { edge: 0 }), { value: add(n, [a, "shade"], mul(n, half(n, z), k(n, 0.35))), alpha: mul(n, remap(n, add(n, a, mul(n, half(n, z), k(n, 1.1))), 0.12, 0.95), remap(n, r, 0.02, 0.25)) });
+  }); };
+  cloud("u2ToxicMist", "Toxic mist atlas 3×3 (every cloud is different)", [[0, "#05382e"], [0.4, "#0f7450"], [0.75, "#34b858"], [1, "#a4ee4e"]], 100);
+  tex("u2DomeVeins", "Height of the veins on a dome (mask: nothing near the top)", n => n("output", MASK({ edge: 0 }), { value: remap(n, xy(n, "y"), 0.97, 0.76) }));
+  // ---- lightning: smoke lit from below by the burning ground
+  cloud("u2StormSmoke", "Storm smoke atlas 3×3 (violet, lit from below)", [[0, "#17122c"], [0.35, "#33285c"], [0.65, "#6a54a8"], [0.85, "#a890e8"], [1, "#dccfff"]], -85);
+  // ---- souls: two other characters next to the round ghost
+  const soul = (key, name, P, up, more) => { AF.flipbookPresets[key] = AF.presetGraph(key, { name, mode: "loop", cols: 4, rows: 4, cell: 256, fps: 18, quality: 2 }, n => {
+    const uv = n("append", {}, { x: xy(n, "x"), y: add(n, xy(n, "y"), k(n, up)) }), g = n("mg_soul", P, { uv }), y = xy(n, "y"), M = more(n), d = max(n, [g, "depth"], M.horn), body = max(n, g, remap(n, M.horn, 0, 0.12)), dark = max(n, [g, "eyes"], M.dark || k(n, 0));
+    const rim = remap(n, d, 0.42, 0.04, { curve: "in", pow: 1.4, o1: 0.62 }), top = remap(n, y, 0.35, 0.95, { o0: 0.22, o1: 0.42 });
+    n("output", COLOR([[0, "#02120f"], [0.2, "#0a5a50"], [0.42, "#1cb094"], [0.7, "#7af0d0"], [1, "#f0fff8"]], { edge: 0.01 }), { value: mul(n, n("saturate", {}, { x: add(n, rim, top) }), n("oneminus", {}, { x: dark })), alpha: mul(n, body, remap(n, y, 0, 0.5, { o0: 0.1 })) });
+  }); };
+  const spike = (n, offX, offY, size, tip, rot) => n("shape", { shape: "drop", size, tip, soft: 0.05, inner: 0.95, offX, offY, rot });
+  soul("u2SoulFlame", "Soul, will-o'-the-wisp (head like a flame, one long tail)", { head: 0.19, wave: 0.3, curls: 1.5, side: 0, eyes: 1, len: 2.4, seed: 5 }, 0.16, n => ({ horn: spike(n, 0.015, 0.215, 0.14, 2.5, -8) }));
+  soul("u2SoulWail", "Soul that wails (wide, two horns, open mouth)", { head: 0.27, wave: 0.07, curls: 0.6, side: 1.25, eyes: 1, len: 1.6, seed: 9 }, 0.1, n => ({ horn: max(n, spike(n, -0.17, 0.285, 0.055, 3.4, 42), spike(n, 0.17, 0.285, 0.055, 3.4, -42)), dark: n("shape", { shape: "circle", size: 0.055, soft: 0.02, offY: 0.06, aspect: 0.8 }) }));
+  // ---- spinning axe: same shapes, UV seen from above, so that a dissolve crosses the whole axe in one clean line
+  const flatUV = (key, name, src) => mesh(key, name, n => n("muvproj", { ch: "0", type: "planar", axis: "y", fit: "stretch" }, { mesh: src(n) }));
+  const Dm = [[0, 0], [1, 0.3], [0, 1]], fan = (n, s) => gem(n, [[0.42, 0], [0.4, 0.3], [0.68, 0.7], [1, 1], [0, 1.02]], 40, 56, 4, 45, { ux: 164, uy: s * 2, roll: s * 90, usy: 0.2 }), rod = (n, r, len, ux, pts) => gem(n, pts, r, len, 6, 0, { ux, pitch: -90 }), blade = (n, s) => move(n, sweep(n, K.arc(n, 66, s * 36, s * 144, { n: 32 }), { profile: "tube", facing: "follow", up: "Z" }, { radius: 15, segs: 24, sides: 4, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out" }), { ux: 164, uy: s * -4, usz: 0.4 });
+  flatUV("u2AxeHead", "Double axe, blades (UV from above, for a wipe)", n => all(n, [blade(n, 1), blade(n, -1), gem(n, Dm, 13, 74, 4, 0, { ux: 176, pitch: -90, usx: 0.4 }), fan(n, 1), fan(n, -1)]));
+  flatUV("u2AxeHandle", "Double axe, handle (UV from above, for a wipe)", n => all(n, [rod(n, 3.6, 176, 10, [[0.7, 0], [1, 0.02], [1, 0.98], [0.7, 1]]), rod(n, 9, 30, 150, [[0.5, 0], [1, 0.2], [0.75, 0.5], [1, 0.8], [0.5, 1]]), rod(n, 7, 16, 2, [[0, 0], [1, 0.4], [0.6, 1]]), rod(n, 5.4, 6, 60, [[0.6, 0], [1, 0.5], [0.6, 1]]), rod(n, 5.4, 6, 104, [[0.6, 0], [1, 0.5], [0.6, 1]])]));
 })();

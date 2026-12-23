@@ -278,4 +278,64 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
     const b = smooth(n, 4, 17), c = smooth(n, 7, 8), x = remap(n, xy(n, "x"), 0, 1, { curve: "bump" }), y = xy(n, "y"), t = mul(n, half(n, b), 0.35), e = add(n, mul(n, half(n, b), 0.1), mul(n, half(n, c), 0.08));
     n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, add(n, sub(n, x, mul(n, remap(n, y, 0.25, 1, { curve: "in", pow: 1.5 }), 0.42)), t), 0.05, 0.2), remap(n, add(n, y, e), 0.935, 0.9)), remap(n, add(n, y, mul(n, e, 0.7)), 0.045, 0.075)) });
   });
+
+  /* ======== v138: made for the effects checked in Unreal (no tone curve there: the detail must be in the colors) ======== */
+  /* ---- sky laser ---- */
+  // narrow pale heart, then only full colors: nothing to burn out
+  tex("u1LaserPaint", "Laser column, narrow heart, torn sides (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fff0b4"], [0.07, "#ffe290"], [0.17, "#ffbe4c"], [0.3, "#ff9226"], [0.45, "#f0661a"], [0.58, "#cc3c0e"], [0.72, "#962006"], [0.86, "#480a03"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.9, 0.74) });
+  });
+  tex("u1BeamThreads", "Threads of light in a beam (seamless)", n => {
+    const a = smooth(n, 2, 5, { oct: 2, warp: 0.12 }, uvn(n, 12, 1)), b = smooth(n, 2, 18, { oct: 2, warp: 0.1 }, uvn(n, 26, 1)), c = smooth(n, 2, 9, { oct: 2 }, uvn(n, 2, 1));
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, remap(n, a, 0.58, 0.8), mul(n, remap(n, b, 0.62, 0.82), 0.6)), remap(n, c, 0.3, 0.65, { o0: 0.2 })) });
+  }, WRAP);
+  tex("u1BeamVeins", "Dark veins in a beam (seamless)", n => {
+    const a = smooth(n, 2, 31, { oct: 3, warp: 0.3 }, uvn(n, 7, 1)), b = smooth(n, 2, 44, { oct: 2, warp: 0.25 }, uvn(n, 16, 1)), v = max(n, remap(n, a, 0.55, 0.75), mul(n, remap(n, b, 0.6, 0.78), 0.8));
+    n("output", COLOR([[0, "#ff7a1c"], [0.5, "#e04408"], [1, "#a01c04"]], { edge: 0 }), { value: v, alpha: remap(n, v, 0.05, 0.6) });
+  }, WRAP);
+  tex("u1BeamStripes", "Stripes along a beam (dissolve map, seamless)", n => {
+    const a = smooth(n, 2, 12, { oct: 2, warp: 0.05 }, uvn(n, 14, 1)), b = smooth(n, 3, 27, { oct: 3, warp: 0.3 }, uvn(n, 5, 1)); n("output", MASK({ edge: 0 }), { value: remap(n, add(n, mul(n, a, 0.75), mul(n, b, 0.25)), 0.25, 0.75, { curve: "lin" }) });
+  }, WRAP);
+  /* ---- explosion ---- */
+  // the smoke is lit: brown and warm where the fire was, never black, so it keeps its volume on a black stage
+  book("u1Blast", "Blast 8×8 (fire that turns into lit brown smoke)", { rows: 8, cols: 8, cell: 256 }, n => {
+    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 35, shad: 1.4, amb: 0.16, fire: 0.88, cool: 0.8, core: 0.85, fade: 0.4 });
+    n("output", COLOR([[0, "#1c1412"], [0.12, "#3a2a24"], [0.26, "#6a5244"], [0.34, "#7c3a20"], [0.44, "#cc3a0a"], [0.6, "#ff7a16"], [0.78, "#ffac34"], [0.92, "#ffd468"], [1, "#fff0a8"]], { edge: 0 }), { value: v, alpha: [v, "alpha"] });
+  });
+  book("u1Smoke", "Warm smoke atlas 2×2 (strong light and shadow)", Object.assign({}, PUFF, { vary: true, stillT: 0.42, varyMoment: 0.2 }), n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.38, rise: 0, dens: 3.4, bil: 2, det: 3, turb: 0.85, fire: 0, fade: 1, amb: 0.1, az: 120, el: 30, shad: 1.6, seed: 4 });
+    n("output", COLOR([[0, "#1c1617"], [0.3, "#453a38"], [0.6, "#877468"], [0.85, "#ccb49c"], [1, "#f6e2c8"]], { edge: 0 }), { value: [v, "light"], alpha: remap(n, [v, "alpha"], 0.05, 1) });
+  });
+  /* ---- ice ---- */
+  // on MatCap coordinates, sliding: the light passes from one facet to the next
+  tex("u1GlintBand", "Glint that sweeps (slanted band, seamless, for MatCap)", n => {
+    const d = n("frac", {}, { x: add(n, xy(n, "x"), mul(n, xy(n, "y"), k(n, 1))) }), t = abs(n, half(n, d)), d2 = abs(n, sub(n, d, k(n, 0.68))); n("output", MASK({ edge: 0 }), { value: max(n, remap(n, t, 0.1, 0.03), mul(n, remap(n, d2, 0.035, 0.015), 0.6)) });
+  }, WRAP);
+  tex("u1IceCracks", "Cracks that run in a crystal (seamless)", n => {
+    const w = n("warp", { strength: 0.03, wscale: 3, evolve: 0, seed: 4 }), a = n("ax_cells", { kind: "crack", freq: 5, jit: 1, thick: 0.035, soft: 0.02, seed: 12 }, { uv: w }), b = n("ax_cells", { kind: "crack", freq: 11, jit: 1, thick: 0.03, soft: 0.02, seed: 23 }, { uv: w });
+    n("output", MASK({ edge: 0 }), { value: max(n, a, mul(n, b, 0.45)) });
+  }, WRAP);
+  tex("u1ColdFlow", "Cold mist that flows (seamless, for Around the center)", n => {
+    const a = smooth(n, 2, 7, { oct: 4, warp: 0.55 }, uvn(n, 4, 1)), b = smooth(n, 2, 19, { oct: 3, warp: 0.5 }, uvn(n, 7, 2)); n("output", MASK({ edge: 0 }), { value: remap(n, add(n, mul(n, a, 0.7), mul(n, b, 0.3)), 0.36, 0.72) });
+  }, WRAP);
+  tex("u1MistDisc", "Wide soft disc (mask, fades to the border)", n => n("output", MASK({ edge: 0 }), { value: remap(n, radial(n), 0.02, 0.6) }));
+
+  /* ---- orbital strike ---- */
+  tex("u1StrikeCore", "Blue beam, narrow white heart, soft sides (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#f4fdff"], [0.12, "#d0f2ff"], [0.26, "#7accff"], [0.42, "#3a96ff"], [0.62, "#1a54e8"], [0.85, "#1024a0"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.92, 0.35) });
+  });
+  mesh("u1StrikeColumn", "Beam from the sky, column (12 m)", n => n("mrevolve", { sides: 48, shade: "smooth", sweep: 360, turn: 0 }, { curve: n("mcedit", { pts: [[95, -8], [60, 26], [46, 80], [38, 240], [31, 620], [27, 1200]].map(([x, y]) => [x / 1200, y / 1200, 1]), mode: "smooth", res: 8, size: 2400, plane: "yz", uePlane: true, closed: false }) }));
+
+  /* ---- holy verdict, star blessing ---- */
+  // gold on every side: the shadow stays amber, never brown or red
+  tex("u1GoldShade", "Shading of bright gold (amber shadows, for MatCap)", n => {
+    const l = add(n, mul(n, xy(n, "y"), 0.55), mul(n, sub(n, k(n, 1), xy(n, "x")), 0.5)), r = remap(n, radial(n), 0.3, 0.02, { curve: "in", pow: 1.6, o1: 0.12 });
+    n("output", COLOR([[0, "#b4640a"], [0.3, "#d6860f"], [0.52, "#f4a81e"], [0.72, "#ffcc4c"], [0.88, "#ffe89a"], [1, "#fff8dc"]], { edge: 0 }), { value: add(n, remap(n, l, 0.15, 0.95, { curve: "lin" }), r), alpha: k(n, 1) });
+  });
+  tex("u1FadeUp", "Fades upward (mask)", n => n("output", MASK({ edge: 0 }), { value: remap(n, xy(n, "y"), 0.98, 0.35) }));
+  tex("u1SkyVeil", "Veil of light (melts into the sky, tiles in U)", n => {
+    const y = xy(n, "y"), a = smooth(n, 2, 21, { oct: 2, warp: 0.1 }, uvn(n, 6, 1)), b = smooth(n, 2, 8, { oct: 2, warp: 0.08 }, uvn(n, 13, 1)), rays = max(n, remap(n, a, 0.32, 0.7), mul(n, remap(n, b, 0.45, 0.75), 0.7));
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, y, 0, 0.55, { o0: 0.12 }), remap(n, add(n, y, mul(n, half(n, a), 0.3)), 0.98, 0.42)), remap(n, rays, 0, 1, { o0: 0.3, curve: "lin" })) });
+  }, WRAP);
+  mesh("u1SkyCone", "Cone of light (open, very high, thin at the top)", n => cyl(n, 135, 6, 640, { seg: 64, hseg: 12 }));
 })();
