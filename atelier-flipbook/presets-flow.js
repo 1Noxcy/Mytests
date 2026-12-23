@@ -76,4 +76,48 @@
   tex("burntRoots", "Burnt branches (tile in U)", n => {
     const t = n("pt_tongues", { count: 9, height: 0.42, hrand: 0.6, width: 0.42, lean: 0.35, wave: 1.1, sharp: 0.7, seed: 13 }); n("output", COLOR([[0, "#8a1a0a"], [1, "#4a0a05"]], { edge: 0 }), { value: t, alpha: remap(n, t, 0.05, 0.25) });
   }, WRAP);
+  /* ======== v135, League of Legends effects: great wave, ice arrow, spirit orb, prism laser ======== */
+  const k = (n, v) => n("constant", { value: v }), xy = (n, c) => [n("split", {}, {}), c], off = n => n("abs", {}, { x: sub(n, xy(n, "x"), k(n, 0.5)) }), rad = n => remap(n, n("gradient", { kind: "radial" }), 1, 0, { o1: 0.5 });
+  tex("waveSheet", "Water of a wave (deep folds, seamless)", n => {
+    const a = n("ax_wnoise", { kind: "ridged", freq: 3, oct: 3, warp: 0.6, evolve: 0, seed: 12 }), b = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 0, seed: 7 });
+    n("output", COLOR([[0, "#0c323e"], [0.3, "#155562"], [0.5, "#2a8890"], [0.72, "#62d8cc"], [1, "#e0fff8"]], { edge: 0 }), { value: add(n, remap(n, b, 0.2, 0.8, { o0: 0.12, o1: 0.42 }), remap(n, a, 0.55, 1, { o1: 0.34 })), alpha: remap(n, b, 0.2, 0.8, { o0: 0.72, o1: 0.96 }) });
+  }, WRAP);
+  tex("waveThreads", "Threads of light that climb a wave (seamless)", n => {
+    const w = n("warp", { strength: 0.07, wscale: 2, evolve: 0, seed: 4 }), a = n("pt_bars", { count: 11, width: 0.16, wrand: 0.7, soft: 1, seed: 3 }, { uv: w }), b = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.4, evolve: 0, seed: 8 }, { uv: n("uv", { tileX: 2, tileY: 1 }) });
+    n("output", MASK({ edge: 0 }), { value: mul(n, a, remap(n, b, 0.4, 0.72)) });
+  }, WRAP);
+  tex("coldFolds", "Folds of cold air (seamless)", n => {
+    const l = n("uv", { tileX: 2, tileY: 1 }), a = n("ax_wnoise", { kind: "ridged", freq: 2, oct: 4, warp: 0.6, evolve: 0, seed: 8 }, { uv: l }), b = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.8, evolve: 0, seed: 19 });
+    n("output", COLOR([[0, "#14305c"], [0.35, "#2a5c9c"], [0.65, "#5a9cd0"], [1, "#b8e0f4"]], { edge: 0 }), { value: add(n, remap(n, a, 0.35, 1, { o1: 0.7 }), remap(n, b, 0.35, 0.8, { o1: 0.35 })), alpha: remap(n, b, 0.2, 0.75, { o0: 0.35 }) });
+  }, WRAP);
+  tex("tornOval", "Torn oval (mask: whole at the top, torn at the bottom)", n => {
+    const b = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 3, warp: 0.8, evolve: 0, seed: 19 }), t = mul(n, mul(n, sub(n, b, k(n, 0.5)), k(n, 0.5)), remap(n, xy(n, "y"), 1, 0));
+    n("output", MASK({ edge: 0 }), { value: remap(n, add(n, rad(n), t), 0.47, 0.16) });
+  });
+  tex("spiritThreads", "Threads behind a spirit (the head is at the top)", n => {
+    const b = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.8, evolve: 0, seed: 9 }), mist = mul(n, mul(n, remap(n, add(n, off(n), mul(n, b, k(n, 0.2))), 0.36, 0.08), remap(n, b, 0.3, 0.8, { o1: 0.3 })), mul(n, remap(n, xy(n, "y"), 0.05, 0.75), remap(n, xy(n, "y"), 1, 0.85)));
+    n("output", MASK({ edge: 0.01 }), { value: add(n, mul(n, n("pt_trail", { count: 6, spread: 0.55, wave: 0.18, curls: 5, thick: 0.012, lrand: 0.45, glow: 0.3, seed: 3 }), remap(n, b, 0, 0.6, { o0: 0.5 })), mist) });
+  });
+  tex("cometDrop", "Tail of a comet (soft drop, the head is at the top)", n => {
+    const y = xy(n, "y"), w = n("max", {}, { a: mul(n, remap(n, y, 0, 1, { curve: "in", pow: 0.8 }), k(n, 0.27)), b: k(n, 0.004) }), q = n("div", {}, { a: off(n), b: w }), b = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.6, evolve: 0, seed: 29 }, { uv: n("uv", { tileX: 2, tileY: 1 }) });
+    n("output", MASK({ edge: 0.01 }), { value: mul(n, add(n, mul(n, remap(n, q, 1.1, 0, { curve: "smooth" }), remap(n, b, 0.2, 0.8, { o0: 0.2, o1: 0.75 })), remap(n, q, 0.5, 0, { o1: 0.8 })), mul(n, remap(n, y, 0.05, 0.7), remap(n, y, 1, 0.9))) });
+  });
+  tex("iceArrowPaint", "Ice arrow (painted, points to the right)", n => {
+    const a = n("pt_arrow", {}), z = n("ax_wnoise", { kind: "ridged", freq: 5, oct: 2, warp: 0.5, evolve: 0, seed: 14 }); n("output", COLOR([[0, "#1450b8"], [0.3, "#2a94e8"], [0.55, "#5ad0f8"], [0.8, "#b8f0ff"], [1, "#ffffff"]], { edge: 0 }), { value: add(n, [a, "shade"], remap(n, z, 0, 1, { o0: -0.14, o1: 0.21 })), alpha: [a, "out"] });
+  });
+  tex("prismRays", "Prism rays (colored, for a hit)", n => n("output", COLOR([[0, "#000000"], [1, "#ffffff"]], { edge: 0 }), { rgba: [n("pt_rays", {}), "rgba"] }));
+  tex("beamTips", "Beam, both ends in a point (mask, along U)", n => {
+    const x = xy(n, "x"), y = n("abs", {}, { x: sub(n, xy(n, "y"), k(n, 0.5)) }), w = mul(n, remap(n, x, 0, 0.2, { o0: 0.02, curve: "smooth" }), remap(n, x, 1, 0.8, { o0: 0.02, curve: "smooth" })); n("output", MASK({ edge: 0 }), { value: remap(n, sub(n, mul(n, w, k(n, 0.55)), y), 0, 0.09) });
+  });
+  const book = (key, name, o, fn) => { AF.flipbookPresets[key] = AF.presetGraph(key, Object.assign({ name, mode: "oneshot", cols: 4, rows: 4, cell: 384, fps: 24, quality: 2 }, o), fn); };
+  book("splashBurst", "Water burst (pointed tongues, from above)", { fps: 30 }, n => {
+    const z = n("ax_wnoise", { kind: "smooth", freq: 5, oct: 3, warp: 0.6, evolve: 0.6, seed: 21 }), s = n("pt_splash", { count: 11, rrand: 0.4, width: 0.045, seed: 4 }, { noise: z, uv: n("warp", { strength: 0.06, wscale: 3, evolve: 1, seed: 9 }) }), d = [s, "depth"];
+    n("output", COLOR([[0, "#0c4a54"], [0.3, "#18909a"], [0.6, "#4ae0d0"], [1, "#e8fff8"]], { edge: 0 }), { value: add(n, add(n, k(n, 0.24), mul(n, remap(n, d, 0.022, 0.006), k(n, 0.3))), mul(n, remap(n, n("abs", {}, { x: sub(n, z, k(n, 0.5)) }), 0.12, 0.02), k(n, 0.35))), alpha: mul(n, [s, "out"], remap(n, n("time", {}), 1, 0.75)) });
+  });
+  book("frostRing", "Ring of frost (mist that opens)", { cols: 5, fps: 20 }, n => {
+    const u = n("ax_twirl", { rad: 0.5, in_amt: 0.06 }), a = n("ax_wnoise", { kind: "ridged", freq: 3, oct: 3, warp: 0.5, evolve: 0.7, seed: 23 }, { uv: u }), b = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 4, warp: 0.9, evolve: 0.7, seed: 31 }, { uv: u });
+    n("output", COLOR([[0, "#2a5a90"], [0.35, "#5aa8d8"], [0.7, "#b0e4f8"], [1, "#ffffff"]], { edge: 0.02 }), { value: remap(n, a, 0, 1, { o0: 0.2, o1: 0.85 }), alpha: mul(n, n("pt_puffring", {}, { noise: b }), remap(n, a, 0, 1, { o0: 0.12, o1: 0.95, curve: "in", pow: 1.5 })) });
+  });
+  book("soulRibbons", "Ribbons of a spirit (they cross and open)", { fps: 26 }, n => n("output", MASK({ edge: 0.01 }), { value: n("pt_ribbons", { seed: 2 }, { uv: n("warp", { strength: 0.03, wscale: 3, evolve: 0.4, seed: 6 }) }) }));
+  book("prismBeam", "Prism beam (8 drawings, colors split)", { rows: 2, cell: 512, fps: 30 }, n => n("output", COLOR([[0, "#000000"], [1, "#ffffff"]], { edge: 0 }), { rgba: [n("pt_split", {}, { noise: n("ax_wnoise", { kind: "smooth", freq: 3, oct: 1, warp: 0.4, evolve: 0, seed: 5 }) }), "rgba"] }));
 })();

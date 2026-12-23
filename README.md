@@ -4,7 +4,20 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 134** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 135** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v135 : plus de Custom Code dans les effets (23 décembre 2026)
+
+- **Les 41 effets n'utilisent plus aucun nœud Custom Code.** Chaque morceau de code est devenu un nœud avec un nom et des réglages. Custom Code existe toujours dans l'outil, et il reste dans quelques anciens flipbooks de la bibliothèque que les effets n'utilisent plus.
+- **18 nouveaux nœuds** : **Prism Rays**, **Painted Arrow**, **Trail Threads**, **Orbit Ribbons**, **Splash Tongues**, **Opening Ring**, **Cartoon Beam**, **Curling Splash**, **Growing Lobes**, **Torn Sheets**, **Splash Crown**, **Energy Pillar**, **Opening Arch**, **Thin Star**, **Spikes from the Ground**, **Water Blades**, **Slanted Threads** et **Jagged Line**.
+- **Effets repris** : `Prism laser` (impacts en rayons colorés, bouts de rayon peints), `Spirit orb` (fils qui sortent et rentrent, rubans), et des retouches sur `Frozen tomb`, `Explosion`, `Comet` et `Cursed ground`.
+- **Vote à l'aveugle sur 10 effets** (3 juges neufs, images fixes, version précédente contre nouvelle). Gardés : `Prism laser`, `Spirit orb`, `Frozen tomb` et `Explosion` (3 voix sur 3), `Comet` et `Cursed ground` (2 sur 3). Perdus : `Great wave` (1 sur 3) et `Ice arrow` (0 sur 3), revenus à la v134 ; `Heal aura` (0 sur 3) et `Ice burst` (1 sur 3), adoucis après le vote. La traînée de `Comet` a aussi été retouchée après le vote.
+- **Reste faible, d'après les juges** : cœurs trop blancs (laser, orbe, comète), `Great wave` qui ressemble à un dôme posé, cristaux ternes d'`Ice arrow`, fumée brune et plate d'`Explosion`, centre noir et vide de `Cursed ground`.
+- **Petites différences** : les effets Valorant (`Poison dome`, `Snake bite`, `Nova pulse`, `Sky laser`, `Water cove`) sont presque identiques à la v134. Le nuage de `Poison dome` a perdu ses fils fins à la fin, et les barres de fin de `Sky laser` sont moins nombreuses. Cette comparaison a été faite à l'œil, sans vote.
+- **Ajoutés** : 4 flipbooks, 9 textures et 2 meshes.
+
+- Vérifié dans Chromium : 97 flipbooks, 144 textures, 86 meshes et 212 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.46.0 est construit mais pas lancé ici.
 
 ## Nouveautés v134 : les autres effets passent aux textures qui défilent (23 décembre 2026)
 

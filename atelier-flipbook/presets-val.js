@@ -8,6 +8,8 @@
   const add = (n, a, b) => n("add", {}, { a, b }), sub = (n, a, b) => n("sub", {}, { a, b });
   const flip = (key, name, mode, more, fn) => { FP[key] = AF.presetGraph(key, Object.assign({ name, mode, cols: 8, rows: 4, cell: 256, fps: 16, quality: 2 }, more), fn); };
 
+  const k = (n, v) => n("constant", { value: v }), xy = (n, c) => [n("split", {}, {}), c], T01 = (n, a, b, o) => remap(n, n("time", {}), a, b, o), inv = (n, x) => n("oneminus", {}, { x }), absd = (n, x, v) => n("abs", {}, { x: sub(n, x, k(n, v)) });
+
   /* ======== poison dome ======== */
   // petals around a bright heart, seen from the front: goes on a dome with "Texture follows the view". The petals leave the heart and grow toward the border
   // open: the first second, a full light that dark lines cut from the border to the heart
@@ -22,22 +24,20 @@
   // the first drop: a flat splash seen from above, its arms curl and come off
   flip("toxicSplat", "Toxic splash (arms that curl, from above)", "oneshot", { fps: 60 }, n => {
     const w = n("warp", { strength: 0.03, wscale: 5, evolve: 0.5, seed: 4 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 2, warp: 0.7, evolve: 0.6, seed: 9 });
-    const d = n("cc_code", { ret: "1", code: "// 6 arms, thick lines along a hook. Then the middle of each arm is eaten: the tips stay\nfloat2 p = UV - 0.5;\nfloat grow = 1 - pow(1 - Time, 2.6);\nfloat o = 0;\nfor (int i = 0; i < 6; i++) {\n  float r1 = frac(sin(i * 12.99 + 2.3) * 43758.5453);\n  float r2 = frac(r1 * 57.3);\n  float an = (i + 0.5 * r1) / 6.0 * 6.2832;\n  float side = r2 > 0.5 ? 1 : -1;\n  float2 last = float2(0, 0);\n  for (int k = 1; k < 11; k++) {\n    float s = k / 10.0;\n    float bend = an + side * s * s * s * (0.9 + 1.3 * r2) * grow;\n    float2 c = float2(cos(bend), sin(bend)) * s * (0.32 + 0.12 * r1) * grow;\n    float2 v = c - last;\n    float h = saturate(dot(p - last, v) / max(dot(v, v), 0.000001));\n    float z = s - 0.1 + 0.1 * h;\n    float th = lerp(0.085, 0.02 + 0.055 * sin(z * 3.0), saturate(z * 4)) * saturate(Time * 9 + 0.35);\n    float eat = smoothstep(0.35, 1, Time) * (0.3 + 1.6 * exp(-pow((z - 0.42) / 0.17, 2)));\n    th *= 1 - saturate(eat);\n    o = max(o, 1 - length(p - last - v * h) / max(th, 0.0005));\n    last = c;\n  }\n}\nreturn o;" }, { uv: w });
-    n("output", COLOR([[0, "#1c9a74"], [0.3, "#2fc46a"], [0.6, "#58ea36"], [1, "#a4ff34"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(1.15 - length(UV - 0.5) * 1.5 - 0.75 * Time + (A - 0.5) * 0.7);" }, { a: nz }), alpha: n("cc_code", { ret: "1", code: "return smoothstep(0, lerp(0.12, 0.7, Time), A - smoothstep(0.4, 1, Time) * B * 0.9) * (1 - smoothstep(0.85, 1, Time));" }, { a: d, b: nz }) });
+    const c = n("pt_curls", {}, { uv: w }), eat = mul(n, mul(n, nz, T01(n, 0.4, 1, { curve: "smooth" })), k(n, 0.9)), light = add(n, remap(n, radial(n), 0, 1, { o0: 0.4, o1: 1.15 }), sub(n, mul(n, nz, k(n, 0.7)), add(n, k(n, 0.35), mul(n, n("time", {}), k(n, 0.75)))));
+    n("output", COLOR([[0, "#1c9a74"], [0.3, "#2fc46a"], [0.6, "#58ea36"], [1, "#a4ff34"]], { edge: 0 }), { value: light, alpha: mul(n, remap(n, sub(n, [c, "depth"], eat), 0, 0.22, { curve: "smooth" }), T01(n, 1, 0.85)) });
   });
   // the gas before the dome: a cloud of round lobes full of light, rings of gas at its border
   flip("toxicCloud", "Toxic cloud (lobes full of light)", "oneshot", { fps: 53 }, n => {
     const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0.9, seed: 12 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 4, warp: 1, evolve: 0.7, seed: 3 });
-    const d = n("cc_code", { ret: "1", code: "// lobes that leave the middle one after the other. Result: distance inside the nearest lobe\nfloat2 p = UV - float2(0.5, 0.44);\nfloat o = 1 - length(p) / lerp(0.07, 0.17, pow(Time, 0.6));\nfor (int i = 0; i < 10; i++) {\n  float r = frac(sin(i * 12.99 + 5.1) * 43758.5453);\n  float r2 = frac(r * 91.7);\n  float an = i * 2.4 + r;\n  float t = saturate(Time * 1.25 - 0.25 * r2);\n  float gr = 1 - pow(1 - t, 2.2);\n  float2 c = float2(cos(an) * 0.85, 0.7 * sin(an) + 0.28) * (0.14 + 0.2 * r) * gr;\n  float s = (0.075 + 0.075 * r2) * (0.35 + 0.65 * gr);\n  o = max(o, 1 - length(p - c) / s);\n}\nreturn o;" }, { uv: w });
-    const v = n("cc_code", { ret: "1", code: "float2 p = UV - float2(0.5, 0.42);\nfloat core = exp(-dot(p, p) * 26);\nreturn saturate(0.28 + 0.75 * core + 0.25 * saturate(A) + (B - 0.5) * 0.5 - 0.25 * smoothstep(0.5, 1, Time) * (1 - core));" }, { a: d, b: nz });
-    const a = n("cc_code", { ret: "1", code: "// the lobes at the border empty themselves: only a ring stays, then nothing\nfloat2 p = UV - float2(0.5, 0.42);\nfloat core = exp(-dot(p, p) * 40);\nfloat cut = A - 0.55 * smoothstep(0.3, 1, Time) * smoothstep(0.42, 0.66, B) * (1 - core);\nfloat body = smoothstep(0, lerp(0.1, 0.35, Time), cut);\nfloat an = atan2(p.y, p.x);\nfloat r = length(p);\nfloat fil = 0;\nfor (int i = 0; i < 5; i++) {\n  float r1 = frac(sin(i * 12.99 + 2.2) * 43758.5453);\n  float c = (i + 0.7 * r1) * 1.2566 + 0.5 * sin(r * 22 + i * 2.0) * r * 3;\n  float x = abs(frac((an - c) / 6.2832 + 0.5) - 0.5) * 6.2832 * r;\n  fil = max(fil, smoothstep(0.007 * (1 - r / 0.42), 0, x) * step(r, 0.24 + 0.16 * r1));\n}\nfil *= smoothstep(0.6, 0.72, Time);\nfloat empty = smoothstep(0.35, 1, Time) * smoothstep(0.1, 0.7, A + (B - 0.5) * 0.8) * (1 - core);\nreturn max(fil, body * (1 - 0.85 * empty) * lerp(1, 0.6, smoothstep(0.4, 1, Time) * (1 - core)));" }, { a: d, b: nz });
-    n("output", COLOR([[0, "#3ccc5a"], [0.35, "#7cf03c"], [0.65, "#a4f830"], [1, "#dcff60"]], { edge: 0 }), { value: v, alpha: a });
+    const c = n("pt_lobes", {}, { uv: w }), d = [c, "depth"], core = remap(n, n("gradient", { kind: "radial", offY: -0.08 }), 0.35, 0.95, { curve: "smooth" }), late = T01(n, 0.35, 1, { curve: "smooth" });
+    const eat = mul(n, mul(n, late, remap(n, nz, 0.4, 0.68)), mul(n, inv(n, core), k(n, 1.15)));
+    n("output", COLOR([[0, "#3ccc5a"], [0.35, "#7cf03c"], [0.65, "#a4f830"], [1, "#dcff60"]], { edge: 0 }), { value: add(n, add(n, k(n, 0.05), mul(n, core, k(n, 0.75))), add(n, mul(n, n("saturate", {}, { x: d }), k(n, 0.25)), mul(n, nz, k(n, 0.45)))), alpha: mul(n, remap(n, sub(n, d, eat), 0, 0.16, { curve: "smooth" }), max(n, core, remap(n, late, 0, 1, { o0: 1, o1: 0.4 }))) });
   });
   // the shock just before the dome: thin hooks, then wide bent sheets of gas that join
   flip("toxicBurst", "Toxic burst (hooks, then wide torn sheets)", "oneshot", { cols: 4, rows: 2, fps: 50, cell: 512 }, n => {
     const w = n("warp", { strength: 0.035, wscale: 4, evolve: 0.3, seed: 6 });
-    const d = n("cc_code", { ret: "1", code: "// 6 wide sheets and 5 thin hooks around a body, all bent to one side\nfloat2 p = UV - float2(0.5, 0.42);\nfloat r = length(p);\nfloat an = atan2(p.y, p.x);\nfloat body = lerp(0.02, 0.33, pow(Time, 1.1));\nfloat lim = body * (1 + 0.12 * sin(an * 2 + 1));\nfloat o = lim - r;\nfor (int i = 0; i < 11; i++) {\n  float r1 = frac(sin(i * 12.99 + 8.2) * 43758.5453);\n  float r2 = frac(r1 * 57.3);\n  float big = i < 6 ? 1 : 0;\n  float c = big > 0.5 ? (i + 0.7 * r1) / 6.0 * 6.2832 : (i - 6 + r1) / 5.0 * 6.2832;\n  float bend = (r2 > 0.45 ? 1 : -1) * (1.2 + 2.6 * r1) * r;\n  float x = abs(frac((an - c - bend) / 6.2832 + 0.5) - 0.5) * 6.2832 * r;\n  float len = big > 0.5 ? lerp(0.05, 0.37 + 0.12 * r2, pow(Time, 0.8)) : lerp(0.16, 0.4, r2) * lerp(0.8, 1, Time);\n  float u = saturate(r / len);\n  float th = big > 0.5 ? lerp(0.02, 0.135, Time) * pow(1 - u, 1.15) * (1 + 0.9 * u) : 0.02 * (1 - u);\n  o = max(o, min(th - x, len - r));\n}\nreturn o;" }, { uv: w });
-    n("output", COLOR([[0, "#38c464"], [0.4, "#62e048"], [0.75, "#a8fc2c"], [1, "#e0ff50"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(1.05 - length(UV - float2(0.5, 0.42)) * 2.3);" }), alpha: remap(n, d, 0, 0.007) });
+    n("output", COLOR([[0, "#38c464"], [0.4, "#62e048"], [0.75, "#a8fc2c"], [1, "#e0ff50"]], { edge: 0 }), { value: remap(n, n("gradient", { kind: "radial", offY: -0.08 }), 0.1, 0.95), alpha: n("pt_sheets", {}, { uv: w }) });
   });
   // one painted puff: round lobes, a clean border, lighter in the middle
   tex("toonPuff", "Toon puff (painted cloud, one particle)", n => {
@@ -46,7 +46,7 @@
   });
   // thin veils that slide on a dome (tiles in U)
   tex("domeVeils", "Veils on a dome (tiles in U)", n => {
-    const nz = n("ax_wnoise", { kind: "ridged", freq: 2, oct: 3, warp: 0.9, evolve: 0, seed: 14 }); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, nz, 0.35, 0.9), n("cc_code", { ret: "1", code: "return smoothstep(1, 0.72, UV.y);" })) });
+    const nz = n("ax_wnoise", { kind: "ridged", freq: 2, oct: 3, warp: 0.9, evolve: 0, seed: 14 }); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, nz, 0.35, 0.9), remap(n, xy(n, "y"), 1, 0.72, { curve: "smooth" })) });
   });
   // the stain of smoke that comes out under a dome
   tex("smokeSkirt", "Smoke skirt (around the base of a dome)", n => {
@@ -73,9 +73,10 @@
   // one splash standing on the ground: a crown of liquid, a puffy mass, then threads that curl and thin out
   const crownFlip = seed => n => {
     const uv = n("warp", { strength: 0.035, wscale: 5, evolve: 0, seed: 3 + seed }), curl = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 1, warp: 1, evolve: 1, seed: 8 + seed }), puff = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 3, warp: 0.7, evolve: 1, seed: 15 + seed });
-    const crown = n("cc_code", { ret: "1", code: "// a wall of liquid with thin tips of every height, a few drops above them\nfloat y = UV.y - 0.06;\nfloat x = (UV.x - 0.5) / (1 + 0.8 * y + 3.6 * y * y);\nfloat h = 0.05;\nfloat drops = 0;\nfor (int i = 0; i < 9; i++) {\n  float k = (i + 0.5) / 9.0;\n  float r = frac(sin(i * 12.9898 + " + (4.1 + seed * 3.7).toFixed(1) + ") * 43758.5453);\n  float r2 = frac(r * 91.7);\n  float px = (k - 0.5) * 0.62 + (r2 - 0.5) * 0.05;\n  float tall = (0.1 + 0.36 * r * r) * (1 - 1.5 * px * px) * smoothstep(0, 0.22 + 0.1 * r2, Time + 0.06);\n  float dx = abs(x - px);\n  h = max(h, tall * exp(-dx * lerp(34, 20, r2)) + 0.1 * exp(-dx * 9));\n  float2 q = float2(dx * 1.3, y - tall - 0.05 - 0.3 * Time * r2);\n  drops = max(drops, smoothstep(0.016, 0.01, length(q)) * step(0.75, r2) * step(0.1, Time));\n}\nh *= saturate(1 - pow(abs(x) / 0.36, 4));\nreturn max(smoothstep(0, 0.02, h - y), drops);" }, { uv });
-    const a = n("cc_code", { ret: "1", code: "// A: crown, B: curling noise, C: puffy noise\nfloat y = UV.y;\nfloat x = UV.x - 0.5;\nfloat d = 1 - x * x * 6 - pow((y - 0.26) / 0.34, 2) + (C - 0.5) * 2.4;\nfloat mass = smoothstep(0.45, 0.55, d) * smoothstep(0.2, 0.42, Time);\nfloat body = max(A * (1 - smoothstep(0.26, 0.42, Time)), mass);\nfloat thin = lerp(0.55, 0.008, pow(smoothstep(0.3, 1, Time), 0.62));\nfloat thread = smoothstep(0, lerp(0.03, 0.09, Time), thin - abs(B - 0.5));\nreturn body * thread * lerp(1, 0.6 + 0.4 * C, smoothstep(0.3, 0.5, Time)) * smoothstep(0.02, 0.24, y + 0.2 * (C - 0.5)) * (1 - smoothstep(0.88, 1, Time));" }, { a: crown, b: curl, c: puff });
-    const v = n("cc_code", { ret: "1", code: "return saturate(0.95 - UV.y * 1.5 + (A - 0.5) * 1.6 + 0.4 * Time);" }, { a: puff });
+    const c = n("pt_crown", { seed: 1 + seed }, { uv }), y = xy(n, "y"), mass = mul(n, remap(n, add(n, n("shape", { shape: "circle", size: 0.2, soft: 0.25, offY: -0.2 }), mul(n, puff, k(n, 0.9))), 0.72, 0.84), T01(n, 0.2, 0.42, { curve: "smooth" }));
+    const thin = T01(n, 0.3, 1, { o0: 0.55, o1: 0.012, curve: "out", pow: 1.6 }), thread = remap(n, sub(n, thin, absd(n, curl, 0.5)), 0, 0.06, { curve: "smooth" });
+    const a = mul(n, mul(n, max(n, mul(n, [c, "out"], T01(n, 0.42, 0.26, { curve: "smooth" })), mass), thread), mul(n, remap(n, add(n, y, mul(n, puff, k(n, 0.2))), 0.12, 0.34, { curve: "smooth" }), mul(n, remap(n, y, 0.76, 0.58, { curve: "smooth" }), T01(n, 1, 0.88))));
+    const v = sub(n, add(n, mul(n, puff, k(n, 1.6)), add(n, k(n, 0.15), mul(n, n("time", {}), k(n, 0.4)))), mul(n, y, k(n, 1.5)));
     n("output", COLOR([[0, "#5cf650"], [0.35, "#36de4c"], [0.7, "#1fc04c"], [1, "#129a4c"]], { edge: 0 }), { value: v, alpha: a });
   };
   flip("acidCrown", "Acid splash (crown, then curling threads)", "oneshot", { fps: 40 }, crownFlip(0));
@@ -89,41 +90,40 @@
   // the whole life of the light: a pink glow, a wide dark bell on the ground, a column tied with one dark ribbon that leaves the ground, then a funnel that closes
   flip("novaPillar", "Nova pillar (bell, ribbon, funnel)", "oneshot", { fps: 52, cell: 384 }, n => {
     const w = n("warp", { strength: 0.016, wscale: 4, evolve: 1, seed: 4 });
-    const form = n("cc_code", { ret: "1", code: "// across the shape: -1 and 1 on its borders. Bell, column, funnel, closed bulb\nfloat y = UV.y;\nfloat bell = 0.18 + 0.28 * (1 - smoothstep(0.04, 0.44, y)) * smoothstep(0, 0.1, Time) * (1 - smoothstep(0.24, 0.38, Time));\nfloat funnel = 0.085 + 0.25 * smoothstep(0.22, 0.84, y);\nfloat bulb = 0.3 * sqrt(saturate(1 - pow((y - 0.55) / 0.27, 2)));\nfloat w = lerp(bell, funnel, smoothstep(0.4, 0.58, Time));\nw = lerp(w, bulb, smoothstep(0.88, 0.98, Time));\nfloat sway = 0.03 * sin(y * 8 - Time * 10) * smoothstep(0.3, 0.45, Time) * (1 - smoothstep(0.6, 0.75, Time));\nreturn clamp((UV.x - 0.5 - sway) / max(w, 0.001), -4, 4);" }, { uv: w });
-    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.8, evolve: 0.5, seed: 12 });
-    const band = n("cc_code", { ret: "1", code: "// one wide ribbon rolled around the column, with openings that close toward the sides\nfloat a = asin(clamp(B, -1, 1));\nfloat y = UV.y;\nfloat s = sin(y * 11 + a * 0.75 - 0.9 * cos(a) + (A - 0.5) * 4.5 - Time * 8);\nfloat lim = -0.05 - 0.85 * abs(sin(a * 0.7 + y * 5 + 0.9 + Time * 2));\nlim += 2.2 * smoothstep(0.56, 0.76, Time);\nfloat r = smoothstep(lim, lim + 0.16, s) * smoothstep(0.03, 0.14, Time);\nfloat low = smoothstep(0.4, 0.33, y + 0.05 * B * B - 0.12 * smoothstep(0.1, 0.2, Time) + 0.15 * (A - 0.5)) * smoothstep(0.06, 0.13, Time) * (1 - smoothstep(0.3, 0.42, Time));\nreturn max(r, low);" }, { a: nz, b: form });
-    const heat = n("cc_code", { ret: "1", code: "// A: noise, B: across, C: ribbon. Pale pink light, then coral with a yellow heart\nfloat x = B;\nfloat y = UV.y;\nfloat late = smoothstep(0.5, 0.68, Time);\nfloat r = length(float2(x * 0.8, (y - 0.4) / 0.34));\nfloat start = lerp(0.58, 0.32, smoothstep(0.7, 0.94, Time));\nfloat pour = 0.3 + 0.54 * smoothstep(start, start + 0.36, y + (A - 0.5) * 0.7 + 0.05 * sin(y * 14 + x * 3 - Time * 14));\nfloat2 q = float2((x + 0.15) * 0.3, (y - 0.4) / 0.9);\npour = max(pour, 0.85 * smoothstep(0.075, 0.055, length(q)) * (1 - smoothstep(0.74, 0.84, Time)));\nfloat v = lerp(0.42 + (0.24 + 0.2 * smoothstep(0.12, 0.3, Time)) * exp(-r * r * 1.3) + (A - 0.5) * 0.3, pour, late);\nv *= lerp(1, 0.3, smoothstep(0.55, 0.95, abs(x)));\nreturn saturate(lerp(v, 0.02 + 0.12 * A, C));" }, { a: nz, b: form, c: band });
-    const mask = n("cc_code", { ret: "1", code: "// A: across, B: noise. The bottom leaves the ground ; one almond hole in the bell\nfloat x = A;\nfloat y = UV.y;\nfloat lo = lerp(0, 0.17, smoothstep(0.26, 0.38, Time)) + 0.05 * smoothstep(0.45, 0.7, Time);\nfloat soft = lerp(0.03, 0.15, smoothstep(0.3, 0.6, Time));\nfloat side = smoothstep(0, lerp(0.1, 0.36, smoothstep(0.45, 0.8, Time)), 1 - abs(x));\nfloat foot = smoothstep(lo, lo + soft, y - 0.03 * x - 0.09 * x * x * (1 - smoothstep(0.3, 0.45, Time)) + (B - 0.5) * 0.1 * smoothstep(0.2, 0.4, Time));\nfloat2 q = float2((UV.x - 0.66) / 0.15, (y - 0.12 - 0.1 * (UV.x - 0.66)) / 0.035);\nfloat hole = smoothstep(1.2, 0.8, dot(q, q)) * smoothstep(0.12, 0.18, Time) * (1 - smoothstep(0.26, 0.34, Time));\nreturn side * foot * (1 - hole) * smoothstep(lerp(0.3, 1, smoothstep(0, 0.14, Time)), lerp(0.05, 0.8, smoothstep(0, 0.14, Time)), y) * smoothstep(0, 0.05, Time) * (1 - smoothstep(0.96, 1, Time * 1.03));" }, { a: form, b: nz });
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.8, evolve: 0.5, seed: 12 }), c = n("pt_pillar", {}, { uv: w, noise: nz }), heat = [c, "out"], mask = [c, "mask"];
     n("output", COLOR([[0, "#320050"], [0.15, "#500a7c"], [0.25, "#8e36b0"], [0.38, "#e25cb0"], [0.52, "#f56878"], [0.66, "#ff9c62"], [0.8, "#ffe050"], [1, "#fffcd8"]], { edge: 0 }), { value: heat, alpha: mask });
   });
   // the explosion: an arch of ragged orange fire, a hot flame at the feet, a splash of light on the floor
   flip("novaBurst", "Nova burst (orange arch, hot foot)", "oneshot", { fps: 60, cell: 384 }, n => {
     const w = n("warp", { strength: 0.07, wscale: 5, evolve: 0.5, seed: 9 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 3, warp: 0.6, evolve: 0.6, seed: 6 });
-    const v = n("cc_code", { ret: "1", code: "// A: noise. A soft shell that opens and tears, a flame at the feet\nfloat x = UV.x - 0.5;\nfloat y = UV.y;\nfloat open = lerp(0.12, 0.34, 1 - pow(1 - Time, 2));\nfloat d = length(float2(x, y * 0.95));\nfloat arch = exp(-pow((d - open) / lerp(0.09, 0.035, Time), 2)) * lerp(0.72, 0.5, Time);\nfloat fill = smoothstep(open + 0.04, open - 0.08, d) * 0.5 * (1 - smoothstep(0.05, 0.35, Time));\nfloat tear = smoothstep(lerp(0.05, 0.5, smoothstep(0.1, 0.6, Time)), lerp(0.4, 0.7, Time), A);\nfloat foot = exp(-pow(x / (0.035 + 0.1 * exp(-y * 16)), 2)) * smoothstep(lerp(0.3, 0.2, Time), 0, y) * 1.25;\nfloat o = max(max(arch, fill) * tear, foot * (0.75 + 0.5 * A));\nreturn saturate(o * smoothstep(0, 0.05, y + 0.04 * A) * (1 - smoothstep(0.6, 1, Time)));" }, { a: nz, uv: w });
+    const v = n("pt_arch", {}, { uv: w, noise: nz });
     n("output", COLOR([[0, "#d03c1c"], [0.45, "#ec5a2a"], [0.7, "#fa8a22"], [0.88, "#ffd048"], [1, "#fffa9c"]], { edge: 0 }), { value: v, alpha: remap(n, v, 0.04, 0.6) });
   });
   // razor-thin star: a long line across, a shorter one down
   tex("thinStar", "Thin star (long line across)", n => {
-    const v = n("cc_code", { ret: "1", code: "float2 p = abs(UV - 0.5);\nfloat k = saturate(1 - p.x / 0.49);\nfloat j = saturate(1 - p.y / 0.3);\nfloat h = exp(-p.y / (0.001 + 0.006 * k)) * k * k;\nfloat w = exp(-p.x / (0.001 + 0.006 * j)) * j * j;\nfloat r = length(p);\nreturn saturate(max(h, w) + exp(-r * 45) + 0.03 * exp(-r * 14));" }); n("output", MASK({ edge: 0 }), { value: v });
+    n("output", MASK({ edge: 0 }), { value: n("pt_star", {}) });
   });
   // matter pushed out of the golden circle: sharp inside, long and soft outside, uneven
   tex("novaBand", "Nova band (violet, outside of a circle)", n => {
-    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.6, evolve: 0, seed: 17 }), v = n("cc_code", { ret: "1", code: "// the width changes slowly around the circle\nfloat2 p = UV - 0.5;\nfloat r = length(p);\nfloat a = atan2(p.y, p.x);\nfloat m = 0.5 + 0.25 * sin(a * 2 + 1) + 0.25 * sin(a * 3 + 4);\nfloat w = 0.05 + 0.07 * m;\nreturn saturate(smoothstep(0.335, 0.365, r) * pow(saturate(1 - (r - 0.36) / w), 1.5) * (0.75 + 0.6 * (A - 0.3)));" }, { a: nz });
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.6, evolve: 0, seed: 17 }), r = remap(n, radial(n), 1, 0, { o1: 0.45 }), slow = n("ax_wnoise", { kind: "smooth", freq: 1, oct: 1, warp: 0.4, evolve: 0, seed: 5 }), far = mul(n, sub(n, r, k(n, 0.36)), remap(n, slow, 0.25, 0.75, { o0: 1.6, o1: 0.75 }));
+    const v = mul(n, mul(n, remap(n, r, 0.335, 0.365, { curve: "smooth" }), remap(n, far, 0.15, 0, { curve: "in", pow: 1.5 })), remap(n, nz, 0.1, 0.8, { o0: 0.6, o1: 1.05 }));
     n("output", COLOR([[0, "#50108a"], [1, "#7c28c4"]], { edge: 0 }), { value: nz, alpha: v });
   });
   // a low wall of pink light behind the center: a sprite, so that it never hides what stands in the middle
   tex("pinkWall", "Pink light wall (low, wide card)", n => {
-    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.4, evolve: 0, seed: 3 }, { uv: n("uv", { tileX: 1, tileY: 3 }) }), v = n("cc_code", { ret: "1", code: "float x = abs(UV.x - 0.5) * 2;\nfloat y = UV.y;\nfloat top = 0.9 - 0.25 * x * x;\nfloat side = smoothstep(1, 0.72, x);\nfloat wall = smoothstep(top, top - 0.55, y) * smoothstep(0.02, 0.3, y);\nfloat hot = exp(-x * x * 24) * smoothstep(0.7, 0.2, y);\nreturn saturate((0.4 + 0.45 * hot + (A - 0.5) * 0.9) * wall * side);" }, { a: nz });
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 3, warp: 0.4, evolve: 0, seed: 3 }, { uv: n("uv", { tileX: 1, tileY: 3 }) }), x = mul(n, absd(n, xy(n, "x"), 0.5), k(n, 2)), y = xy(n, "y");
+    const wall = mul(n, remap(n, add(n, y, mul(n, mul(n, x, x), k(n, 0.25))), 0.9, 0.35, { curve: "smooth" }), remap(n, y, 0.02, 0.3, { curve: "smooth" })), hot = mul(n, remap(n, x, 0.34, 0, { curve: "smooth" }), remap(n, y, 0.7, 0.2, { curve: "smooth" }));
+    const v = mul(n, mul(n, n("saturate", {}, { x: sub(n, add(n, mul(n, hot, k(n, 0.45)), mul(n, nz, k(n, 0.9))), k(n, 0.05)) }), wall), remap(n, x, 1, 0.72, { curve: "smooth" }));
     n("output", COLOR([[0, "#4a1080"], [0.25, "#7e2a98"], [0.5, "#c85ca4"], [0.75, "#f08cc0"], [1, "#ffdcec"]], { edge: 0 }), { value: v, alpha: remap(n, v, 0.02, 0.5) });
   });
   // a stroke of paint: forked ends, smoky inner side (V = 0 is the inner side)
   tex("tornStroke", "Brush stroke (soft inner side)", n => {
-    const nz = n("noise", { kind: "fbm", freq: 4, oct: 2, evolve: 0, seed: 11 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }), v = n("cc_code", { ret: "1", code: "float y = UV.y + (A - 0.5) * 0.35;\nreturn smoothstep(0.02, 0.5, y) * smoothstep(1.02, 0.94, y);" }, { a: nz });
+    const nz = n("noise", { kind: "fbm", freq: 4, oct: 2, evolve: 0, seed: 11 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }), y = add(n, xy(n, "y"), mul(n, sub(n, nz, k(n, 0.5)), k(n, 0.35))), v = mul(n, remap(n, y, 0.02, 0.5, { curve: "smooth" }), remap(n, y, 1.02, 0.94, { curve: "smooth" }));
     n("output", MASK({ edge: 0 }), { value: v });
   });
   // dissolve map for a brush stroke: its inner side goes first, so the stroke gets thinner before it breaks
   tex("thinOut", "Thin out (dissolve map, from one side)", n => {
-    const nz = n("noise", { kind: "fbm", freq: 5, oct: 2, evolve: 0, seed: 23 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }); n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(UV.y * 0.85 + (A - 0.5) * 0.5 + 0.05);" }, { a: nz }) });
+    const nz = n("noise", { kind: "fbm", freq: 5, oct: 2, evolve: 0, seed: 23 }, { uv: n("uv", { tileX: 1.5, tileY: 0.3 }) }); n("output", MASK({ edge: 0 }), { value: sub(n, add(n, mul(n, xy(n, "y"), k(n, 0.85)), mul(n, nz, k(n, 0.5))), k(n, 0.2)) });
   });
   // violet matter turning on the ground, empty in the middle
   tex("novaWave", "Nova wave (violet matter, from above)", n => {
@@ -189,9 +189,10 @@
   const BEAMC = [[0, "#7a0c08"], [0.1, "#bc3410"], [0.2, "#d4481a"], [0.4, "#e8743a"], [0.52, "#f29a54"], [0.78, "#ffdc84"], [1, "#fffcec"]];
   flip("laserColumn", "Laser column (seen from the side, for MatCap, loop)", "loop", { cols: 4, rows: 4, cell: 256, fps: 12 }, n => n("output", COLOR(BEAMC, { edge: 0 }), { value: n("cc_code", { ret: "1", code: "float x = UV.x * 2 - 1;\n" + BEAM + "return v;" }), alpha: n("constant", { value: 1 }) }));
   flip("laserEnd", "Laser column, end (the outside in red stripes)", "oneshot", { cols: 4, rows: 4, cell: 512, fps: 30 }, n => {
-    const v = n("cc_code", { ret: "1", code: "float x = UV.x * 2 - 1;\n" + BEAM + "return lerp(v, 0.03 + 0.05 * step(0.8, ax), smoothstep(0, 0.25, Time) * max(step(0.54, ax), step(0.42, Time)));" });
-    const a = n("cc_code", { ret: "1", code: "// the outside is cut in ribbons of every width, the pale column closes on the last beam\nfloat x = UV.x * 2 - 1;\nfloat ax = abs(x);\nfloat o = 0;\nfor (int i = 0; i < 11; i++) {\n  float r = frac(sin(i * 12.99 + 2.9) * 43758.5453);\n  float c = (i + 0.25 + 0.5 * r) / 11.0 * 2 - 1;\n  float w = lerp(0.12, 0.012 + 0.032 * r * r, smoothstep(0.05, 0.5, Time)) * (1 - smoothstep(0.85, 1, Time));\n  o = max(o, step(abs(x - c), w));\n}\nfloat mid = lerp(0.54, 0.33, smoothstep(0.1, 0.4, Time));\nfloat inside = step(ax, mid) * step(Time, 0.42);\nreturn max(inside, o * step(Time < 0.42 ? mid : 0, ax));" });
-    n("output", COLOR(BEAMC, { edge: 0 }), { value: v, alpha: a });
+    const x = mul(n, absd(n, xy(n, "x"), 0.5), k(n, 2)), out = remap(n, x, 0.535, 0.545), late = T01(n, 0.41, 0.42), t = n("time", {});   // 0 in the middle, 1 on the borders
+    const bars = n("pt_bars", { count: 30, width: 1.5, wrand: 0.6, soft: 1, seed: 6 }), strips = remap(n, sub(n, bars, T01(n, 0, 0.9, { o0: 0, o1: 0.8, curve: "out", pow: 1.5 })), 0.02, 0.04), heart = remap(n, sub(n, T01(n, 0.1, 0.4, { o0: 0.54, o1: 0.33, curve: "smooth" }), x), 0, 0.006);
+    const light = max(n, remap(n, x, 0.54, 0, { o0: 0.39, o1: 0.78 }), remap(n, x, 0.17, 0.08)), dark = mul(n, max(n, out, late), T01(n, 0, 0.25)), v = n("lerp", {}, { a: light, b: k(n, 0.05), alpha: dark });
+    n("output", COLOR(BEAMC, { edge: 0 }), { value: v, alpha: max(n, mul(n, heart, inv(n, late)), mul(n, mul(n, strips, max(n, late, inv(n, heart))), T01(n, 1, 0.93))) });
   });
   // the foot of the beam: tongues of light with thin tips, and burnt branches in front
   flip("laserFoot", "Foot of the laser (tongues, burnt branches, loop)", "loop", { cols: 4, rows: 4, cell: 384, fps: 16, seam: "wrap" }, n => {
@@ -200,16 +201,19 @@
     const b = n("cc_code", { ret: "1", code: "// 3 burnt bushes: branches that leave the same foot and wave. Result: distance to the nearest branch\nfloat o = 0;\nfor (int i = 0; i < 12; i++) {\n  float c = floor(i / 4.0);\n  float r = frac(sin(i * 12.99 + 3.7) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float h = 0.08 + 0.24 * r2 * r2;\n  float y = UV.y / h;\n  float cx = (c + 0.3 + 0.25 * frac(c * 0.61)) / 3.0;\n  float lean = (fmod(i, 4) - 1.5) * 0.034;\n  float x = frac(UV.x - cx - lean * (0.4 + sin(saturate(y) * 2.6)) - 0.012 * sin(UV.y * 26 + i * 2 + 6.2832 * Time) + (A - 0.5) * 0.02 + 0.5) - 0.5;\n  float w = 0.016 * pow(saturate(1 - y), 0.6) * (0.75 + 0.25 * sin(6.2832 * Time + i));\n  o = max(o, step(y, 1) * saturate(1 + (w - abs(x)) / 0.009));\n}\nreturn o;" }, { a: nz });
     n("output", COLOR([[0, "#3a0604"], [0.12, "#6a1008"], [0.3, "#f07a1e"], [0.6, "#ffd23c"], [1, "#fffbd8"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "float light = 0.34 + 0.75 * A * smoothstep(1, 0.1, UV.y);\nfloat v = lerp(light, 0.8, smoothstep(0.1, 0.5, B));\nreturn lerp(v, 0.06, smoothstep(0.93, 0.99, B));" }, { a: f, b }), alpha: n("cc_code", { ret: "1", code: "return max(smoothstep(0.02, 0.2, A), smoothstep(0.1, 0.6, B));" }, { a: f, b }) });
   });
-  tex("footHeat", "Heat at the foot of a beam (fades upward)", n => n("output", COLOR([[0, "#d8381a"], [0.22, "#e2441a"], [0.5, "#f58a2e"], [0.75, "#ffc85a"], [1, "#fff2b8"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return pow(saturate(1 - UV.y), 1.6);" }), alpha: n("cc_code", { ret: "1", code: "return saturate(1.5 * pow(saturate(1 - UV.y * 1.02), 1.5));" }) }));
+  tex("footHeat", "Heat at the foot of a beam (fades upward)", n => n("output", COLOR([[0, "#d8381a"], [0.22, "#e2441a"], [0.5, "#f58a2e"], [0.75, "#ffc85a"], [1, "#fff2b8"]], { edge: 0 }), { value: remap(n, xy(n, "y"), 1, 0, { curve: "in", pow: 1.6 }), alpha: n("saturate", {}, { x: remap(n, xy(n, "y"), 0.98, 0, { o1: 1.5, curve: "in", pow: 1.5 }) }) }));
   // the hologram of the aim: a short band with squares
-  tex("holoBand", "Hologram band (broken lines, tiles in U)", n => n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float a = step(abs(UV.y - 0.5), 0.5) * 0.35;\nfloat edge = step(0.42, abs(UV.y - 0.5));\nfloat c = floor(UV.x * 24);\nfloat r = frac(sin(c * 12.99) * 43758.5453);\nfloat q = step(0.55, r) * step(abs(UV.y - 0.3 - 0.4 * frac(r * 9.7)), 0.16);\nreturn saturate(a + edge + q * 0.6);" }) }));
+  tex("holoBand", "Hologram band (broken lines, tiles in U)", n => {
+    const y = xy(n, "y"), rows = remap(n, absd(n, y, 0.5), 0.418, 0.422), sq = n("pt_bars", { count: 14, width: 0.8, wrand: 0.35, soft: 0, seed: 9 }), place = remap(n, absd(n, sub(n, y, mul(n, [sq, "id"], k(n, 0.4))), 0.3), 0.165, 0.155);
+    n("output", MASK({ edge: 0 }), { value: add(n, add(n, k(n, 0.35), rows), mul(n, mul(n, sq, place), k(n, 0.6))) });
+  });
   mesh("holoRing", "Hologram ring (short band)", n => cyl(n, 60, 60, 26, { seg: 48, hseg: 1 }));
   mesh("lastBeam", "Last beam (thin cylinder, very high)", n => cyl(n, 33, 33, 4000, { seg: 40, hseg: 1 }));
   mesh("laserFootMesh", "Foot of the laser (short cylinder)", n => cyl(n, 100, 100, 150, { seg: 72, hseg: 4 }));
   mesh("laserShard", "Shard of ground (angular)", n => n("mdebchunk", { style: "stone", size: 40, sdetail: 1, cuts: 6, depth: 0.75, rough: 0, seed: 4 }));
   // the very first frames: spikes of light that leave the ground
   flip("laserHit", "Laser impact (spikes from the ground)", "oneshot", { cols: 4, rows: 2, cell: 384, fps: 70 }, n => {
-    const d = n("cc_code", { ret: "1", code: "// 13 spikes of light from one foot\nfloat2 p = float2(UV.x - 0.5, UV.y);\nfloat o = 0;\nfor (int i = 0; i < 13; i++) {\n  float r = frac(sin(i * 12.99 + 6.1) * 43758.5453);\n  float a = ((i + 0.6 * r) / 13.0 - 0.52) * 2.9;\n  float2 dir = float2(sin(a), cos(a));\n  float len = (0.2 + 0.7 * r * r) * lerp(0.45, 1, Time) * lerp(1, 0.5, abs(a) / 1.6);\n  float u = dot(p, dir) / len;\n  float x = abs(p.x * dir.y - p.y * dir.x);\n  o = max(o, step(0, u) * ((0.03 + 0.05 * Time) * (1 - u) - x) / 0.02);\n}\nreturn saturate(max(o, (0.1 + 0.16 * Time - length(p * float2(0.7, 1.4))) / 0.03));" });
+    const d = n("pt_fan", {});
     n("output", COLOR([[0, "#ff5a48"], [0.4, "#ffb0a0"], [1, "#fffaf0"]], { edge: 0 }), { value: d, alpha: remap(n, d, 0, 0.25) });
   });
   mesh("aimLine", "One aiming beam", n => cyl(n, 2.2, 2.2, 1600, { seg: 8, hseg: 1 }));
@@ -236,8 +240,8 @@
   const waterCells = (n, nx, ny, sh) => n("cc_code", { ret: "1", code: CELLS(nx, ny, sh) + "float line = exp(-(b - a) * 17) * 0.52 + exp(-(d - a) * 7.5) * 0.42;\nreturn saturate(line);" });
   // the paint of the dome: dark on top, teal at the bottom, lines, a few glints
   const domePaint = n => {
-    const l = waterCells(n, 5, "1.5", "-1.3"), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 1, seed: 4 });
-    return n("cc_code", { ret: "1", code: "// A: lines, B: noise\nfloat base = lerp(0.36, 0.04, smoothstep(0.1, 0.85, UV.y + (B - 0.5) * 0.5));\nfloat fold = 0.09 * smoothstep(0.35, 0.65, sin(UV.x * 31.416 - UV.y * 8 + B * 9) * 0.5 + 0.5) * smoothstep(0.4, 0.6, B);\nfloat glint = smoothstep(0.6, 0.72, B) * smoothstep(0.4, 0.55, A) * smoothstep(0.75, 0.6, A) * 0.5;\nreturn min(base + fold + min(A, 0.75) * (0.42 - 0.1 * UV.y) + glint, 0.9);" }, { a: l, b: nz });
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 1, seed: 4 }), l = n("ax_cells", { kind: "web", freq: 3, jit: 1, thick: 0.13, seed: 9 }, { uv: n("warp", { strength: 0.16, wscale: 2, evolve: 1, seed: 8 }) }), h = add(n, xy(n, "y"), mul(n, sub(n, nz, k(n, 0.5)), k(n, 0.5)));
+    return add(n, add(n, remap(n, h, 0.1, 0.85, { o0: 0.36, o1: 0.04, curve: "smooth" }), remap(n, nz, 0.52, 0.64, { o1: 0.1 })), mul(n, l, k(n, 0.34)));
   };
   // v133: the still paint of the dome (deep water, light at the foot). The lines of light flow over it: tex:waterLight
   tex("domeWater", "Water dome, paint (deep water, light at the foot, tiles in U)", n => {
@@ -248,28 +252,26 @@
   const FING = "float2 q = float2(24 + UV.x * 24 - UV.y * 9, UV.y * 5);\nfloat2 qi = floor(q);\nfloat2 qf = frac(q);\nqf = qf * qf * (3 - 2 * qf);\nfloat h00 = frac(sin(fmod(qi.x, 24) * 12.99 + qi.y * 78.23) * 43758.5453);\nfloat h10 = frac(sin(fmod(qi.x + 1, 24) * 12.99 + qi.y * 78.23) * 43758.5453);\nfloat h01 = frac(sin(fmod(qi.x, 24) * 12.99 + (qi.y + 1) * 78.23) * 43758.5453);\nfloat h11 = frac(sin(fmod(qi.x + 1, 24) * 12.99 + (qi.y + 1) * 78.23) * 43758.5453);\nfloat fing = lerp(lerp(h00, h10, qf.x), lerp(h01, h11, qf.x), qf.y) - 0.5;\n";
   // the dome closes: slanted blades of water climb from the ground, white on one side, until everything is covered
   flip("waterBlades", "Water blades (the dome closes)", "oneshot", { cols: 8, rows: 4, cell: 512, fps: 100, seam: "wrap" }, n => {
-    const w = domePaint(n), d = n("cc_code", { ret: "1", code: "// how deep we are inside a blade: 0 = its border\n" + FING + "float s = 3 + UV.x * 3 - UV.y * 0.75;\nfloat id = fmod(floor(s), 3);\nfloat r = frac(sin(id * 17.3 + 2.1) * 4375.85);\nfloat t = saturate(Time * 1.45 - r * 0.45);\nfloat x = frac(s) - 0.5;\nfloat wide = lerp(0.02, 0.66, t * t * t);\nfloat top = lerp(-0.05, 1.7, t) - abs(x - 0.12) * 1.2 * (1 - t);\nreturn min(wide * saturate((top - UV.y) * 2.2) - abs(x - 0.12) + fing * 0.1 * t, (top - UV.y) * 0.5);" });
-    const v = n("cc_code", { ret: "1", code: "// A: water, B: depth in the blade. Foam on the border and on the whole right half\nfloat s = 3 + UV.x * 3 - UV.y * 0.75;\nfloat x = frac(s) - 0.5;\nfloat foam = max(smoothstep(0.035, 0.02, B), smoothstep(0.02, 0.05, x - 0.05 * UV.y) * smoothstep(0.4, 0.62, Time));\nreturn lerp(A, 1, foam);" }, { a: w, b: d });
-    n("output", WATER, { value: v, alpha: remap(n, d, 0, 0.012) });
+    const w = domePaint(n), d = n("pt_blades", { what: "close" }), v = n("lerp", {}, { a: w, b: k(n, 1), alpha: [d, "foam"] });
+    n("output", WATER, { value: v, alpha: d });
   });
   // white strokes on the shield: large at first, they get thinner and lower, with torn borders
   flip("waterStrokes", "Water strokes (white, on the shield)", "oneshot", { cols: 4, rows: 4, cell: 512, fps: 8, seam: "wrap" }, n => {
-    const a = n("cc_code", { ret: "1", code: FING + "float s = 3 + UV.x * 3 - UV.y * 0.75;\nfloat id = fmod(floor(s), 3);\nfloat r = frac(sin(id * 17.3 + 2.1) * 4375.85);\nfloat x = frac(s) - 0.62;\nfloat t = saturate(Time * 1.15 - 0.12 + r * 0.12);\nfloat high = lerp(1.15, 0.25, t * t);\nfloat w = lerp(0.27, 0.1, t) * saturate((high - UV.y) * 2.6);\nw *= 1 - smoothstep(0.9, 1, Time);\nfloat m = w - abs(x) + fing * lerp(0.1, 0.16, t);\nfloat x2 = frac(s + 0.42) - 0.5;\nfloat m2 = 0.05 * (1 - t) * saturate((0.75 - UV.y) * 4) * saturate((UV.y - 0.2) * 6) - abs(x2) + fing * 0.07;\nreturn smoothstep(0, 0.012, max(m, m2)) * step(0.02, w);" });
+    const a = n("pt_blades", { what: "strokes" });
     n("output", MASK({ edge: 0 }), { value: a });
   });
   // the dome breaks: slanted cuts open with a torn white border, long ribbons of water stay, then get thin from the top
   flip("waterBreak", "Water dome breaking (cuts, then ribbons)", "oneshot", { cols: 8, rows: 4, cell: 512, fps: 80, seam: "wrap" }, n => {
-    const w = domePaint(n), tear = n("ax_wnoise", { kind: "ridged", freq: 5, oct: 3, warp: 0.4, evolve: 0, seed: 6 }), d = n("cc_code", { ret: "1", code: "// A: noise. Distance to the border of a cut, positive in the water\n" + FING + "float s = 2 + UV.x * 2 - UV.y * 0.95;\nfloat id = fmod(floor(s), 2);\nfloat x = frac(s) - 0.5;\nfloat t = saturate(Time * 1.06 - id * 0.06);\nfloat open = 0.5 * pow(t, 0.72) * (0.55 + 0.45 * smoothstep(0, 0.3, t));\nfloat lens = lerp(saturate(1 - pow(abs(UV.y - 0.5) / lerp(0.12, 0.9, saturate(t * 3.5)), 2)), 1, smoothstep(0.25, 0.4, t));\nfloat cut = abs(x) - open * lens + (fing * 0.32 + (A - 0.5) * 0.13) * (1 - smoothstep(0.3, 0.6, t)) * step(0.02, t);\nfloat top = 1.25 - 0.75 * smoothstep(0.45, 1, t);\nreturn min(cut, (top - UV.y) * 0.35);" }, { a: tear });
-    const v = n("cc_code", { ret: "1", code: "// A: water, B: distance to the cut. The border is thick at first\nfloat e = lerp(0.1, 0.018, smoothstep(0.2, 0.55, Time)) * smoothstep(0, 0.06, Time);\nreturn lerp(min(A, 0.7), 1, smoothstep(e, e * 0.75, B));" }, { a: w, b: d });
-    n("output", WATER, { value: v, alpha: remap(n, d, 0, 0.012) });
+    const w = domePaint(n), tear = n("ax_wnoise", { kind: "ridged", freq: 5, oct: 3, warp: 0.4, evolve: 0, seed: 6 }), d = n("pt_blades", { what: "break", count: 2, slant: 0.95 }, { noise: tear }), v = n("lerp", {}, { a: n("min", {}, { a: w, b: k(n, 0.7) }), b: k(n, 1), alpha: [d, "foam"] });
+    n("output", WATER, { value: v, alpha: d });
   });
   // lines of gold that climb along the dome, with small curls
   tex("domeGold", "Gold lines (slanted, with curls, for a dome)", n => {
-    n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float o = 0;\nfor (int i = 0; i < 5; i++) {\n  float r = frac(sin(i * 12.99 + 3.7) * 43758.5453);\n  float r2 = frac(r * 57.31);\n  float x = frac(UV.x - UV.y * (0.23 + 0.03 * sin(i * 2.0)) - (i + 0.5 * r) / 5.0 + 0.5) - 0.5;\n  x += 0.008 * sin(UV.y * 9 + i * 2.1);\n  float th = 0.0024 + 0.004 * pow(abs(sin(UV.y * 4 + i * 1.7)), 2);\n  float life = smoothstep(0, 0.12, UV.y + 0.1 * r2) * smoothstep(1.05, 0.6 + 0.3 * r2, UV.y);\n  o += life * (exp(-pow(x / th, 2)) + 0.22 * exp(-abs(x) / 0.012));\n  float y0 = 0.2 + 0.5 * r2;\n  float2 c = float2(x - 0.035, (UV.y - y0) * 0.5);\n  float d = length(c);\n  float a = atan2(c.y, c.x) / 6.2832 + 0.5;\n  float rad = 0.034 - 0.024 * a;\n  o += 0.55 * exp(-pow((d - rad) / 0.0022, 2)) * smoothstep(0, 0.2, a);\n}\nreturn saturate(o);" }) });
+    n("output", MASK({ edge: 0 }), { value: n("pt_vines", {}) });
   });
   // one broken line of light that runs up the dome when the shield gives in
   tex("domeCrack", "Shield crack (one jagged line of light)", n => {
-    n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float y = UV.y * 6;\nfloat i = floor(y);\nfloat f = frac(y);\nfloat a = frac(sin(i * 41.3 + 1.3) * 437.58) - 0.5;\nfloat b = frac(sin((i + 1) * 41.3 + 1.3) * 437.58) - 0.5;\nfloat x = abs(UV.x - 0.42 - UV.y * 0.1 - lerp(a, b, f) * 0.22 + 0.006 * sin(UV.y * 90));\nfloat o = exp(-pow(x / 0.007, 2)) + 0.3 * exp(-x / 0.02);\nreturn saturate(o) * smoothstep(0.92, 0.75, UV.y);" }) });
+    n("output", MASK({ edge: 0 }), { value: n("pt_jag", {}) });
   });
   mesh("waterDomeMesh", "Water dome (two halves, U 0 to 1 on each)", n => { const h = n("msphere", { r: 100, seg: 48, rings: 40, cut: 0, sweep: 180 }); return merge(n, h, move(n, h, { yaw: 180 })); });
 

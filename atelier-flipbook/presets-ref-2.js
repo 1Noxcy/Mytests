@@ -103,22 +103,27 @@
   mesh("iceArrow", "Ice arrow (points along +X)", n => { const G = (pts, r, h, p) => gem(n, pts, r, h, 4, 0, Object.assign({ pitch: -90 }, p)), D = [[0, 0], [1, 0.3], [0, 1]];
     const barb = s => gem(n, [[0, 0], [1, 0.25], [0, 1]], 9, 62, 4, 0, { usx: 0.5, ux: 74, uy: s * 12, pitch: -90, yaw: s * 146 }), feather = s => gem(n, D, 10, 70, 4, 0, { usx: 0.4, ux: -92, uy: s * 3, pitch: -90, yaw: s * 160 });
     return all(n, [G([[0, 0], [1, 0.34], [0, 1]], 34, 118, { usx: 0.34, ux: 46 }), G([[0, 0], [1, 0.1], [0.8, 0.9], [0, 1]], 5, 220, { ux: -130 }), barb(1), barb(-1), feather(1), feather(-1)]); });
+  // v135
+  mesh("arrowCard", "Arrow card along X (370 x 78 cm)", n => sweep(n, n("mcline", { ux0: -370, uy0: 0, uz0: 0, ux1: 0, uy1: 0, uz1: 0, n: 2 }), RIB, { align: "center", width: 78, segs: 12, wsegs: 2, shape: "const", roll: 0 }));
+  mesh("arrowSide", "Arrow card, side (370 x 24 cm)", n => sweep(n, n("mcline", { ux0: -370, uy0: 0, uz0: 0, ux1: 0, uy1: 0, uz1: 0, n: 2 }), RIB, { align: "center", width: 24, segs: 12, wsegs: 2, shape: "const", roll: 90 }));
   AF.refKit = { COLOR, remap, mul, max, ring, glow, radial, gem, all };   // for presets-ref-3.js
 
   /* ======== effects ======== */
   const G = { align: "ground" }, HOLD = { spawn: "loop", rate: 1, life: 2, fin: 0.5, fout: 0.5 };   // HOLD: two copies cross-fade, the loop has no seam
   Object.assign(AF.refEffects, {
     prismlaser: { name: "Prism laser", dur: 1.8, cam: { yaw: -62, pitch: -26, dist: 980, tz: 40 }, layers: [
-      { name: "Hit 1", tex: "tex:crossFlash", delay: 0.63, life: 0.42, size: 300, s0: 0.7, px: 40, pz: 60, rot: 24, bright: 1.5, c0: "#ffffff", c1: "#b06aff", fin: 0.05, fout: 0.7 },
-      { name: "Hit 2", tex: "tex:crossFlash", delay: 0.67, life: 0.42, size: 260, s0: 0.7, px: 230, pz: 60, rot: -18, bright: 1.5, c0: "#ffffff", c1: "#9a6aff", fin: 0.05, fout: 0.7 },
+      { name: "Sparks 1", tex: "tex:softGlow", delay: 0.64, count: 26, life: 0.34, lifeVar: 0.4, size: 5, sizeVar: 0.5, stretch: 6, s1: 0.4, ease: "lin", px: 40, pz: 58, vel: "radial", speed: 420, speedVar: 0.6, drag: 3, align: "vel", bright: 9, c0: "#fff06a", c1: "#5affe0", fout: 0.3 },
+      { name: "Sparks 2", tex: "tex:softGlow", delay: 0.68, count: 26, life: 0.34, lifeVar: 0.4, size: 5, sizeVar: 0.5, stretch: 6, s1: 0.4, ease: "lin", px: 230, pz: 58, vel: "radial", speed: 420, speedVar: 0.6, drag: 3, align: "vel", bright: 9, c0: "#fff06a", c1: "#8a9aff", fout: 0.3 },
+      { name: "Hit 1", tex: "tex:prismRays", delay: 0.63, life: 0.42, size: 700, s0: 0.75, px: 40, pz: 60, rot: 24, bright: 3.5, c0: "#ffffff", c1: "#e0c8ff", fin: 0.05, fout: 0.7 },
+      { name: "Hit 2", tex: "tex:prismRays", delay: 0.67, life: 0.42, size: 600, s0: 0.75, px: 230, pz: 60, rot: 47, bright: 3.5, c0: "#ffffff", c1: "#c8d0ff", fin: 0.05, fout: 0.7 },
       { name: "Charge", tex: "tex:impactFlash", life: 0.62, size: 170, s0: 0.2, s1: 1, ease: "in", px: -380, pz: 60, bright: 2, spin: 60, c0: "#c8ff9a", c1: "#ffffff", fin: 0.4, fout: 0.08 },
       { name: "Green light", tex: "tex:softGlow", life: 0.62, size: 230, s0: 0.3, s1: 1, ease: "in", px: -380, pz: 60, bright: 0.9, c0: "#3aff5a", c1: "#5aff8a", fin: 0.4, fout: 0.1 },
       { name: "Light gathering", tex: "tex:softGlow", count: 26, life: 0.6, lifeVar: 0.2, size: 9, s0: 1, s1: 0.3, px: -380, pz: 60, shape: "sphere", radius: 70, bright: 8, c0: "#6aff9a", c1: "#ffffff", fin: 0.3, fout: 0.2 },
       { name: "Aim line", mesh: "mesh:laserLine", tex: "tex:laserCore", life: 0.62, px: -380, pz: 60, tileU: 3, bright: 1.1, duo: true, c0: "#ffb08a", c1: "#ff5a3a", c2: "#e01808", cmix: 1, fin: 0.4, fout: 0.08, panX: -1.6 },
       { name: "Muzzle flash", tex: "tex:crossFlash", delay: 0.59, life: 0.2, size: 420, s0: 0.6, px: -380, pz: 60, bright: 1.8, c0: "#ffffff", c1: "#ffe06a", fout: 0.7 },
       { name: "Stars on the way", tex: "tex:starGlint", delay: 0.62, count: 22, life: 0.8, lifeVar: 0.4, size: 60, sizeVar: 0.6, s0: 0.5, s1: 0, px: -390, pz: 60, vel: "conex", cone: 7, speed: 1500, speedVar: 0.9, drag: 1.2, bright: 3, c0: "#ffffff", c1: "#c07aff", fout: 0.4 },
-      { name: "Laser", mesh: "mesh:laserCards", tex: "tex:laserCore", dis: "tex:dissolveWisps", delay: 0.6, life: 0.52, mscale: 1.15, px: -390, pz: 60, tileU: 2, bright: 1.6, duo: true, c0: "#fff890", c1: "#ffe820", c2: "#e8b000", cmix: 0.7, d0: 0, d1: 1, dfrom: 0.4, dsoft: 0.3, dtail: 0, dtu: 3, edge: 1.2, ce: "#ffc0f0", fin: 0.04, fout: 0.3, panX: -7 },
-      { name: "Purple fringe", mesh: "mesh:laserCards", tex: "tex:laserCore", delay: 0.6, life: 0.62, mscale: 1.02, px: -390, py: -12, pz: 34, tileU: 2, bright: 0.28, c0: "#a03aff", c1: "#3a5aff", fin: 0.05, fout: 0.6, panX: -5 },
+      { name: "Laser", mesh: "mesh:laserCards", tex: "tex:laserCore", msk: "tex:beamTips", dis: "tex:dissolveWisps", delay: 0.6, life: 0.52, mscale: 1.15, px: -390, pz: 60, tileU: 2, bright: 1.6, duo: true, c0: "#fff890", c1: "#ffe820", c2: "#e8b000", cmix: 0.7, d0: 0, d1: 1, dfrom: 0.4, dsoft: 0.3, dtail: 0, dtu: 3, edge: 1.2, ce: "#ffc0f0", fin: 0.04, fout: 0.3, panX: -7 },
+      { name: "Purple fringe", mesh: "mesh:laserCards", tex: "tex:laserCore", msk: "tex:beamTips", delay: 0.6, life: 0.62, mscale: 1.02, px: -390, py: -12, pz: 34, tileU: 2, bright: 0.28, c0: "#a03aff", c1: "#3a5aff", fin: 0.05, fout: 0.6, panX: -5 },
       { name: "Rainbow rings", tex: "tex:thinRing", delay: 0.8, count: 2, life: 0.75, size: 190, s0: 0.4, s1: 1, px: -60, pz: 3, vel: "conex", cone: 0, speed: 260, speedVar: 1, ...G, bright: 1.1, c0: "#5aff9a", c1: "#5a8aff", fin: 0.1, fout: 0.7 },
       { name: "Burnt air", tex: "smokeAtlas", delay: 0.72, count: 34, life: 0.95, lifeVar: 0.2, size: 90, sizeVar: 0.4, s0: 0.6, s1: 1.3, px: -380, pz: 56, vel: "conex", cone: 2, speed: 1300, speedVar: 1, drag: 1.6, rotRand: true, spin: 10, blend: "alpha", c0: "#8a7a5a", c1: "#2a2a30", alpha: 0.12, fin: 0.3, fout: 0.6 } ] },
     sunburst: { name: "Sunburst", dur: 2, cam: { yaw: 0, pitch: -42, dist: 900, tz: 30 }, layers: [
