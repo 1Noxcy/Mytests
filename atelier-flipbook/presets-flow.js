@@ -133,4 +133,93 @@
   });
   book("soulRibbons", "Ribbons of a spirit (they cross and open)", { fps: 26 }, n => n("output", MASK({ edge: 0.01 }), { value: n("pt_ribbons", { seed: 2 }, { uv: n("warp", { strength: 0.03, wscale: 3, evolve: 0.4, seed: 6 }) }) }));
   book("prismBeam", "Prism beam (8 drawings, colors split)", { rows: 2, cell: 512, fps: 30 }, n => n("output", COLOR([[0, "#000000"], [1, "#ffffff"]], { edge: 0 }), { rgba: [n("pt_split", {}, { noise: n("ax_wnoise", { kind: "smooth", freq: 3, oct: 1, warp: 0.4, evolve: 0, seed: 5 }) }), "rgba"] }));
+  /* ======== v138: small corrections of existing effects (keys fl2...) ======== */
+  const K = AF.meshKit; if (!K) return;
+  const xyv = (n, uv, c) => [n("split", {}, { uv }), c];
+  const { sweep, move, merge, RIB } = K, { radial, ring, gem, all } = Q, mesh = K.add;
+  const half = (n, x) => sub(n, x, k(n, 0.5)), soft = (n, freq, seed, tileX, tileY, p) => n("ax_wnoise", Object.assign({ kind: "smooth", freq, oct: 3, warp: 0.5, evolve: 0, seed }, p), { uv: n("uv", { tileX: tileX || 1, tileY: tileY || 1 }) });
+  const side2 = n => sub(n, k(n, 0.5), off(n));   // 0 on both ends of a mesh, 0.5 in its middle
+  // the two ends of a wave go down to the ground in torn fingers
+  tex("fl2WaveEnds", "Shape of a rolling wave, both ends torn and low (mask)", n => {
+    const y = xy(n, "y"), b = soft(n, 4, 17), c = soft(n, 7, 8), f = soft(n, 2, 5, 2, 5), e = add(n, mul(n, half(n, b), k(n, 0.1)), mul(n, half(n, c), k(n, 0.08))), lim = remap(n, y, 0.08, 0.85, { curve: "in", pow: 1.2, o0: 0.03, o1: 0.29 }), d = sub(n, add(n, side2(n), mul(n, half(n, f), k(n, 0.26))), lim);
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, d, 0, 0.05), remap(n, add(n, y, e), 0.935, 0.9)), remap(n, add(n, y, mul(n, e, k(n, 0.7))), 0.045, 0.075)) });
+  });
+  const wallEnd = (key, name, top, low) => tex(key, name, n => {
+    const y = xy(n, "y"), f = soft(n, 2, 11, 3, 2), lim = remap(n, y, 0, 1, { curve: "in", pow: 1.4, o0: low, o1: top }); n("output", MASK({ edge: 0 }), { value: remap(n, sub(n, add(n, side2(n), mul(n, half(n, f), k(n, 0.16))), lim), 0, 0.05) });
+  });
+  wallEnd("fl2WallEnds", "Ends of a water wall (mask: torn, lower at the ends)", 0.12, 0.035);
+  wallEnd("fl2CrestEnds", "Ends of the crest of a water wall (mask)", 0.15, 0.12);
+  wallEnd("fl2FootEnds", "Ends of the foot of a water wall (mask)", 0.05, 0.035);
+  // head of the wave: a tall breaking front, foam in soft folds
+  tex("fl2HeadFoam", "Foam of a breaking front (soft folds, seamless)", n => {
+    const a = soft(n, 2, 3, 2, 1, { warp: 0.8 }), b = soft(n, 3, 9, 2, 1, { kind: "ridged", oct: 2 }); n("output", COLOR([[0, "#14606c"], [0.35, "#2f8f98"], [0.6, "#8cd2ce"], [0.8, "#e2f6f0"], [1, "#fafffc"]], { edge: 0 }), { value: add(n, remap(n, a, 0.25, 0.75, { o0: 0.1, o1: 0.7 }), remap(n, b, 0.6, 0.95, { o1: 0.35 })), alpha: one(n) });
+  }, WRAP);
+  tex("fl2HeadShape", "Breaking front of a wave (mask: round front, melts behind)", n => {
+    const x = xy(n, "x"), y = xy(n, "y"), b = soft(n, 4, 6), t = mul(n, half(n, b), k(n, 0.22)), h = remap(n, x, 0.02, 0.5, { curve: "out", pow: 2, o1: 0.99 }), top = remap(n, sub(n, add(n, h, t), y), 0, 0.04), back = remap(n, add(n, x, mul(n, half(n, b), k(n, 0.7))), 0.95, 0.4);
+    n("output", MASK({ edge: 0 }), { value: mul(n, top, back) });
+  });
+  tex("fl2FadeEnds", "Fade both ends (mask along U)", n => n("output", MASK({ edge: 0 }), { value: remap(n, side2(n), 0.03, 0.24) }));
+  // same pillar as novaPillar, seen through five taps (soft borders) with light that flows inside
+  AF.flipbookPresets.fl2NovaPillar = AF.presetGraph("fl2NovaPillar", { name: "Nova pillar, soft (light flows inside)", mode: "oneshot", cols: 8, rows: 4, cell: 384, fps: 52, quality: 2 }, n => {
+    const w = n("warp", { strength: 0.016, wscale: 4, evolve: 1, seed: 4 }), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.8, evolve: 0.5, seed: 12 }), P = (dx, dy) => n("pt_pillar", {}, { uv: dx || dy ? n("append", {}, { x: add(n, xyv(n, w, "x"), k(n, dx)), y: add(n, xyv(n, w, "y"), k(n, dy)) }) : w, noise: nz });
+    const c = P(0, 0), taps = [P(0.014, 0.03), P(-0.014, -0.03), P(-0.018, 0.012), P(0.018, -0.012)], sum = taps.reduce((a, t) => add(n, a, [t, "out"]), [c, "out"]), up = n("append", {}, { x: mul(n, xyv(n, w, "x"), k(n, 3)), y: sub(n, xyv(n, w, "y"), mul(n, n("time", {}), k(n, 1.5))) }), fl = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 3, warp: 0.6, evolve: 0, seed: 7 }, { uv: up });
+    const heat = mul(n, sum, k(n, 0.2)), v = add(n, heat, mul(n, half(n, fl), remap(n, heat, 0.08, 0.5, { o0: 0.18, o1: 0.45 })));
+    n("output", COLOR([[0, "#320050"], [0.15, "#500a7c"], [0.25, "#8e36b0"], [0.38, "#e25cb0"], [0.52, "#f56878"], [0.66, "#ff9c62"], [0.8, "#ffd050"], [1, "#fffcd8"]], { edge: 0 }), { value: v, alpha: [c, "mask"] });
+  });
+  // steel for a big blade: cold values, one clear side, one dark side
+  tex("fl2BladeSteel", "Cold steel (clear side, dark side, for MatCap)", n => {
+    const b = soft(n, 2, 4, 1, 3), l = add(n, add(n, remap(n, xy(n, "x"), 0.68, 0.32, { curve: "lin", o1: 0.56 }), remap(n, xy(n, "y"), 0.2, 1, { curve: "lin", o1: 0.3 })), mul(n, half(n, b), k(n, 0.16)));
+    n("output", COLOR([[0, "#10182a"], [0.25, "#26364e"], [0.45, "#445a78"], [0.65, "#7390ac"], [0.85, "#a8c0d4"], [1, "#e6f0f8"]], { edge: 0 }), { value: l, alpha: k(n, 1) });
+  });
+  // black hole: a ball that the disc really crosses, and the light of the far side bent over and under it
+  mesh("fl2HoleBall", "Ball (whole sphere, 50 cm)", n => n("msphere", { r: 50, seg: 48, rings: 32, cut: -90 }));
+  tex("fl2BentLight", "Light bent around a black hole (arc above, thin arc below)", n => {
+    const r = rad(n), y = xy(n, "y"), up = remap(n, y, 0.42, 0.85), low = remap(n, y, 0.42, 0.1), w = add(n, add(n, k(n, 0.0025), mul(n, up, k(n, 0.024))), mul(n, low, k(n, 0.006))), d = n("abs", {}, { x: sub(n, r, add(n, k(n, 0.343), mul(n, up, k(n, 0.014)))) }), line = remap(n, sub(n, w, d), -0.004, 0.006), halo = mul(n, remap(n, d, 0.1, 0, { curve: "in", pow: 2.5 }), add(n, k(n, 0.12), mul(n, up, k(n, 0.3))));
+    n("output", COLOR([[0, "#000000"], [0.25, "#3a1c9a"], [0.5, "#e0683c"], [0.78, "#ffc890"], [1, "#fff6e8"]], { edge: 0 }), { value: mul(n, max(n, line, halo), add(n, k(n, 0.35), max(n, mul(n, up, k(n, 0.65)), mul(n, low, k(n, 0.55))))), alpha: one(n) });
+  });
+  // ribbons born under the lip of the turning wave: they leave it, close up and end in a point
+  mesh("fl2SwirlRibbons", "Ribbons that leave a turning wave (spirals, long points)", n => {
+    const S = (ua0, r0, r1, uz, h, turns, width) => move(n, sweep(n, n("mcspiral", { turns, r0, r1, h, res: 96, dir: "ccw", ua0 }), RIB, { align: "center", width, segs: 200, wsegs: 4, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.62, ease: "out", roll: 62 }), { uz }); return merge(n, S(0, 124, 26, 48, 142, 1.7, 40), S(125, 122, 44, 44, 98, 1.45, 34), S(245, 126, 18, 46, 172, 1.95, 28));
+  });
+  // bow wave of a crystal: a sharp nose, then fingers of light torn backward
+  mesh("fl2BowWave", "Bow wave (pointed nose on +X, open behind)", n => move(n, n("mrevolve", { sides: 48, shade: "smooth", sweep: 360, turn: 0 }, { curve: n("mcedit", { pts: [[128, -190], [92, -110], [60, -35], [32, 32], [12, 78], [0, 104]].map(([x, y]) => [x / 200, y / 200, 1]), mode: "smooth", size: 400, plane: "yz", uePlane: true, closed: false }) }), { pitch: -90 }));
+  tex("fl2BowTorn", "Bow wave (bright nose, torn fingers, tiles in U)", n => {
+    const y = xy(n, "y"), uv = n("append", {}, { x: add(n, xy(n, "x"), mul(n, y, k(n, 0.35))), y: sub(n, k(n, 1), y) }), S = (count, height, width, seed) => n("pt_tongues", { count, height, hrand: 0.75, width, lean: 0.12, wave: 0.35, sharp: 0.9, seed }, { uv }), a = remap(n, S(11, 0.95, 0.85, 5), 0.02, 0.5), b = remap(n, S(17, 0.6, 0.5, 9), 0.02, 0.5);
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, a, mul(n, b, k(n, 0.7))), remap(n, y, 0.1, 0.95, { curve: "in", pow: 1.2, o0: 0.12 })) });
+  }, WRAP);
+  tex("fl2CrossStrands", "Tail of a comet (strands that cross, head on the right)", n => {
+    const x = xy(n, "x"), w0 = n("warp", { strength: 0.07, wscale: 2, evolve: 0, seed: 7 }), y = half(n, xyv(n, w0, "y")), wd = mul(n, remap(n, x, 0, 0.8, { curve: "in", pow: 1.3, o0: 0.02, o1: 0.26 }), remap(n, x, 1, 0.5, { curve: "out", pow: 1.7 })), q = n("div", {}, { a: y, b: max(n, wd, k(n, 0.004)) }), S = (count, height, width, seed, lean, wave) => n("pt_tongues", { count, height, hrand: 0.75, width, lean, wave, sharp: 0.7, seed }, { uv: n("append", {}, { x: add(n, mul(n, q, k(n, 0.42)), k(n, 0.5)), y: sub(n, k(n, 0.96), x) }) });
+    const a = S(8, 0.98, 1.2, 4, 0.3, 1.3), b = S(6, 0.85, 1.5, 12, 0.35, 1), d = n("abs", {}, { x: q }), core = mul(n, remap(n, d, 0.32, 0.06), remap(n, x, 0.45, 0.88, { curve: "in", pow: 1.5 }));
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, max(n, mul(n, remap(n, a, 0, 0.3), k(n, 0.25)), mul(n, remap(n, a, 0.3, 0.6), k(n, 0.55))), max(n, mul(n, remap(n, b, 0.15, 0.5), k(n, 0.5)), core)), remap(n, d, 1.15, 0.9)) });
+  });
+  // a cut that follows a blade: half an arc, thin, its far end melts
+  tex("fl2ArcCut", "Cut in the ground, curved (thin arc)", n => {
+    const w = n("warp", { strength: 0.012, wscale: 9, evolve: 0, seed: 6 }), r = remap(n, n("gradient", { kind: "radial" }, { uv: w }), 1, 0, { curve: "lin", o1: 0.5 }), x = xy(n, "x"), y = xy(n, "y"), end = mul(n, remap(n, x, 0.98, 0.25, { curve: "in", pow: 1.3 }), remap(n, y, 0.5, 0.72)), d = n("abs", {}, { x: sub(n, r, k(n, 0.43)) }), line = remap(n, sub(n, mul(n, end, k(n, 0.011)), d), -0.002, 0.004), halo = mul(n, remap(n, d, 0.09, 0, { curve: "in", pow: 2.2, o1: 0.4 }), end);
+    n("output", MASK({ edge: 0 }), { value: max(n, line, halo) });
+  });
+  // thin danger ring: the weapon stays the brightest thing
+  tex("fl2AxeRange", "Axe range (thin red ring, short ticks)", n => {
+    const r = radial(n), t = n("rr_repeat", { n: 24, rad: 0.418, sc: 1 }), tk = n("shape", { shape: "circle", size: 0.004, soft: 0.003 }, { uv: t }), l = max(n, ring(n, 0.44, 0.0055, 0.003), mul(n, tk, k(n, 0.8))), veil = mul(n, remap(n, r, 0.12, 0.42, { curve: "in", pow: 1.8, o0: 0.4, o1: 0 }), remap(n, r, 0.1, 0.125));
+    n("output", COLOR([[0, "#22040a"], [0.45, "#8c1016"], [0.8, "#e0401e"], [1, "#ffa060"]], { edge: 0 }), { value: max(n, mul(n, l, k(n, 0.8)), mul(n, veil, k(n, 0.45))), alpha: max(n, l, veil) });
+  });
+  // dust: wide soft clouds that melt into each other
+  AF.flipbookPresets.fl2SoftDust = AF.presetGraph("fl2SoftDust", { name: "Soft dust atlas 2×2 (wide, melting borders)", mode: "oneshot", cols: 2, rows: 2, cell: 512, fps: 8, quality: 2, vary: true, stillT: 0.5 }, n => {
+    const w = n("warp", { strength: 0.05, wscale: 4, evolve: 0, seed: 2 }), a = n("sm_puff", { count: 20, size: 0.21, stretch: 0.12, tail: 0.25, light: -80, soft: 0.3, seed: 1 }, { uv: w }), z = soft(n, 4, 4), r = radial(n);
+    n("output", COLOR([[0, "#2c221c"], [0.35, "#54433a"], [0.65, "#87705c"], [1, "#d8b088"]], { edge: 0 }), { value: add(n, [a, "shade"], mul(n, half(n, z), k(n, 0.35))), alpha: mul(n, remap(n, add(n, a, mul(n, half(n, z), k(n, 1.2))), 0.05, 1.1), remap(n, r, 0, 0.3)) });
+  });
+  // eight swords planted around the center, their points on the ground
+  mesh("fl2SwordsPlanted", "Eight swords planted around the center", n => {
+    const blade = gem(n, [[0, 0], [1, 0.2], [0.82, 0.95], [0, 1]], 13, 150, 4, 0, { usx: 0.3 }), guard = gem(n, [[0, 0], [1, 0.5], [0, 1]], 8, 62, 4, 0, { uy: -31, uz: 150, roll: 90, usx: 0.7 }), grip = gem(n, [[0.6, 0], [0.7, 0.72], [1.7, 0.86], [0, 1]], 4, 46, 6, 0, { uz: 150 }), s = merge(n, blade, guard, grip);
+    return all(n, Array.from({ length: 8 }, (_, i) => move(n, move(n, s, { uz: 26, s: 1.2 }), { pitch: -50, yaw: i * 45 + 22 })));
+  });
+  // disc of matter with a hole wider than the ball: the ball stays whole, the disc crosses its lower part
+  tex("fl2DiscMask", "Shape of a disc around a ball (mask: wide hole)", n => { const r = radial(n); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, r, 0.03, 0.3), remap(n, r, 0.63, 0.52)) }); });
+  // smoke after the fire: cold gray, soft borders, a little light from above
+  AF.flipbookPresets.fl2ColdSoot = AF.presetGraph("fl2ColdSoot", { name: "Cold soot atlas 2×2 (gray smoke, soft borders)", mode: "oneshot", cols: 2, rows: 2, cell: 512, fps: 8, quality: 2, vary: true, stillT: 0.42, varyMoment: 0.2 }, n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.38, rise: 0, dens: 2.6, bil: 1.8, det: 3, turb: 0.85, fire: 0, fade: 1, amb: 0.14, az: 60, el: 30, shad: 1.2, seed: 4 }); n("output", COLOR([[0, "#17151a"], [0.35, "#332e34"], [0.7, "#5e5454"], [1, "#94806e"]], { edge: 0 }), { value: [v, "light"], alpha: remap(n, [v, "alpha"], 0.05, 1) });
+  });
+  // same strokes as novaCrescents and novaArcRight, but each one ends in a point just above the ground
+  const PAINT = { profile: "ribbon", align: "center", facing: "fixed", up: "Z", double: true, segs: 64, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5 }, C = (n, r, a0, a1, width) => move(n, sweep(n, K.arc(n, r, a0, a1), PAINT, { width }), { pitch: 90 });
+  mesh("fl2NovaCrescents", "Crescents (half circle of strokes, pointed at the ground)", n => merge(n, C(n, 100, -87, 18, 26), C(n, 103, -4, 48, 13), C(n, 98, -84, -50, 15)));
+  mesh("fl2NovaArcRight", "Crescent, right side (pointed at the ground)", n => C(n, 100, 12, 87, 25));
 })();
