@@ -987,6 +987,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="fx-code.js"></script>
 <script src="fx-subgraph.js"></script>
 <script src="node-guide.js"></script>
+<script src="nodes-paint.js"></script>
 <script src="fx-ref.js"></script>
 <script src="fx-emit.js"></script>
 <script src="mesh-geo.js"></script>
@@ -1009,6 +1010,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="presets-ref.js"></script>
 <script src="presets-ref-2.js"></script>
 <script src="presets-ref-3.js"></script>
+<script src="presets-flow.js"></script>
 <script src="presets-val.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
@@ -1346,6 +1348,7 @@ function normalize(d) {
   d.stillT = Number.isFinite(+d.stillT) ? Math.max(0, Math.min(1, +d.stillT)) : 0.5; d.name = String(d.name || "Flipbook").slice(0, 60);
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
+  ["pvx", "pvy"].forEach(k => { d[k] = Number.isFinite(+d[k]) ? Math.max(-4, Math.min(4, +d[k])) : 0; }); d.pvl = !!d.pvl;   // v133: scroll of the preview
   d.meshFrames = Number.isFinite(+d.meshFrames) ? Math.max(2, Math.min(240, Math.round(+d.meshFrames))) : 32; d.meshLoop = d.meshLoop !== false;   // mesh animation timeline
   d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
@@ -2185,7 +2188,13 @@ const animLoop = () => P.kind === "mesh" ? P.meshLoop : P.mode === "loop";
 const frameT = f => { if (P.kind === "mesh") { const n = P.meshFrames; return P.meshLoop ? f / n : (n > 1 ? f / (n - 1) : 0); }
   if (P.vary && !isImg() && P.varyMoment > 0) {   // random atlas: each cell also taken at its own moment around Moment
     const h = Math.abs(Math.sin((f + 1) * 12.9898 + (P.varySeed || 0) * 78.233) * 43758.5453) % 1; return Math.max(0, Math.min(1, P.stillT + (h - 0.5) * P.varyMoment)); }
+  if (isImg() && liveT != null && !exporting && !swapped) return liveT;
   if (isImg() || P.vary) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
+/* v133: a still texture that moves in the preview only, like in an Unreal material. Scroll X / Y (Output node) slide the finished picture, "Live Panner nodes" replays the graph. The exported texture stays the picture of Moment */
+let liveT = null, liveAt = 0; const flowOn = () => P.kind !== "mesh" && isImg() && !!(P.pvx || P.pvy), liveOn = () => P.kind !== "mesh" && isImg() && !!P.pvl, previewMoves = () => flowOn() || liveOn();
+function pumpLive(ts) { if (!liveOn() || !playing || exporting) { if (liveT != null && (!liveOn() || exporting)) { liveT = null; version++; markDown(null); } return; }
+  if (!sheetDone || ts - liveAt < 33) return; const dt = Math.min(.2, (ts - liveAt) / 1000); liveAt = ts; liveT = ((liveT == null ? P.stillT : liveT) + dt / Math.max(.5, frameCountLive() / Math.max(1, P.fps))) % 1; version++; markDown(null); }
+const frameCountLive = () => Math.max(1, P.cols * P.rows);
 const sheetDims = () => ({ W: GC() * P.cell, H: GR() * P.cell });
 let INTERNAL_MAX = 2048;
 const effSS = q => Math.max(1, Math.min(q, Math.floor(INTERNAL_MAX / P.cell)));
@@ -3530,6 +3539,9 @@ function renderDrawerBody() {
     box.appendChild(section("Color and alpha", true, rows.slice(5).concat([fieldRow({ t: "ramp", tip: "The color ramp (gradient map): dark values take the left color, bright values the right one. Click a dot to change a color." }, n.p, n, onChange), hintEl("<b>Hard alpha</b>: opaque cut-out (toon look). <b>Grayscale</b>: you color it later in Unreal. Plug the <b>Alpha</b> input to drive transparency separately.")])));
     const pj = [fieldRow({ k: "name", t: "text", label: "Name", tip: "Project name. It is also used for the exported file name." }, P, null, () => schedulePersist())];
     if (isImg()) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
+    if (isImg()) { const cb = () => { viewKey = ""; updateInfo(); schedulePersist(); }, f = (k, a, dir) => fieldRow({ k, t: "range", label: "Scroll " + a, min: -2, max: 2, step: 0.01, tip: `Slides the finished texture in the preview, like Speed ${a} of a Panner node in an Unreal material: tiles per second, positive = the pattern goes ${dir}. The exported texture stays still. In the Effect workspace, a layer that takes this texture takes this speed too, and its material gets a Panner node.` }, P, null, cb);
+      pj.push(f("pvx", "X", "to the left"), f("pvy", "Y", "up"), fieldRow({ k: "pvl", t: "check", label: "Live nodes", tip: "Plays the graph in the preview: every Panner, Rotator and animated node moves, as in a material. Only to look: the exported texture is the picture of Moment. To keep a movement in Unreal: Scroll X / Y here, or the speeds of the layer in the Effect workspace (second texture, distortion)." }, P, null, cb));
+      if ((P.pvx || P.pvy) && P.seam === "off") pj.push(hintEl("A cut shows where the texture repeats? Set <b>Seamless</b> below to <b>Tileable graph</b> or <b>Blend edges</b>.")); }
     if (P.vary && !isImg()) {   // Random atlas: every cell is its own variation, the engine picks one at random per particle
       const vcb = () => { version++; markDown(null); schedulePersist(); };
       box.appendChild(section("Random atlas", true, [
@@ -3559,7 +3571,7 @@ function renderDrawerBody() {
     if (AF.curves) try { AF.curves.drawer(box, n, d); } catch (e) {}   // "Over time" curve (fx-curves.js)
     const freeInputs = d.inputs.filter(i => i.def !== undefined && !linkTo(n.id, i.n));
     if (freeInputs.length) box.appendChild(section("Unplugged inputs", true, freeInputs.map(i => fieldRow(R("in_" + i.n, i.label, -2, 2, 0.01, i.def, `Value used for ${i.label} while nothing is plugged into this pin.`), n.p, n, onChange))));
-    if (d.params.some(f => f.tip && f.tip.includes("In Loop mode"))) box.appendChild(hintEl(P.mode === "loop" && !isImg() ? "<span style='padding:0 14px;display:block'><b>Loop</b> mode: keep <b>whole numbers</b> so the last frame joins the first one.</span>" : ""));
+    if (d.params.some(f => f.tip && f.tip.includes("In Loop mode"))) box.appendChild(hintEl(P.mode === "loop" && !isImg() ? "<span style='padding:0 14px;display:block'><b>Loop</b> mode: keep <b>whole numbers</b> so the last frame joins the first one.</span>" : isImg() ? "<span style='padding:0 14px;display:block'>A still texture does not move by itself. In the <b>Texture Output</b> node: <b>Scroll X / Y</b> makes the finished texture flow, as a Panner does in a material (the Effect workspace and Unreal keep it), <b>Live nodes</b> plays this graph, only to look.</span>" : ""));
   }
   box.scrollTop = st;
 }
@@ -3597,11 +3609,12 @@ let viewKey = "", shKey = "";
 const PFX = (AF.preview = AF.preview || {}).postFx || (AF.preview.postFx = []);
 function runPostFx(c) { for (const f of PFX) { try { if (!f.active || f.active(c)) f.draw(c); } catch (e) { console.error("preview filter " + f.id, e); } } }
 const shCache = document.createElement("canvas"), shx = shCache.getContext("2d");   // the sheet view, scaled once (frame changes only move the highlight)
+let flowT = 0; const flowTile = document.createElement("canvas");
 function drawViews() {
   // redraw only when something visible changed (frame, sheet content, background, sizes, errors)
   const st1 = pv.parentElement, st2 = sh.parentElement;
   const nDone = cellVer.reduce((n, v) => n + (v === version), 0), hasSheet = frontKey.endsWith("|" + sheetKey), step = hasSheet ? "" : Math.ceil(nDone * 6 / cellVer.length);   // v116: a cell finished elsewhere in the sheet does not redraw the views (reading the GPU's canvas is slow on a phone). First sheet: 6 updates while it fills
-  const key = [frame, version, frontKey, sheetKey, cellVer[frame] === version, step, $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
+  const key = [frame, version, frontKey, sheetKey, cellVer[frame] === version, step, $("bg").value, $("grid").checked, outErr, previewId, P.seamTile, flowOn() ? P.pvx + "," + P.pvy + "," + flowT.toFixed(3) : "", AF.pack ? AF.pack.mode : "", PFX.length ? PFX.map(f => f.key ? f.key() : "").join(",") : "", st1.clientWidth, st1.clientHeight, st2.clientWidth, st2.clientHeight, window.devicePixelRatio].join("|");
   if (key === viewKey) return; viewKey = key;
   const { W, H } = sheetDims(), cell = P.cell;
   fitCanvas(pv, 1, 1); bgFill(pctx, pv.width, pv.height);
@@ -3609,7 +3622,11 @@ function drawViews() {
   pctx.imageSmoothingQuality = "high"; sctx.imageSmoothingQuality = "high";
   const pvSrc = frontKey === version + "|" + sheetKey && front.width === W && front.height === H ? front : glc;
   const chv = AF.pack && typeof AF.pack.channelView === "function" && AF.pack.channelView(glc, col * cell, row * cell, cell);   // R / G / B / A button: one channel as gray, read from the straight GL sheet
-  const pvDraw = (src, sx, sy, sw, sh) => { if (P.seamTile) { const hw = pv.width / 2, hh = pv.height / 2; for (let k = 0; k < 4; k++) pctx.drawImage(src, sx, sy, sw, sh, (k & 1) * hw, (k >> 1) * hh, hw, hh); } else pctx.drawImage(src, sx, sy, sw, sh, 0, 0, pv.width, pv.height); };   // Seamless check: 2 × 2 tiles
+  const pvDraw = (src, sx, sy, sw, sh) => { if (flowOn()) {   // v133: whole pixels, so that no hairline shows between two copies
+      const n = P.seamTile ? 2 : 1, tw = Math.max(1, Math.round(pv.width / n)), th = Math.max(1, Math.round(pv.height / n)), key = [frontKey, version, src === front, sx, sy, tw, th, AF.pack ? AF.pack.mode : ""].join("|"), m = (v, k) => ((v % k) + k) % k;
+      if (flowTile.key !== key) { flowTile.key = key; flowTile.width = tw; flowTile.height = th; const g = flowTile.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th); }
+      const ox = -Math.round(m(P.pvx * flowT, 1) * tw), oy = -Math.round(m(P.pvy * flowT, 1) * th); for (let y = oy; y < pv.height; y += th) for (let x = ox; x < pv.width; x += tw) pctx.drawImage(flowTile, x, y); return; }
+     if (P.seamTile) { const hw = pv.width / 2, hh = pv.height / 2; for (let k = 0; k < 4; k++) pctx.drawImage(src, sx, sy, sw, sh, (k & 1) * hw, (k >> 1) * hh, hw, hh); } else pctx.drawImage(src, sx, sy, sw, sh, 0, 0, pv.width, pv.height); };   // Seamless check: 2 × 2 tiles
   if (chv) pvDraw(chv, 0, 0, chv.width, chv.height); else
   pvDraw(pvSrc, col * cell, row * cell, cell, cell);   // the 2D copy once it is current: no WebGL snapshot every frame
   if (PFX.length) runPostFx({ canvas: pv, ctx: pctx, src: pvSrc, complete: pvSrc === front, glCanvas: glc, sheetW: W, sheetH: H, cols: GC(), rows: GR(), cell, frame, frames: frameCount(), t: frameT(frame), version, sheetKey,
@@ -3658,6 +3675,7 @@ function tick(ts) {
     return;
   }
   if (exporting) return;   // an export owns the sheet canvas and the GPU: views and thumbnails wait (they keep their last image)
+  if (playing && flowOn()) flowT += Math.min(dt, 100) / 1000; pumpLive(ts);
   try { sheetDone = pumpSheet(cellsPerTick); } catch (e) { console.error(e); outErr = e.message; sheetDone = false; }
   if (sheetDone) {
     const key = version + "|" + sheetKey;
@@ -3669,7 +3687,7 @@ function tick(ts) {
   GUARD.watch(ts, (sheetDone || !!outErr) && !mainPending);
   drawViews();
 }
-AF.loop.busy(() => !closeStart && !swapped && (exporting || playing && !(P.kind !== "mesh" && isImg() && !PFX.some(f => !f.active || f.active())) || version !== infoVer
+AF.loop.busy(() => !closeStart && !swapped && (exporting || playing && !(P.kind !== "mesh" && isImg() && !previewMoves() && !PFX.some(f => !f.active || f.active())) || version !== infoVer
   || (P.kind === "mesh" ? !!(AF.meshView && AF.meshView.busy && AF.meshView.busy()) : (!sheetDone && !outErr) || mainPending || tierCheck || thumbReads.length || dirtySeen())) && !(AF.effect && AF.effect.on));
 /* previews waiting to be drawn, except those out of sight (they stay in the list until the graph moves) */
 const dirtySeen = () => { if (dirtyThumbs.size !== dirtySeen.n) { dirtySeen.n = dirtyThumbs.size; dirtySeen.t = performance.now(); } return dirtyThumbs.size > 0 && performance.now() - dirtySeen.t < 1500; };
@@ -3682,7 +3700,7 @@ function updateInfo() {
   const fr = $("frame"), img = !mesh && isImg();
   fr.dataset.tip = mesh ? "Current frame of the mesh animation (animated settings ◆, the Flipbook material and the panning). Drag to scrub (pauses playback). Space plays / pauses." : img ? "Moment of the animation captured in the image, from start (left) to end (right). Same as Moment in the Output node." : "Current frame. Drag to scrub (pauses playback). Click a frame in the sheet to jump to it.";
   fr.setAttribute("aria-label", img ? "Moment" : "Current frame");
-  $("tlLabel").hidden = !img; $("play").hidden = img;
+  $("tlLabel").hidden = !img; $("play").hidden = img && !previewMoves();
   $("meshTl").hidden = !mesh;
   if (mesh) { $("fcount").hidden = false; $("fps").hidden = false; $("fpsLabel").hidden = false; $("meshFrames").value = P.meshFrames; $("meshLoop").checked = P.meshLoop; meshTlKey = ""; return; }
   const { W, H } = sheetDims();
@@ -4739,7 +4757,7 @@ const UI8 = {};
   sp.onchange = () => { UI8.speed = +sp.value; ls("atelier-flipbook-speed", sp.value); };
   $("fps").after(sp);
   let finKey = "";
-  UI8.transport = () => { const k = frame + "|" + nF() + "|" + $("play").hidden; if (k === finKey || document.activeElement === fin) return; finKey = k; fin.value = frame + 1; fin.max = nF(); of.textContent = "/ " + nF(); const still = $("play").hidden; fin.hidden = of.hidden = sp.hidden = still; [bFirst, bPrev, bNext, bLast].forEach(x => x.hidden = still); };
+  UI8.transport = () => { const still = P.kind !== "mesh" && isImg(), k = frame + "|" + nF() + "|" + still; if (k === finKey || document.activeElement === fin) return; finKey = k; fin.value = frame + 1; fin.max = nF(); of.textContent = "/ " + nF(); fin.hidden = of.hidden = sp.hidden = still; [bFirst, bPrev, bNext, bLast].forEach(x => x.hidden = still); };
   window.addEventListener("keydown", e => {
     if (topDialog() || (AF.effect && AF.effect.on) || e.ctrlKey || e.metaKey || e.altKey) return; const tag = (e.target.tagName || "").toLowerCase(); if (tag === "input" || tag === "textarea" || tag === "select" || e.target.isContentEditable) return;
     if (e.key === "ArrowLeft" && !sel.size) { e.preventDefault(); bPrev.click(); } else if (e.key === "ArrowRight" && !sel.size) { e.preventDefault(); bNext.click(); }

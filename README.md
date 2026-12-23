@@ -4,7 +4,22 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 132** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 133** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v133 : des textures qui défilent (Panner) à la place des flipbooks (23 décembre 2026)
+
+- **Panner dans l'espace Effect.** Un calque avec une texture fixe a un groupe **Texture that flows (Panner)** : `Speed X`, `Speed Y`, `Tiling U`, `Tiling V`, `Layout` (à plat, ou **Around the center** pour un portail ou un tourbillon) et `Twist`. Dans la liste des calques, **Panner** est écrit en doré sous le nom des calques qui défilent, et **Flipbook** sous ceux qui jouent encore des images.
+- **Trois textures en plus, facultatives** : **+ Second texture** (multiplie, ajoute ou coupe), **+ Distortion** (de l'eau ou du feu qui ondule) et **+ Mask** (la forme générale). Chacune, sauf le masque, a ses vitesses. **+ Dissolve** marche maintenant aussi sur les sprites, et peut défiler.
+- **Sans couture** : si la texture ne se répète pas bien, l'outil le signale et le bouton **Make it seamless** corrige les bords.
+- **Pendant la fabrication d'une texture** : le nœud **Texture Output** a `Scroll X`, `Scroll Y` et `Live nodes`, pour voir la texture défiler sans en faire un flipbook.
+- **Script Unreal** : le matériau reçoit un vrai nœud **Panner** avec des paramètres `SpeedX` et `SpeedY`, modifiables dans une Material Instance. La texture est importée en image fixe, réglée sur Wrap ou Clamp.
+- **Effets refaits sans flipbook** : `Water tide` (bords blancs en Fresnel, eau qui coule), `Water cove` (le dôme et l'écume ; sa fermeture et sa rupture restent des flipbooks), `Arcane portal`, `Campfire`, `Torch` (la flamme ; la fumée reste un atlas).
+- **4 nouveaux nœuds** à la place de Custom Code : **Wave Crest**, **Curved Strokes**, **Random Bars** et **Tongues**. **Voronoi Cells** a une sortie **Light on water**.
+- **Ajoutés** : 14 textures et 2 meshes. Les anciens flipbooks restent dans la bibliothèque, pour les effets déjà enregistrés.
+- **Pas encore fait** : les autres effets jouent encore des flipbooks, et beaucoup de préréglages utilisent encore Custom Code.
+
+- Vérifié dans Chromium : 93 flipbooks, 123 textures, 84 meshes et 194 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.44.0 est construit mais pas lancé ici.
 
 ## Nouveautés v132 : Poison dome et Sky laser refaits (23 décembre 2026)
 

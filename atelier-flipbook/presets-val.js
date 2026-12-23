@@ -1,10 +1,10 @@
-/* VFX All-in-One · presets-val.js (v128 to v132) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
+/* VFX All-in-One · presets-val.js (v128 to v133) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
  * Nothing comes from the game: no picture, no file, only what can be learned by looking (shapes, timing, colors). Added to AF.refEffects.
  * The look: flat painted colors in Translucent, clean borders, a rim on round shapes (Fresnel), a texture that follows the view inside a dome (MatCap). */
 (function () {
   "use strict";
   const AF = window.AF = window.AF || {}, T = AF.texKit, K = AF.meshKit, Q = AF.refKit, FP = AF.flipbookPresets; if (!T || !K || !Q || !FP || !AF.presetGraph) return;
-  const { MASK } = T, tex = T.add, mesh = K.add, { arc, sweep, move, merge, cyl, RIB } = K, { COLOR, remap, mul, max, ring, glow, radial } = Q;
+  const { MASK, WRAP } = T, tex = T.add, mesh = K.add, { arc, sweep, move, merge, cyl, RIB } = K, { COLOR, remap, mul, max, ring, glow, radial } = Q;
   const add = (n, a, b) => n("add", {}, { a, b }), sub = (n, a, b) => n("sub", {}, { a, b });
   const flip = (key, name, mode, more, fn) => { FP[key] = AF.presetGraph(key, Object.assign({ name, mode, cols: 8, rows: 4, cell: 256, fps: 16, quality: 2 }, more), fn); };
 
@@ -239,7 +239,11 @@
     const l = waterCells(n, 5, "1.5", "-1.3"), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 1, seed: 4 });
     return n("cc_code", { ret: "1", code: "// A: lines, B: noise\nfloat base = lerp(0.36, 0.04, smoothstep(0.1, 0.85, UV.y + (B - 0.5) * 0.5));\nfloat fold = 0.09 * smoothstep(0.35, 0.65, sin(UV.x * 31.416 - UV.y * 8 + B * 9) * 0.5 + 0.5) * smoothstep(0.4, 0.6, B);\nfloat glint = smoothstep(0.6, 0.72, B) * smoothstep(0.4, 0.55, A) * smoothstep(0.75, 0.6, A) * 0.5;\nreturn min(base + fold + min(A, 0.75) * (0.42 - 0.1 * UV.y) + glint, 0.9);" }, { a: l, b: nz });
   };
-  flip("waterDome", "Water dome (painted water, loop)", "loop", { cols: 4, rows: 4, cell: 512, fps: 9, seam: "wrap" }, n => n("output", WATER, { value: domePaint(n), alpha: n("constant", { value: 1 }) }));
+  // v133: the still paint of the dome (deep water, light at the foot). The lines of light flow over it: tex:waterLight
+  tex("domeWater", "Water dome, paint (deep water, light at the foot, tiles in U)", n => {
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 0, seed: 4 }), v = n("gradient", { kind: "linear" }), h = add(n, v, mul(n, sub(n, nz, n("constant", { value: 0.5 })), 0.5)), fold = remap(n, nz, 0.52, 0.64, { o1: 0.1 });
+    n("output", WATER, { value: add(n, remap(n, h, 0.1, 0.9, { o0: 0.36, o1: 0.04 }), fold), alpha: n("constant", { value: 1 }) });
+  }, WRAP);
   // s = across the slanted strokes, 0 to N around half of the dome. Fingers: a noise pulled along the strokes
   const FING = "float2 q = float2(24 + UV.x * 24 - UV.y * 9, UV.y * 5);\nfloat2 qi = floor(q);\nfloat2 qf = frac(q);\nqf = qf * qf * (3 - 2 * qf);\nfloat h00 = frac(sin(fmod(qi.x, 24) * 12.99 + qi.y * 78.23) * 43758.5453);\nfloat h10 = frac(sin(fmod(qi.x + 1, 24) * 12.99 + qi.y * 78.23) * 43758.5453);\nfloat h01 = frac(sin(fmod(qi.x, 24) * 12.99 + (qi.y + 1) * 78.23) * 43758.5453);\nfloat h11 = frac(sin(fmod(qi.x + 1, 24) * 12.99 + (qi.y + 1) * 78.23) * 43758.5453);\nfloat fing = lerp(lerp(h00, h10, qf.x), lerp(h01, h11, qf.x), qf.y) - 0.5;\n";
   // the dome closes: slanted blades of water climb from the ground, white on one side, until everything is covered
@@ -267,35 +271,65 @@
   tex("domeCrack", "Shield crack (one jagged line of light)", n => {
     n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float y = UV.y * 6;\nfloat i = floor(y);\nfloat f = frac(y);\nfloat a = frac(sin(i * 41.3 + 1.3) * 437.58) - 0.5;\nfloat b = frac(sin((i + 1) * 41.3 + 1.3) * 437.58) - 0.5;\nfloat x = abs(UV.x - 0.42 - UV.y * 0.1 - lerp(a, b, f) * 0.22 + 0.006 * sin(UV.y * 90));\nfloat o = exp(-pow(x / 0.007, 2)) + 0.3 * exp(-x / 0.02);\nreturn saturate(o) * smoothstep(0.92, 0.75, UV.y);" }) });
   });
-  // the foam on the ground around the dome
+  mesh("waterDomeMesh", "Water dome (two halves, U 0 to 1 on each)", n => { const h = n("msphere", { r: 100, seg: 48, rings: 40, cut: 0, sweep: 180 }); return merge(n, h, move(n, h, { yaw: 180 })); });
+
+  /* v133: the wall no longer plays a flipbook. Still textures, seamless, that flow (Panner), and a mesh with round lips: its Fresnel draws the white borders */
+  const curveYZ = (n, pts, size, mode) => n("mcedit", { pts: pts.map(([x, y]) => [x * 2 / size, y * 2 / size, 1]), mode: mode || "smooth", size, res: 8, plane: "yz", uePlane: true, closed: false });
+  // the water: dark in the middle, sand at the foot, soft folds. Tiles in U
+  tex("wallWater", "Water wall, paint (deep water, sand at the foot, tiles in U)", n => {
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.7, evolve: 0, seed: 9 }), v = n("gradient", { kind: "linear" }), h = add(n, v, mul(n, sub(n, nz, n("constant", { value: 0.5 })), 0.16));
+    n("output", COLOR([[0, "#a38a60"], [0.1, "#8f7d5a"], [0.2, "#5d6a58"], [0.3, "#1c4a56"], [0.42, "#0a3342"], [0.62, "#0f4c5a"], [0.85, "#1f7078"], [1, "#3a9490"]], { edge: 0 }), { value: h, alpha: n("constant", { value: 1 }) });
+  }, WRAP);
+  // the light on it: long cells, a bright knot where three of them meet. Tiles both ways
+  tex("waterLight", "Light on water (soft net of lines, seamless)", n => {
+    const w = n("warp", { strength: 0.05, wscale: 3, evolve: 0, seed: 4 }), c = n("ax_cells", { kind: "web", freq: 4, jit: 1, thick: 0.05, seed: 6 }, { uv: w }), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.5, evolve: 0, seed: 3 });
+    n("output", COLOR([[0, "#000000"], [0.3, "#0c3a3a"], [0.65, "#3f9a8c"], [1, "#c8f4e4"]], { edge: 0 }), { value: mul(n, c, remap(n, nz, 0.25, 0.75, { o0: 0.45, o1: 1.1 })), alpha: n("constant", { value: 1 }) });
+  }, WRAP);
+  // the same on a dome: fewer cells, thicker, bent (whole tiles only: a dome is closed)
+  tex("domeLight", "Light on a water dome (large soft lines, seamless)", n => {
+    const w = n("warp", { strength: 0.16, wscale: 2, evolve: 0, seed: 8 }), c = n("ax_cells", { kind: "web", freq: 3, jit: 1, thick: 0.13, seed: 9 }, { uv: w }), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.5, evolve: 0, seed: 3 });
+    n("output", COLOR([[0, "#000000"], [0.3, "#0a2e30"], [0.65, "#2f7c74"], [1, "#a8dccc"]], { edge: 0 }), { value: mul(n, c, remap(n, nz, 0.3, 0.7, { o0: 0.65, o1: 1.1 })), alpha: n("constant", { value: 1 }) });
+  }, WRAP);
+  // a strip of foam: solid at the bottom, crests that lean, thin wisps. Tiles in U
+  tex("foamStrip", "Foam strip (leaning crests, wisps, tiles in U)", n => {
+    const w = n("warp", { strength: 0.012, wscale: 5, evolve: 0, seed: 5 }); n("output", MASK({ edge: 0 }), { value: n("pt_crest", { count: 5, base: 0.24, height: 0.4, hrand: 0.75, width: 0.95, lean: 1.1, wisp: 1.2, soft: 0.02, seed: 7 }, { uv: w }) });
+  }, WRAP);
+  const WALL = [[1030, -8], [1000, 2], [976, 24], [960, 62], [951, 130], [948, 230], [950, 320], [959, 385], [976, 430], [1002, 460], [1034, 474]];
+  // threads of gold in the water: a few long curved strokes with a hook. Tiles in U
+  tex("wallGold", "Gold threads (curved strokes, tile in U)", n => n("output", MASK({ edge: 0 }), { value: n("pt_strokes", { count: 9, pairs: true, len: 0.2, lrand: 0.75, thick: 0.0055, bend: 0.075, waves: 3, low: 0.12, high: 0.6, glow: 0.35, dots: 9, seed: 8 }) }), WRAP);
+  const wallPart = (n, pts, sweepA, o) => move(n, n("mnoise", { amount: 9, scale: 210, oct: 2, seed: 4, mode: "xyz" }, { mesh: n("mrevolve", { sides: o || 96, shade: "smooth", sweep: sweepA, turn: 0 }, { curve: curveYZ(n, pts, 2200) }) }), { ux: -800 });
+  mesh("waterWallMesh", "Water wall (round lips at the top and at the foot)", n => wallPart(n, WALL, 84));
+  mesh("wallCrestMesh", "Crest of a water wall (strip along the top)", n => wallPart(n, [[976, 432], [996, 456], [1022, 488], [1042, 530], [1052, 580]], 84));
+  mesh("wallFootMesh", "Foot of a water wall (strip on the ground)", n => wallPart(n, [[1004, 1], [955, 4], [900, 5], [835, 6]], 84));
+  // the head of the wave: a bump of foam that runs along the wall while it grows
+  mesh("waveHeadMesh", "Head of the wave (short curved piece)", n => cyl(n, 990, 962, 440, { seg: 16, hseg: 6, sweep: 15 }));
+  // foam that boils, seamless: it flows inside the still shape of the head, and a distortion makes the shape move
+  tex("foamBoil", "Boiling foam (painted, seamless)", n => {
+    const nz = n("ax_wnoise", { kind: "turb", freq: 3, oct: 3, warp: 0.7, evolve: 0, seed: 3 }); n("output", WATER, { value: remap(n, nz, 0.08, 0.42, { o0: 1, o1: 0.35 }), alpha: n("constant", { value: 1 }) });
+  }, WRAP);
+  tex("headShape", "Head of a wave (mask: low in front, high behind)", n => {
+    const [x, y] = ["x", "y"].map(k => [n("split", {}, {}), k]), h = remap(n, x, 0.02, 0.8, { o0: 0, o1: 0.86 }), top = remap(n, sub(n, h, y), 0, 0.03), back = remap(n, x, 1, 0.7); n("output", MASK({ edge: 0 }), { value: mul(n, top, back) });
+  });
+
+  /* the flipbooks of v131, replaced in the effects by textures that flow. They stay here so that a saved effect that uses them still opens */
+  flip("waterDome", "Water dome (painted water, loop)", "loop", { cols: 4, rows: 4, cell: 512, fps: 9, seam: "wrap" }, n => n("output", WATER, { value: domePaint(n), alpha: n("constant", { value: 1 }) }));
   flip("foamRing", "Foam ring (on the ground, loop)", "loop", { cols: 4, rows: 4, cell: 512, fps: 10 }, n => {
     n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float2 p = UV - 0.5;\nfloat a = atan2(p.y, p.x);\nfloat r = length(p);\nfloat w = 0.004 * sin(a * 7 + 6.2832 * Time) + 0.003 * sin(a * 16 - 6.2832 * Time + 1) + 0.0025 * abs(sin(a * 21 + 0.6 * sin(6.2832 * Time)));\nfloat lump = 0.02 * pow(saturate(sin(a * 3 + 0.8 + 0.4 * sin(6.2832 * Time))), 6);\nreturn smoothstep(0.455, 0.458, r) * smoothstep(0.004, 0, r - 0.476 - w - lump);" }) });
   });
-  mesh("waterDomeMesh", "Water dome (two halves, U 0 to 1 on each)", n => { const h = n("msphere", { r: 100, seg: 48, rings: 40, cut: 0, sweep: 180 }); return merge(n, h, move(n, h, { yaw: 180 })); });
-
-  // the border of foam at the foot of the wall: the sand starts just above it
   const LOWF = "float low = 0.04 + 0.008 * sin(UV.x * 12.566) + 0.006 * sin(UV.x * 31.416 + 1) + 0.03 * pow(saturate(sin(UV.x * 6.2832 + 1.4)), 40) + 0.055 * pow(saturate(sin(UV.x * 12.566 + 3.4)), 90) * saturate(sin(UV.x * 6.2832)) + 0.02 * pow(saturate(sin(UV.x * 18.85)), 20);\n";
-  // the wall: lines of light pulled along it, sand at the foot, a ragged crest and a border of foam. Tiles in U
   flip("waterWall", "Water wall (crest, lines, foam, loop)", "loop", { cols: 4, rows: 4, cell: 512, fps: 8, seam: "wrap" }, n => {
     const l = waterCells(n, 3, "4.6", "1.0"), nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.6, evolve: 1, seed: 9 });
     const crest = n("cc_code", { ret: "1", code: "// distance under the crest: a long smooth roll, and a few thin wisps that leave it at a low angle\nfloat y = UV.y;\nfloat t = 6.2832 * Time;\nfloat x = UV.x * 6.2832;\nfloat top = 0.9 + 0.022 * sin(x + 0.5 * sin(t)) + 0.01 * sin(x * 3 + 1) + 0.004 * sin(x * 7 - t);\nfloat o = top - y;\nfor (int i = 0; i < 4; i++) {\n  float r = frac(sin(i * 12.99 + 1.7) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float len = 0.07 + 0.11 * r;\n  float u = frac(UV.x - i * 0.23 - 0.12 * r) / len;\n  float down = r2 > 0.6 ? -1.0 : 1.0;\n  float yc = top - 0.012 + down * (0.03 + 0.035 * r) * pow(u, 1.6);\n  if (u < 1 && down > 0) o = max(o, 0.016 * pow(1 - u, 0.7) * smoothstep(0, 0.1, u) - abs(y - yc));\n}\nreturn o;" });
     const v = n("cc_code", { ret: "1", code: "// A: lines, B: noise, C: under the crest\nfloat x = UV.x * 6.2832;\nfloat base = 0.27 + (B - 0.5) * 0.34 - 0.17 * smoothstep(0.55, 0.3, UV.y) * smoothstep(0.1, 0.3, UV.y);\nfloat v = min(base + A * (0.18 + 0.62 * B), 0.76);\nfloat th = 0.026 + 0.012 * sin(x * 2 + 0.7) + 0.02 * pow(saturate(sin(x + 0.5)), 6);\nfloat foam = smoothstep(th, th - 0.008, C);\nfor (int i = 0; i < 4; i++) {\n  float r = frac(sin(i * 12.99 + 1.7) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float u = frac(UV.x - i * 0.23 - 0.12 * r - 0.09) / (0.09 + 0.12 * r2);\n  if (u < 1) foam = max(foam, 0.9 * smoothstep(0.008 * (1 - u) + 0.0005, 0.002 * (1 - u), abs(C - 0.02 - (0.05 + 0.05 * r) * u * u)));\n}\n" + LOWF + "foam = max(foam, smoothstep(low + 0.018, low - 0.004, UV.y));\nreturn lerp(v, 1, foam);" }, { a: l, b: nz, c: crest });
     n("output", WATER, { value: v, alpha: remap(n, crest, 0, 0.006) });
   });
-  tex("wallSand", "Sand light (low part of a wall)", n => n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: LOWF + "return smoothstep(0.42, 0.08, UV.y + 0.03 * sin(6.2832 * UV.x)) * smoothstep(low + 0.004, low + 0.03, UV.y);" }) }));
-  // threads of gold in the water: a few long curved strokes with a hook. Tiles in U
-  tex("wallGold", "Gold threads (curved strokes, tile in U)", n => {
-    n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "// pairs of strokes that leave the same point: a thick start, then a long thin tail that bends\nfloat o = 0;\nfor (int i = 0; i < 12; i++) {\n  float c = floor(i / 2.0);\n  float r = frac(sin(c * 12.99 + 3.7) * 43758.5453);\n  float r2 = frac(sin(c * 78.23 + 1.1) * 23421.631);\n  float q = frac(sin(i * 45.17 + 2.3) * 9871.31);\n  float dir = fmod(i + c, 2) > 0.5 ? 1 : -1;\n  float x = (frac(UV.x - (c + 0.7 * r) / 6.0 + 0.5) - 0.5) * dir;\n  float len = 0.05 + 0.17 * q * q + 0.03 * r;\n  float u = x / len;\n  float f = 2 + 3 * r2;\n  float am = (0.03 + 0.07 * q) * (r > 0.45 ? 1 : -1) * dir;\n  float y = UV.y - lerp(0.12, 0.6, r2 * r2) - am * sin(saturate(u) * f) - 0.02 * q * u;\n  float d = abs(y) / sqrt(1 + pow(am * f * cos(u * f) / len * 0.8, 2));\n  float th = lerp(0.0065, 0.0012, saturate(pow(saturate(u), 0.6)));\n  float g = smoothstep(-0.03, 0.05, u) * smoothstep(1, 0.5, u) * lerp(1, 0.4, saturate(u));\n  o += (exp(-pow(d / th, 2)) + 0.16 * exp(-d / 0.012)) * g;\n}\nfor (int k = 0; k < 9; k++) {\n  float a = frac(sin(k * 31.7 + 5.1) * 4375.5);\n  float b = frac(a * 77.7);\n  float2 z = float2(frac(UV.x - a + 0.5) - 0.5, (UV.y - 0.1 - 0.6 * b) * 0.66);\n  o += smoothstep(0.0035, 0.001, length(z));\n}\nreturn saturate(o) * smoothstep(0.06, 0.1, UV.y);" }) });
-  });
-  mesh("waterWallMesh", "Water wall (part of a cylinder, 460 cm high)", n => move(n, cyl(n, 1000, 960, 460, { seg: 96, hseg: 8, sweep: 84 }), { ux: -800 }));
-  // the head of the wave: a bump of foam that runs along the wall while it grows
-  mesh("waveHeadMesh", "Head of the wave (short curved piece)", n => cyl(n, 990, 962, 440, { seg: 16, hseg: 6, sweep: 15 }));
   flip("waveHead", "Head of the wave (foam that rolls, loop)", "loop", { cols: 4, rows: 4, cell: 256, fps: 24 }, n => {
     const nz = n("ax_wnoise", { kind: "billow", freq: 3, oct: 2, warp: 0.5, evolve: 1, seed: 3 });
     const d = n("cc_code", { ret: "1", code: "// A: noise. High on the side of the wall, low in front\nfloat x = UV.x;\nfloat h = 0.92 * pow(smoothstep(0.02, 0.75, x), 1.3);\nreturn h - UV.y + (A - 0.5) * 0.28 * smoothstep(0, 0.2, UV.y);" }, { a: nz });
     const v = n("cc_code", { ret: "1", code: "return lerp(0.3 + 0.4 * A, 1, max(smoothstep(0.13, 0.09, B), smoothstep(0.5, 0.56, A)));" }, { a: nz, b: d });
     n("output", WATER, { value: v, alpha: n("cc_code", { ret: "1", code: "return smoothstep(0, 0.015, A) * smoothstep(1, 0.6, UV.x + 0.15 * sin(UV.y * 9));" }, { a: d }) });
   });
+  tex("wallSand", "Sand light (low part of a wall)", n => n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: LOWF + "return smoothstep(0.42, 0.08, UV.y + 0.03 * sin(6.2832 * UV.x)) * smoothstep(low + 0.004, low + 0.03, UV.y);" }) }));
 
   Object.assign(AF.refEffects, {
     poisondome: { name: "Poison dome", dur: 6, cam: { yaw: 0, pitch: -9, dist: 1050, tz: 130 }, layers: [
@@ -330,22 +364,24 @@
       { name: "Shield, white strokes", mesh: "mesh:waterDomeMesh", tex: "waterStrokes", delay: 0.84, life: 1.8, mscale: 3.01, s1: 1, face1: true, blend: "alpha", bright: 0.9, fout: 0 },
       { name: "Shield, tint", mesh: "mesh:waterDomeMesh", tex: "tex:plainLight", delay: 0.8, life: 1.95, mscale: 3.005, s1: 1, face1: true, blend: "alpha", alpha: 0.62, c0: "#6a5c3c", c1: "#33504c", fin: 0.06, fout: 0.25 },
       { name: "Water, breaking", mesh: "mesh:waterDomeMesh", tex: "waterBreak", delay: 4.37, life: 0.4, mscale: 3, s1: 1, step: true, blend: "alpha", fout: 0 },
-      { name: "Water dome", mesh: "mesh:waterDomeMesh", tex: "waterDome", delay: 0.82, life: 3.56, mscale: 3, s1: 1, face1: true, sub: "fps", blend: "alpha", rim: true, rpow: 2.7, rhard: 0.8, rmin: 1, cr: "#eef4f0", fout: 0 },
+      { name: "Water dome", mesh: "mesh:waterDomeMesh", tex: "tex:domeWater", tex2: "tex:domeLight", t2m: "add", t2b: 0.7, t2X: 0.05, dst: "tex:perlin", dsU: 0.05, dsV: 0.05, dsX: 0.05, dsY: 0.1, panX: 0.03, delay: 0.82, life: 3.56, mscale: 3, s1: 1, face1: true, blend: "alpha", rim: true, rpow: 2.7, rhard: 0.8, rmin: 1, cr: "#eef4f0", fout: 0 },
       { name: "Water, closing", mesh: "mesh:waterDomeMesh", tex: "waterBlades", delay: 0.55, life: 0.3, mscale: 3, s1: 1, step: true, blend: "alpha", fout: 0 },
-      { name: "Foam on the ground", tex: "foamRing", delay: 0.78, life: 3.77, size: 638, s1: 1, pz: 1, align: "ground", sub: "fps", blend: "alpha", fin: 0.03, fout: 0.03 },
+      { name: "Foam on the ground", tex: "tex:foamLine", uvm: "polar", tileU: 3, panX: 0.12, dst: "tex:perlin", dsV: 0.012, dsU: 0.02, dsX: 0.2, dsY: 0.1, delay: 0.78, life: 3.77, size: 655, s1: 1, pz: 1, align: "ground", blend: "alpha", fin: 0.03, fout: 0.03 },
       { name: "First border", mesh: "mesh:waterDomeMesh", tex: "tex:plainLight", delay: 0.12, life: 0.75, mscale: 3.05, s1: 1, face1: true, rim: true, rpow: 7, rmin: 0, cr: "#ff9a34", c0: "#000000", c1: "#000000", bright: 1.4, fin: 0.7, fout: 0.05 },
       { name: "First lines of gold", mesh: "mesh:waterDomeMesh", tex: "tex:domeGold", dis: "tex:dissolveWisps", delay: 0.25, life: 0.6, mscale: 3.02, s1: 1, bright: 0.75, c0: "#c87a35", c1: "#f0a048", d0: 0.95, d1: 0.18, dfrom: 0, dsoft: 0.22, dtail: 0, fin: 0.2, fout: 0.05 },
       { name: "Golden threads", mesh: "mesh:goldThreads", tex: "tex:threadSweep", life: 0.6, mscale: 1.55, s0: 0.1, s1: 1, bright: 0.9, c0: "#ffd06a", c1: "#e07a2a", fout: 0.5 },
-      { name: "Drop of water", mesh: "mesh:waterDomeMesh", tex: "waterDome", delay: 0.02, life: 0.2, mscale: 0.5, s0: 0.2, s1: 1, ease: "pop", face1: true, blend: "alpha", rim: true, rpow: 2, rhard: 0.6, rmin: 1, cr: "#fff2d0", fout: 0.3 },
+      { name: "Drop of water", mesh: "mesh:waterDomeMesh", tex: "tex:domeWater", tex2: "tex:domeLight", t2m: "add", t2b: 0.7, delay: 0.02, life: 0.2, mscale: 0.5, s0: 0.2, s1: 1, ease: "pop", face1: true, blend: "alpha", rim: true, rpow: 2, rhard: 0.6, rmin: 1, cr: "#fff2d0", fout: 0.3 },
       { name: "Golden flash", tex: "tex:softGlow", delay: 0.1, life: 0.4, size: 170, s0: 0.5, s1: 1.1, pz: 15, bright: 1.3, c0: "#ffb878", c1: "#b07890", fin: 0.2, fout: 0.6 },
       { name: "Light on the ground", tex: "tex:softGlow", delay: 0.75, life: 2, size: 800, s1: 1.2, pz: 1, align: "ground", bright: 0.5, c0: "#ffb04a", c1: "#e08a3a", fin: 0.06, fout: 0.2 } ] },
     watertide: { name: "Water tide", dur: 6, cam: { yaw: 24, pitch: -7, dist: 980, tz: 200 }, layers: [
-      { name: "Head of the wave", mesh: "mesh:waveHeadMesh", tex: "waveHead", life: 1, px: -800, s1: 1, yaw: -45, spin: 86, sub: "fps", blend: "alpha", fout: 0.15 },
-      { name: "Threads of gold", mesh: "mesh:waterWallMesh", tex: "tex:wallGold", dis: "tex:dissolveWisps", delay: 0.8, life: 4.5, s1: 1, tileU: 1.6, panU: 1.1, bright: 1.7, c0: "#ffc04a", c1: "#f0903a", d0: 0.25, d1: 0.95, dfrom: 0.75, dsoft: 0.5, dtail: 0, fin: 0.08, fout: 0.1 },
-      { name: "Light of the sand, growing", mesh: "mesh:waterWallMesh", tex: "tex:wallSand", dis: "tex:dissolveWisps", life: 1, s1: 1, tileU: 2, panU: 1, blend: "alpha", alpha: 0.85, c0: "#94835e", c1: "#94835e", d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0.93, fout: 0 },
-      { name: "Light of the sand", mesh: "mesh:waterWallMesh", tex: "tex:wallSand", dis: "tex:dissolveWisps", delay: 1, life: 4.6, s1: 1, tileU: 2, panU: 1.3, blend: "alpha", alpha: 0.85, c0: "#94835e", c1: "#94835e", d0: 0, d1: 1, dfrom: 0.86, dsoft: 0.03, dtail: 0.6, fout: 0 },
-      { name: "Water wall, growing", mesh: "mesh:waterWallMesh", tex: "waterWall", dis: "tex:dissolveWisps", life: 1, s1: 1, tileU: 2, panU: 1, sub: "fps", blend: "alpha", d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0.93, edge: 1, ce: "#ffffff", fout: 0 },
-      { name: "Water wall", mesh: "mesh:waterWallMesh", tex: "waterWall", dis: "tex:dissolveWisps", delay: 1, life: 4.6, s1: 1, tileU: 2, panU: 1.3, sub: "fps", blend: "alpha", d0: 0, d1: 1, dfrom: 0.88, dsoft: 0.03, dtail: 0.6, edge: 2, ce: "#ffffff", fout: 0 } ] },
+      { name: "Head of the wave", mesh: "mesh:waveHeadMesh", tex: "tex:foamBoil", msk: "tex:headShape", dst: "tex:perlin", dsU: 0.22, dsV: 0.18, dsY: -0.9, dsX: 0.5, life: 1, px: -800, s1: 1, yaw: -45, spin: 86, panX: 0.7, panY: -0.9, tileV: 1.4, blend: "alpha", fout: 0.15 },
+      { name: "Threads of gold", mesh: "mesh:waterWallMesh", tex: "tex:wallGold", dis: "tex:dissolveWisps", delay: 0.8, life: 4.5, s1: 1, tileU: 1.6, panX: 0.1, bright: 1.7, c0: "#ffc04a", c1: "#f0903a", d0: 0.25, d1: 0.95, dfrom: 0.75, dsoft: 0.5, dtail: 0, fin: 0.08, fout: 0.1 },
+      { name: "Foam, crest, growing", mesh: "mesh:wallCrestMesh", tex: "tex:foamStrip", dis: "tex:dissolveWisps", s1: 1, blend: "alpha", c0: "#eef8f4", c1: "#eef8f4", bright: 1.05, tileU: 2.4, panX: 0.12, life: 1, d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0.93, fout: 0 },
+      { name: "Foam, crest", mesh: "mesh:wallCrestMesh", tex: "tex:foamStrip", dis: "tex:dissolveWisps", s1: 1, blend: "alpha", c0: "#eef8f4", c1: "#eef8f4", bright: 1.05, tileU: 2.4, panX: 0.12, delay: 1, life: 4.6, d0: 0, d1: 1, dfrom: 0.88, dsoft: 0.03, dtail: 0.6, fout: 0 },
+      { name: "Foam, foot, growing", mesh: "mesh:wallFootMesh", tex: "tex:foamStrip", dis: "tex:dissolveWisps", s1: 1, blend: "alpha", c0: "#eef8f4", c1: "#eef8f4", bright: 1.05, tileU: 3, panX: 0.07, life: 1, d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0.93, fout: 0 },
+      { name: "Foam, foot", mesh: "mesh:wallFootMesh", tex: "tex:foamStrip", dis: "tex:dissolveWisps", s1: 1, blend: "alpha", c0: "#eef8f4", c1: "#eef8f4", bright: 1.05, tileU: 3, panX: 0.07, delay: 1, life: 4.6, d0: 0, d1: 1, dfrom: 0.88, dsoft: 0.03, dtail: 0.6, fout: 0 },
+      { name: "Water wall, growing", mesh: "mesh:waterWallMesh", tex: "tex:wallWater", tex2: "tex:waterLight", t2m: "add", t2b: 0.6, t2U: 1.6, t2V: 1, t2X: 0.06, dst: "tex:perlin", dsU: 0.05, dsV: 0.05, dsX: 0.06, dsY: 0.1, dsT: 2, dis: "tex:dissolveWisps", life: 1, s1: 1, tileU: 3, panX: 0.05, blend: "alpha", rim: true, rpow: 1.3, rhard: 0.85, rmin: 1, cr: "#f2fbf7", d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0.93, edge: 1, ce: "#ffffff", fout: 0 },
+      { name: "Water wall", mesh: "mesh:waterWallMesh", tex: "tex:wallWater", tex2: "tex:waterLight", t2m: "add", t2b: 0.6, t2U: 1.6, t2V: 1, t2X: 0.06, dst: "tex:perlin", dsU: 0.05, dsV: 0.05, dsX: 0.06, dsY: 0.1, dsT: 2, dis: "tex:dissolveWisps", delay: 1, life: 4.6, s1: 1, tileU: 3, panX: 0.05, blend: "alpha", rim: true, rpow: 1.3, rhard: 0.85, rmin: 1, cr: "#f2fbf7", d0: 0, d1: 1, dfrom: 0.88, dsoft: 0.03, dtail: 0.6, edge: 2, ce: "#ffffff", fout: 0 } ] },
     novapulse: { name: "Nova pulse", dur: 1.7, cam: { yaw: 0, pitch: -9, dist: 1150, tz: 170 }, layers: [
       { name: "Star", tex: "tex:thinStar", delay: 0.38, life: 0.62, size: 520, s0: 0.7, s1: 1, ease: "pop", pz: 215, vel: "cone", cone: 0, speed: 760, speedVar: 0, drag: 4, bright: 2.4, c0: "#ffd08a", c1: "#d8803a", fin: 0.05, fout: 0.08 },
       { name: "Small stars", tex: "tex:thinStar", delay: 0.68, count: 3, life: 0.32, lifeVar: 0.1, size: 260, sizeVar: 0.4, s0: 0.6, s1: 1, ease: "pop", pz: 350, shape: "sphere", radius: 110, bright: 2.6, c0: "#ffc46a", c1: "#ff9a4a", fin: 0.1, fout: 0.15 },
