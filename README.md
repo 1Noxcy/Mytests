@@ -4,7 +4,23 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 130** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 131** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v131 : les smokes de Harbor, Snake bite refait (23 décembre 2026)
+
+- **Deux nouveaux effets** étudiés image par image sur des clips de Harbor (Valorant) vus sur gamevfxdb.com (41 en tout) :
+  - `Water cove` (la sphère d'eau, Cove) : fils dorés, lames d'eau qui ferment le dôme, bouclier blanc et or, fissure, dôme d'eau au bord blanc, puis le dôme se déchire en longs rubans ;
+  - `Water tide` (le mur d'eau, High Tide) : un mur courbe avec une crête d'écume, des reflets, du sable et des fils dorés. Le clip ne montre ni la naissance ni la fin du mur : elles sont inventées.
+- **Snake bite** est refait avec la méthode de la v130 : couronnes plus fines et plus nombreuses, bonne chronologie, flaque au bord déchiré qui sèche par trous. La nouvelle version a gagné 3 votes sur 3 à l'aveugle contre la v130. Les dernières petites retouches (couleurs, bulles, hauteur des pointes) ont été faites après ce vote.
+- **Deux nouvelles options des calques mesh** (espace **Effect**, groupe **Look**) :
+  - `Rim hardness` : le bord d'une forme ronde devient un trait net, dessiné, au lieu d'un dégradé ;
+  - `Frames without blending` : montre une image du flipbook à la fois, pour des contours nets sur un mouvement rapide.
+- `X forward cm` et `Y right cm` vont maintenant de -1000 à 1000. Un flipbook qui tourne en boucle sur un mesh avec un `Tiling U`, un `Scroll U` ou le MatCap suit maintenant le temps de l'effet, comme le nœud `Time` du matériau exporté.
+- **Ajoutés** : 8 flipbooks, 4 textures et 3 meshes, tous modifiables par **Edit its graph**.
+- **Ce qui reste plus faible que les clips** : dans `Snake bite`, les éclaboussures sont plus découpées et moins transparentes que dans le clip ; dans `Water cove`, la fissure est plus régulière et les lames montent déjà trop haut au début ; dans `Water tide`, les fils dorés se ressemblent et le motif se répète. La lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 84 flipbooks, 107 textures, 76 meshes et 190 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal` ; les deux options ont leur test (`tests/look-check.js`).
+- **Pas encore testé dans Unreal**, surtout les matériaux avec `Rim hardness` et `Frames without blending`. L'exe Windows 1.42.0 est construit mais pas lancé ici.
 
 ## Nouveautés v130 : Nova pulse refait et jugé à l'aveugle (22 décembre 2026)
 
