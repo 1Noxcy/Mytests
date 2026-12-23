@@ -12,7 +12,7 @@ catch { ({ chromium } = require(require.resolve("playwright", { paths: [execSync
 const url = process.argv[2], shots = process.argv[3];
 // Nombres mesurés sur la v106 (DEFS compte aussi les nœuds mesh) : ils ne doivent pas baisser sans le vouloir.
 // Flipbook : 51 en v83, 47 depuis le retrait voulu de Fluid Sim et de ses 6 exemples (v101).
-const MIN = { flipbook: 84, texture: 107, mesh: 76, nodes: 190 };
+const MIN = { flipbook: 93, texture: 109, mesh: 82, nodes: 190 };
 
 const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });

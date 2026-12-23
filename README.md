@@ -4,7 +4,19 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 131** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 132** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v132 : Poison dome et Sky laser refaits (23 décembre 2026)
+
+- **Poison dome** est refait d'après le clip de Viper (Valorant), avec la méthode de la v130 : une éclaboussure dont les bras s'enroulent, un nuage plein de lumière, une étoile de gaz, un dôme bosselé qui naît d'un coup, puis des lignes sombres qui dessinent les pétales. Le dôme est plus haut, avec des côtés droits et un sommet rond. À la fin, chaque pétale rétrécit : cette disparition est inventée, le clip ne la montre pas.
+- **Sky laser** est refait d'après deux clips de Brimstone (Valorant) : un premier rayon, huit rayons qui s'écartent, un anneau holographique qui monte, des pointes de lumière au sol, un éclair blanc avec des éclats, une colonne à cœur blanc et barres orange, des flammes fines et des branches brûlées au pied, puis des rubans rouges et un dernier rayon qui s'éteint. Il dure maintenant 6,6 s au lieu de 5 s, comme dans le clip ; `Poison dome` dure 6 s.
+- Les deux nouvelles versions ont gagné **3 votes sur 3** à l'aveugle contre celles de la v131. De petites retouches (taille du nuage, largeur du cœur du laser, braises) ont été faites après ces votes.
+- **Ajoutés** : 9 flipbooks, 2 textures et 6 meshes, tous modifiables par **Edit its graph**. Les graphes `Toxic petals`, `Beam bars` et `Aiming beams` ont changé de dessin.
+- **Ce qui reste plus faible que les clips** : dans `Poison dome`, les cellules sont plus régulières et la coque moins transparente ; dans `Sky laser`, les branches brûlées sont plus lisses et les flammes du pied plus raides. Le laser n'éclaire pas le décor.
+- Le test d'export `tests/effect-check.js` regarde maintenant un effet toutes les 0,04 s au lieu de 24 fois en tout : il ratait les calques très courts.
+
+- Vérifié dans Chromium : 93 flipbooks, 109 textures, 82 meshes et 190 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.43.0 est construit mais pas lancé ici.
 
 ## Nouveautés v131 : les smokes de Harbor, Snake bite refait (23 décembre 2026)
 

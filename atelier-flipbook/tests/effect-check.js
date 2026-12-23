@@ -12,7 +12,7 @@ const { chromium } = require("playwright"), fs = require("fs");
     await p.evaluate(n => AF.effect.setEffect(AF.effect.fromReady(n)), n); await p.waitForFunction(() => !AF.effect.baking, null, { timeout: 60000 });
     const r = await p.evaluate(async () => {
       AF.effect.pause(0); const e = AF.app.P.effect, before = JSON.stringify(AF.app.P.nodes), seen = {}, src = [...AF.effect.cache].filter(([, c]) => !c.ok).map(([k]) => k);
-      for (let i = 0; i < 24; i++) e.layers.forEach(l => AF.effect.particles(l, i / 24 * e.dur, e.dur, e.loop, q => { seen[l.name] = 1; if (![q.x, q.y, q.z, q.sc, q.a].every(Number.isFinite)) src.push("NaN " + l.name); }));
+      for (let t = 0; t < e.dur; t += 0.04) e.layers.forEach(l => AF.effect.particles(l, t, e.dur, e.loop, q => { seen[l.name] = 1; if (![q.x, q.y, q.z, q.sc, q.a].every(Number.isFinite)) src.push("NaN " + l.name); }));
       const x = await AF.effect.buildExport(() => {}, 128), u = new Uint8Array(await x.blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
       return { dead: e.layers.filter(l => !seen[l.name]).map(l => l.name), src, name: x.name, n: x.files.length, d: btoa(s), same: before === JSON.stringify(AF.app.P.nodes) };
     });

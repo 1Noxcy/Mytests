@@ -1,4 +1,4 @@
-/* VFX All-in-One · presets-val.js (v128 to v131) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
+/* VFX All-in-One · presets-val.js (v128 to v132) — a few effects studied frame by frame from gameplay clips of Valorant listed on gamevfxdb.com, rebuilt from zero with the nodes of the tool.
  * Nothing comes from the game: no picture, no file, only what can be learned by looking (shapes, timing, colors). Added to AF.refEffects.
  * The look: flat painted colors in Translucent, clean borders, a rim on round shapes (Fresnel), a texture that follows the view inside a dome (MatCap). */
 (function () {
@@ -9,12 +9,35 @@
   const flip = (key, name, mode, more, fn) => { FP[key] = AF.presetGraph(key, Object.assign({ name, mode, cols: 8, rows: 4, cell: 256, fps: 16, quality: 2 }, more), fn); };
 
   /* ======== poison dome ======== */
-  // petals around a bright heart, seen from the front: goes on a dome with "Texture follows the view"
-  flip("toxicPetals", "Toxic petals (inside of a dome, loop)", "loop", {}, n => {
-    const w = n("warp", { strength: 0.045, wscale: 3, evolve: 1, seed: 4 }), pol = n("polar", {}, { uv: w }), sp = n("split", {}, { uv: pol }), y = n("mul", { in_b: 0.26 }, { a: [sp, "y"] }), uv = n("append", {}, { x: [sp, "x"], y });
-    const c = n("ax_cells", { kind: "edge", freq: 11, jit: 0.8, evolve: 1, seed: 7 }, { uv }), r = radial(n), near = remap(n, r, 0.4, 0.92, { curve: "in", o1: 0.45 }), petal = remap(n, add(n, n("gblur", { radius: 9 }, { x: c }), near), 0.15, 0.28), mist = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 3, warp: 0.8, evolve: 1, seed: 5 });
-    const shade = remap(n, r, 0.1, 0.85, { o0: 0.3, o1: 0.84, curve: "lin" }), veil = remap(n, mist, 0.52, 0.8, { o1: 0.16 }), heart = remap(n, r, 0.3, 0.9, { curve: "in", pow: 1.2 });
-    n("output", COLOR([[0, "#0c5443"], [0.18, "#1f7a50"], [0.32, "#2f6a26"], [0.55, "#4c8e1c"], [0.8, "#80d01c"], [1, "#a2f42c"]], { edge: 0 }), { value: max(n, add(n, mul(n, petal, shade), veil), heart), alpha: n("constant", { value: 1 }) });
+  // petals around a bright heart, seen from the front: goes on a dome with "Texture follows the view". The petals leave the heart and grow toward the border
+  // open: the first second, a full light that dark lines cut from the border to the heart
+  const PETALS = (phase, open) => "// cells around a center, stretched toward it ; they move out with the time\nfloat2 q = (UV - float2(0.5, 0.52)) / 0.5;\nfloat r = length(q) + 0.0001;\nfloat ph = " + phase + ";\nfloat2 p = float2(atan2(q.y, q.x) / 6.2832 * 9 + 9 + 0.12 * sin(r * 9 + 6.2832 * ph), log(r) * 1.25 + 8 - ph * 2);\nfloat2 c = floor(p);\nfloat a = 9;\nfloat b = 9;\nfloat d = 9;\nfor (int i = -2; i <= 2; i++) {\n  for (int j = -2; j <= 2; j++) {\n    float2 g = c + float2(i, j);\n    float kx = fmod(floor(frac(g.x / 9.0) * 9 + 0.5), 9);\n    float ky = fmod(floor(frac(g.y / 2.0) * 2 + 0.5), 2);\n    float r1 = frac(sin(kx * 127.1 + ky * 311.7 + 4.7) * 43758.5453);\n    float r2 = frac(sin(kx * 269.5 + ky * 183.3 + 1.3) * 43758.5453);\n    float2 o = float2(0.1 + 0.8 * r1, 0.02 + 0.96 * r2);\n    float l = length(g + o - p);\n    if (l < a) { d = b; b = a; a = l; }\n    else if (l < b) { d = b; b = l; }\n    else if (l < d) { d = l; }\n  }\n}\nfloat open = " + open + ";\nfloat w = (0.03 + 0.13 * smoothstep(0.3, 1.1, r)) * open;\nfloat e0 = b - a;\nfloat e1 = (d - a) * 0.55;\nfloat e = -log(exp(-e0 * 9) + exp(-e1 * 9)) / 9 + 0.05 + 0.1 * (A - 0.5);\nfloat soft = 0.045 + 0.1 * smoothstep(0.5, 0.2, r);\nfloat petal = lerp(1, smoothstep(w, w + soft, e), saturate(open * 4) * smoothstep(0.24, 0.4, r + 0.1 * (A - 0.5)));\nfloat inner = smoothstep(w, w + 0.5, e);\nfloat light = lerp(1, 0.36, smoothstep(0.12, 0.8, r)) - 0.1 * (1 - inner) * smoothstep(0.35, 0.7, r);\nfloat mist = 0.2 * smoothstep(0.5, 0.75, A) * smoothstep(0.4, 0.9, r);\nfloat gap = 0.05 + mist + 0.18 * smoothstep(0.5, 0.25, r);\nfloat full = lerp(1, 0.28, smoothstep(0.2, 1.05, r));\nreturn saturate(lerp(full, lerp(gap, light, petal), saturate(open * 1.5)));";
+  const petals = (phase, open, close) => n => {
+    const nz = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 2, warp: 0.8, evolve: open === "1" ? 1 : 0.2, seed: 5 });
+    n("output", COLOR([[0, "#0f5844"], [0.16, "#167253"], [0.28, "#1f8a5e"], [0.38, "#357f3a"], [0.58, "#4c9c1e"], [0.8, "#66cc14"], [1, "#90f41e"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: PETALS(phase, open) }, { a: nz }), alpha: close ? n("cc_code", { ret: "1", code: PETALS(phase, open).replace(/float light =[\s\S]*$/, "// the petals shrink one by one, from the border to the heart\ne = max(e, 1.2 * smoothstep(0.42, 0.2, r) * (1 - smoothstep(0.25, 0.75, Time)));\nfloat lim = lerp(-0.1, 1, pow(Time, 1.2)) * lerp(0.75, 1.25, smoothstep(0.1, 1, r)) + 0.5 * (A - 0.5) * Time;\nreturn smoothstep(lim, lim + 0.06, e) * (1 - smoothstep(0.85, 1, Time));") }, { a: nz }) : n("constant", { value: 1 }) });
+  };
+  flip("toxicPetals", "Toxic petals (inside of a dome, loop)", "loop", { cell: 384, fps: 8 }, petals("Time", "1"));
+  flip("toxicOpen", "Toxic petals opening (light, then dark lines)", "oneshot", { cell: 384, fps: 35 }, petals("0.3 + 0.225 * Time", "smoothstep(lerp(1.25, -0.5, pow(Time, 0.6)), lerp(1.75, 0.2, pow(Time, 0.6)), r)"));
+  flip("toxicClose", "Toxic petals closing (each petal shrinks)", "oneshot", { cell: 384, fps: 58 }, petals("0.275 + 0.1375 * Time", "1", true));
+  // the first drop: a flat splash seen from above, its arms curl and come off
+  flip("toxicSplat", "Toxic splash (arms that curl, from above)", "oneshot", { fps: 60 }, n => {
+    const w = n("warp", { strength: 0.03, wscale: 5, evolve: 0.5, seed: 4 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 2, warp: 0.7, evolve: 0.6, seed: 9 });
+    const d = n("cc_code", { ret: "1", code: "// 6 arms, thick lines along a hook. Then the middle of each arm is eaten: the tips stay\nfloat2 p = UV - 0.5;\nfloat grow = 1 - pow(1 - Time, 2.6);\nfloat o = 0;\nfor (int i = 0; i < 6; i++) {\n  float r1 = frac(sin(i * 12.99 + 2.3) * 43758.5453);\n  float r2 = frac(r1 * 57.3);\n  float an = (i + 0.5 * r1) / 6.0 * 6.2832;\n  float side = r2 > 0.5 ? 1 : -1;\n  float2 last = float2(0, 0);\n  for (int k = 1; k < 11; k++) {\n    float s = k / 10.0;\n    float bend = an + side * s * s * s * (0.9 + 1.3 * r2) * grow;\n    float2 c = float2(cos(bend), sin(bend)) * s * (0.32 + 0.12 * r1) * grow;\n    float2 v = c - last;\n    float h = saturate(dot(p - last, v) / max(dot(v, v), 0.000001));\n    float z = s - 0.1 + 0.1 * h;\n    float th = lerp(0.085, 0.02 + 0.055 * sin(z * 3.0), saturate(z * 4)) * saturate(Time * 9 + 0.35);\n    float eat = smoothstep(0.35, 1, Time) * (0.3 + 1.6 * exp(-pow((z - 0.42) / 0.17, 2)));\n    th *= 1 - saturate(eat);\n    o = max(o, 1 - length(p - last - v * h) / max(th, 0.0005));\n    last = c;\n  }\n}\nreturn o;" }, { uv: w });
+    n("output", COLOR([[0, "#1c9a74"], [0.3, "#2fc46a"], [0.6, "#58ea36"], [1, "#a4ff34"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(1.15 - length(UV - 0.5) * 1.5 - 0.75 * Time + (A - 0.5) * 0.7);" }, { a: nz }), alpha: n("cc_code", { ret: "1", code: "return smoothstep(0, lerp(0.12, 0.7, Time), A - smoothstep(0.4, 1, Time) * B * 0.9) * (1 - smoothstep(0.85, 1, Time));" }, { a: d, b: nz }) });
+  });
+  // the gas before the dome: a cloud of round lobes full of light, rings of gas at its border
+  flip("toxicCloud", "Toxic cloud (lobes full of light)", "oneshot", { fps: 53 }, n => {
+    const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0.9, seed: 12 }), nz = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 4, warp: 1, evolve: 0.7, seed: 3 });
+    const d = n("cc_code", { ret: "1", code: "// lobes that leave the middle one after the other. Result: distance inside the nearest lobe\nfloat2 p = UV - float2(0.5, 0.44);\nfloat o = 1 - length(p) / lerp(0.07, 0.17, pow(Time, 0.6));\nfor (int i = 0; i < 10; i++) {\n  float r = frac(sin(i * 12.99 + 5.1) * 43758.5453);\n  float r2 = frac(r * 91.7);\n  float an = i * 2.4 + r;\n  float t = saturate(Time * 1.25 - 0.25 * r2);\n  float gr = 1 - pow(1 - t, 2.2);\n  float2 c = float2(cos(an) * 0.85, 0.7 * sin(an) + 0.28) * (0.14 + 0.2 * r) * gr;\n  float s = (0.075 + 0.075 * r2) * (0.35 + 0.65 * gr);\n  o = max(o, 1 - length(p - c) / s);\n}\nreturn o;" }, { uv: w });
+    const v = n("cc_code", { ret: "1", code: "float2 p = UV - float2(0.5, 0.42);\nfloat core = exp(-dot(p, p) * 26);\nreturn saturate(0.28 + 0.75 * core + 0.25 * saturate(A) + (B - 0.5) * 0.5 - 0.25 * smoothstep(0.5, 1, Time) * (1 - core));" }, { a: d, b: nz });
+    const a = n("cc_code", { ret: "1", code: "// the lobes at the border empty themselves: only a ring stays, then nothing\nfloat2 p = UV - float2(0.5, 0.42);\nfloat core = exp(-dot(p, p) * 40);\nfloat cut = A - 0.55 * smoothstep(0.3, 1, Time) * smoothstep(0.42, 0.66, B) * (1 - core);\nfloat body = smoothstep(0, lerp(0.1, 0.35, Time), cut);\nfloat an = atan2(p.y, p.x);\nfloat r = length(p);\nfloat fil = 0;\nfor (int i = 0; i < 5; i++) {\n  float r1 = frac(sin(i * 12.99 + 2.2) * 43758.5453);\n  float c = (i + 0.7 * r1) * 1.2566 + 0.5 * sin(r * 22 + i * 2.0) * r * 3;\n  float x = abs(frac((an - c) / 6.2832 + 0.5) - 0.5) * 6.2832 * r;\n  fil = max(fil, smoothstep(0.007 * (1 - r / 0.42), 0, x) * step(r, 0.24 + 0.16 * r1));\n}\nfil *= smoothstep(0.6, 0.72, Time);\nfloat empty = smoothstep(0.35, 1, Time) * smoothstep(0.1, 0.7, A + (B - 0.5) * 0.8) * (1 - core);\nreturn max(fil, body * (1 - 0.85 * empty) * lerp(1, 0.6, smoothstep(0.4, 1, Time) * (1 - core)));" }, { a: d, b: nz });
+    n("output", COLOR([[0, "#3ccc5a"], [0.35, "#7cf03c"], [0.65, "#a4f830"], [1, "#dcff60"]], { edge: 0 }), { value: v, alpha: a });
+  });
+  // the shock just before the dome: thin hooks, then wide bent sheets of gas that join
+  flip("toxicBurst", "Toxic burst (hooks, then wide torn sheets)", "oneshot", { cols: 4, rows: 2, fps: 50, cell: 512 }, n => {
+    const w = n("warp", { strength: 0.035, wscale: 4, evolve: 0.3, seed: 6 });
+    const d = n("cc_code", { ret: "1", code: "// 6 wide sheets and 5 thin hooks around a body, all bent to one side\nfloat2 p = UV - float2(0.5, 0.42);\nfloat r = length(p);\nfloat an = atan2(p.y, p.x);\nfloat body = lerp(0.02, 0.33, pow(Time, 1.1));\nfloat lim = body * (1 + 0.12 * sin(an * 2 + 1));\nfloat o = lim - r;\nfor (int i = 0; i < 11; i++) {\n  float r1 = frac(sin(i * 12.99 + 8.2) * 43758.5453);\n  float r2 = frac(r1 * 57.3);\n  float big = i < 6 ? 1 : 0;\n  float c = big > 0.5 ? (i + 0.7 * r1) / 6.0 * 6.2832 : (i - 6 + r1) / 5.0 * 6.2832;\n  float bend = (r2 > 0.45 ? 1 : -1) * (1.2 + 2.6 * r1) * r;\n  float x = abs(frac((an - c - bend) / 6.2832 + 0.5) - 0.5) * 6.2832 * r;\n  float len = big > 0.5 ? lerp(0.05, 0.37 + 0.12 * r2, pow(Time, 0.8)) : lerp(0.16, 0.4, r2) * lerp(0.8, 1, Time);\n  float u = saturate(r / len);\n  float th = big > 0.5 ? lerp(0.02, 0.135, Time) * pow(1 - u, 1.15) * (1 + 0.9 * u) : 0.02 * (1 - u);\n  o = max(o, min(th - x, len - r));\n}\nreturn o;" }, { uv: w });
+    n("output", COLOR([[0, "#38c464"], [0.4, "#62e048"], [0.75, "#a8fc2c"], [1, "#e0ff50"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return saturate(1.05 - length(UV - float2(0.5, 0.42)) * 2.3);" }), alpha: remap(n, d, 0, 0.007) });
   });
   // one painted puff: round lobes, a clean border, lighter in the middle
   tex("toonPuff", "Toon puff (painted cloud, one particle)", n => {
@@ -23,14 +46,17 @@
   });
   // thin veils that slide on a dome (tiles in U)
   tex("domeVeils", "Veils on a dome (tiles in U)", n => {
-    const nz = n("ax_wnoise", { kind: "ridged", freq: 2, oct: 3, warp: 0.9, evolve: 0, seed: 14 }); n("output", MASK({ edge: 0 }), { value: remap(n, nz, 0.45, 0.72) });
+    const nz = n("ax_wnoise", { kind: "ridged", freq: 2, oct: 3, warp: 0.9, evolve: 0, seed: 14 }); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, nz, 0.35, 0.9), n("cc_code", { ret: "1", code: "return smoothstep(1, 0.72, UV.y);" })) });
   });
   // the stain of smoke that comes out under a dome
   tex("smokeSkirt", "Smoke skirt (around the base of a dome)", n => {
     const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0, seed: 11 }), w2 = n("warp", { strength: 0.015, wscale: 9, evolve: 0, seed: 2 }, { uv: w }), r = n("gradient", { kind: "radial" }, { uv: w2 });
     n("output", MASK({ edge: 0 }), { value: remap(n, r, 0.1, 0.2) });
   });
-  mesh("smokeDome", "Smoke dome (soft bumps, open at the bottom)", n => n("mnoise", { amount: 2.5, scale: 45, oct: 1, seed: 3 }, { mesh: n("msphere", { r: 100, seg: 96, rings: 40, cut: 0 }) }));
+  // a ball cut a little under its middle: straight sides at the bottom, a full round top
+  const gasDome = (n, amount, scale, seed) => move(n, n("mnoise", { amount, scale, oct: 1, seed }, { mesh: n("msphere", { r: 100, seg: 96, rings: 48, cut: -19 }) }), { uz: 32.5 });
+  mesh("smokeDome", "Smoke dome (straight sides, round top)", n => gasDome(n, 2, 60, 5));
+  mesh("smokeBlob", "Smoke dome, birth (big soft lumps)", n => gasDome(n, 9, 62, 9));
 
   /* ======== snake bite: a pool of acid ======== */
   // eat > 0: holes open everywhere until nothing is left (same first frame as the loop)
@@ -153,11 +179,40 @@
 
   /* ======== orbital strike ======== */
   // three flat tones, vertical bars that jump: goes on a cylinder (tiles in U)
-  flip("beamBars", "Beam bars (flat vertical bars, loop)", "loop", { cols: 4, rows: 4, cell: 256, fps: 24, seam: "wrap" }, n => {
-    const a = n("cc_code", { ret: "1", code: "// each bar changes its tone 8 times per loop\nfloat t = floor(frac(Time) * 8);\nfloat s = 0;\nfloat x = UV.x * 34;\nfloat i = floor(x);\nfloat f = frac(x);\nfloat r = frac(sin(fmod(i, 34) * 12.9898 + t * 4.137) * 43758.5453);\nfloat w = 0.25 + 0.75 * frac(r * 7.31);\nfloat bar = step(abs(f - 0.5), w * 0.5);\nif (r > 0.8) s = 1;\nelse if (r > 0.45) s = 0.4;\nreturn s * bar;" });
-    n("output", COLOR([[0, "#a42410"], [0.6, "#a42410"], [0.8, "#ffc23e"], [1, "#ffdc5c"]], { edge: 0 }), { value: a, alpha: remap(n, a, 0.05, 0.3) });
+  flip("beamBars", "Beam bars (flat vertical bars, loop)", "loop", { cols: 4, rows: 4, cell: 256, fps: 12, seam: "wrap" }, n => {
+    // each bar opens, slides a little, closes, and comes back somewhere else at the same loop
+    const c = n("cc_code", { ret: "1", code: "// 14 flat bars around the column. Result: 0 = nothing, under 0.5 = dark bar, over 0.5 = yellow bar\nfloat o = 0;\nfor (int i = 0; i < 14; i++) {\n  float r = frac(sin(i * 12.99 + 4.1) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float r3 = frac(r2 * 91.7);\n  float t = frac(Time + r3);\n  float w = (0.004 + 0.02 * r2 * r2) * smoothstep(0, 0.12, t) * smoothstep(1, 0.8, t);\n  float x = abs(frac(UV.x - (i + r) / 14.0 - 0.04 * t * (r > 0.5 ? 1 : -1) + 0.5) - 0.5);\n  float yellow = r3 > 0.72 ? 1 : 0;\n  w *= 1 + yellow * 0.3;\n  if (x < w) o = yellow > 0.5 ? 0.9 : 0.3 + 0.1 * r2;\n}\nreturn o;" });
+    n("output", COLOR([[0, "#b83410"], [0.45, "#c4400f"], [0.55, "#ffbc5a"], [1, "#ffcc74"]], { edge: 0 }), { value: c, alpha: n("cc_code", { ret: "1", code: "return step(0.1, A);" }, { a: c }) });
   });
-  // heat seen through the column: goes on a cylinder with "Texture follows the view", hot in the middle of the screen
+  // the whole beam seen from the side, painted for MatCap: only the place across the column counts, so it is the same from every side
+  const BEAM = "// x: -1 and 1 on the borders. White heart, yellow glow, pale column, orange outside\nfloat heart = 0.09 + 0.02 * sin(6.2832 * Time) + 0.015 * sin(6.2832 * Time * 3 + 1);\nfloat ax = abs(x);\nfloat v = 0.2 - 0.08 * smoothstep(0.65, 1, ax);\nv = lerp(v, 0.52 - 0.13 * smoothstep(0.25, 0.54, ax), smoothstep(0.545, 0.535, ax));\nv = max(v, 0.78 * smoothstep(0.36, 0.17, ax));\nv = max(v, smoothstep(heart + 0.17, heart, ax));\nfor (int i = 0; i < 12; i++) {\n  float r = frac(sin(i * 12.99 + 7.7) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float t = frac(Time * (r2 > 0.5 ? 2 : 1) + r2);\n  float c = (r * 2 - 1) * 0.85 + 0.1 * (t - 0.5);\n  float w = (0.004 + 0.022 * r2 * r2) * smoothstep(0, 0.2, t) * smoothstep(1, 0.7, t);\n  float m = smoothstep(w + 0.004, w, abs(x - c));\n  v = lerp(v, r2 > 0.8 ? 0.78 : 0.17, m * step(0.001, w));\n}\n";
+  const BEAMC = [[0, "#7a0c08"], [0.1, "#bc3410"], [0.2, "#d4481a"], [0.4, "#e8743a"], [0.52, "#f29a54"], [0.78, "#ffdc84"], [1, "#fffcec"]];
+  flip("laserColumn", "Laser column (seen from the side, for MatCap, loop)", "loop", { cols: 4, rows: 4, cell: 256, fps: 12 }, n => n("output", COLOR(BEAMC, { edge: 0 }), { value: n("cc_code", { ret: "1", code: "float x = UV.x * 2 - 1;\n" + BEAM + "return v;" }), alpha: n("constant", { value: 1 }) }));
+  flip("laserEnd", "Laser column, end (the outside in red stripes)", "oneshot", { cols: 4, rows: 4, cell: 512, fps: 30 }, n => {
+    const v = n("cc_code", { ret: "1", code: "float x = UV.x * 2 - 1;\n" + BEAM + "return lerp(v, 0.03 + 0.05 * step(0.8, ax), smoothstep(0, 0.25, Time) * max(step(0.54, ax), step(0.42, Time)));" });
+    const a = n("cc_code", { ret: "1", code: "// the outside is cut in ribbons of every width, the pale column closes on the last beam\nfloat x = UV.x * 2 - 1;\nfloat ax = abs(x);\nfloat o = 0;\nfor (int i = 0; i < 11; i++) {\n  float r = frac(sin(i * 12.99 + 2.9) * 43758.5453);\n  float c = (i + 0.25 + 0.5 * r) / 11.0 * 2 - 1;\n  float w = lerp(0.12, 0.012 + 0.032 * r * r, smoothstep(0.05, 0.5, Time)) * (1 - smoothstep(0.85, 1, Time));\n  o = max(o, step(abs(x - c), w));\n}\nfloat mid = lerp(0.54, 0.33, smoothstep(0.1, 0.4, Time));\nfloat inside = step(ax, mid) * step(Time, 0.42);\nreturn max(inside, o * step(Time < 0.42 ? mid : 0, ax));" });
+    n("output", COLOR(BEAMC, { edge: 0 }), { value: v, alpha: a });
+  });
+  // the foot of the beam: tongues of light with thin tips, and burnt branches in front
+  flip("laserFoot", "Foot of the laser (tongues, burnt branches, loop)", "loop", { cols: 4, rows: 4, cell: 384, fps: 16, seam: "wrap" }, n => {
+    const nz = n("ax_wnoise", { kind: "ridged", freq: 5, oct: 1, warp: 0.5, evolve: 1, seed: 5 });
+    const f = n("cc_code", { ret: "1", code: "// tongues of every height, they rise and close\nfloat o = 0;\nfor (int i = 0; i < 26; i++) {\n  float r = frac(sin(i * 12.99 + 1.3) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float t = frac(Time * (r > 0.5 ? 2 : 1) + r2);\n  float lift = 0.12 * t;\n  float h = (0.18 + 0.75 * r2 * r2) * smoothstep(0, 0.35, t);\n  float y = (UV.y - lift * r2) / max(h, 0.01);\n  float x = frac(UV.x - (i + r) / 26.0 - 0.09 * (r - 0.5) * y + 0.5) - 0.5;\n  float w = (0.007 + 0.02 * r) * (1 - smoothstep(0.55, 1, t)) * pow(saturate(1 - y), 0.8) * smoothstep(-0.02, 0.25 * t, y + 0.02);\n  o = max(o, saturate((w - abs(x)) / 0.012));\n}\nreturn o;" });
+    const b = n("cc_code", { ret: "1", code: "// 3 burnt bushes: branches that leave the same foot and wave. Result: distance to the nearest branch\nfloat o = 0;\nfor (int i = 0; i < 12; i++) {\n  float c = floor(i / 4.0);\n  float r = frac(sin(i * 12.99 + 3.7) * 43758.5453);\n  float r2 = frac(r * 57.3);\n  float h = 0.08 + 0.24 * r2 * r2;\n  float y = UV.y / h;\n  float cx = (c + 0.3 + 0.25 * frac(c * 0.61)) / 3.0;\n  float lean = (fmod(i, 4) - 1.5) * 0.034;\n  float x = frac(UV.x - cx - lean * (0.4 + sin(saturate(y) * 2.6)) - 0.012 * sin(UV.y * 26 + i * 2 + 6.2832 * Time) + (A - 0.5) * 0.02 + 0.5) - 0.5;\n  float w = 0.016 * pow(saturate(1 - y), 0.6) * (0.75 + 0.25 * sin(6.2832 * Time + i));\n  o = max(o, step(y, 1) * saturate(1 + (w - abs(x)) / 0.009));\n}\nreturn o;" }, { a: nz });
+    n("output", COLOR([[0, "#3a0604"], [0.12, "#6a1008"], [0.3, "#f07a1e"], [0.6, "#ffd23c"], [1, "#fffbd8"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "float light = 0.34 + 0.75 * A * smoothstep(1, 0.1, UV.y);\nfloat v = lerp(light, 0.8, smoothstep(0.1, 0.5, B));\nreturn lerp(v, 0.06, smoothstep(0.93, 0.99, B));" }, { a: f, b }), alpha: n("cc_code", { ret: "1", code: "return max(smoothstep(0.02, 0.2, A), smoothstep(0.1, 0.6, B));" }, { a: f, b }) });
+  });
+  tex("footHeat", "Heat at the foot of a beam (fades upward)", n => n("output", COLOR([[0, "#d8381a"], [0.22, "#e2441a"], [0.5, "#f58a2e"], [0.75, "#ffc85a"], [1, "#fff2b8"]], { edge: 0 }), { value: n("cc_code", { ret: "1", code: "return pow(saturate(1 - UV.y), 1.6);" }), alpha: n("cc_code", { ret: "1", code: "return saturate(1.5 * pow(saturate(1 - UV.y * 1.02), 1.5));" }) }));
+  // the hologram of the aim: a short band with squares
+  tex("holoBand", "Hologram band (broken lines, tiles in U)", n => n("output", MASK({ edge: 0 }), { value: n("cc_code", { ret: "1", code: "float a = step(abs(UV.y - 0.5), 0.5) * 0.35;\nfloat edge = step(0.42, abs(UV.y - 0.5));\nfloat c = floor(UV.x * 24);\nfloat r = frac(sin(c * 12.99) * 43758.5453);\nfloat q = step(0.55, r) * step(abs(UV.y - 0.3 - 0.4 * frac(r * 9.7)), 0.16);\nreturn saturate(a + edge + q * 0.6);" }) }));
+  mesh("holoRing", "Hologram ring (short band)", n => cyl(n, 60, 60, 26, { seg: 48, hseg: 1 }));
+  mesh("lastBeam", "Last beam (thin cylinder, very high)", n => cyl(n, 33, 33, 4000, { seg: 40, hseg: 1 }));
+  mesh("laserFootMesh", "Foot of the laser (short cylinder)", n => cyl(n, 100, 100, 150, { seg: 72, hseg: 4 }));
+  mesh("laserShard", "Shard of ground (angular)", n => n("mdebchunk", { style: "stone", size: 40, sdetail: 1, cuts: 6, depth: 0.75, rough: 0, seed: 4 }));
+  // the very first frames: spikes of light that leave the ground
+  flip("laserHit", "Laser impact (spikes from the ground)", "oneshot", { cols: 4, rows: 2, cell: 384, fps: 70 }, n => {
+    const d = n("cc_code", { ret: "1", code: "// 13 spikes of light from one foot\nfloat2 p = float2(UV.x - 0.5, UV.y);\nfloat o = 0;\nfor (int i = 0; i < 13; i++) {\n  float r = frac(sin(i * 12.99 + 6.1) * 43758.5453);\n  float a = ((i + 0.6 * r) / 13.0 - 0.52) * 2.9;\n  float2 dir = float2(sin(a), cos(a));\n  float len = (0.2 + 0.7 * r * r) * lerp(0.45, 1, Time) * lerp(1, 0.5, abs(a) / 1.6);\n  float u = dot(p, dir) / len;\n  float x = abs(p.x * dir.y - p.y * dir.x);\n  o = max(o, step(0, u) * ((0.03 + 0.05 * Time) * (1 - u) - x) / 0.02);\n}\nreturn saturate(max(o, (0.1 + 0.16 * Time - length(p * float2(0.7, 1.4))) / 0.03));" });
+    n("output", COLOR([[0, "#ff5a48"], [0.4, "#ffb0a0"], [1, "#fffaf0"]], { edge: 0 }), { value: d, alpha: remap(n, d, 0, 0.25) });
+  });
+  mesh("aimLine", "One aiming beam", n => cyl(n, 2.2, 2.2, 1600, { seg: 8, hseg: 1 }));
   tex("columnHeat", "Column heat (hot middle, for MatCap)", n => {
     const g = n("gradient", { kind: "linear", rot: 90 }), m = remap(n, g, 0, 1, { curve: "bump", pow: 1.2 }); n("output", COLOR([[0, "#a82a14"], [0.35, "#d84e1c"], [0.7, "#f8923a"], [1, "#ffc864"]], { edge: 0 }), { value: m, alpha: n("constant", { value: 1 }) });
   });
@@ -170,7 +225,7 @@
   mesh("beamHeart", "Heart of a beam (thin cylinder, 1000 cm)", n => cyl(n, 34, 34, 1000, { seg: 32, hseg: 2 }));
   mesh("footRing", "Foot of a beam (short cylinder)", n => cyl(n, 100, 104, 90, { seg: 72, hseg: 4 }));
   // seven thin beams standing on a circle: they open before the strike
-  mesh("aimBeams", "Aiming beams (seven, on a circle)", n => { const b = cyl(n, 1.6, 1.6, 700, { seg: 8, hseg: 1 }); const P = [0, 1, 2, 3, 4, 5, 6].map(i => { const a = i * Math.PI * 2 / 7; return move(n, b, { ux: 100 * Math.cos(a), uy: 100 * Math.sin(a) }); }); return merge(n, merge(n, P[0], P[1], P[2], P[3]), P[4], P[5], P[6]); });
+  mesh("aimBeams", "Aiming beams (eight, on a circle)", n => { const b = cyl(n, 1.5, 1.5, 4000, { seg: 8, hseg: 1 }), P = [0.1, 0.9, 1.35, 2.35, 3.3, 3.75, 4.8, 5.4].map(a => move(n, b, { ux: 100 * Math.cos(a), uy: 100 * Math.sin(a) })); return merge(n, merge(n, P[0], P[1], P[2], P[3]), merge(n, P[4], P[5], P[6], P[7])); });
 
 
   /* ======== water smokes (v131): a dome and a wall of painted water ======== */
@@ -243,14 +298,21 @@
   });
 
   Object.assign(AF.refEffects, {
-    poisondome: { name: "Poison dome", dur: 5, cam: { yaw: 0, pitch: -9, dist: 1050, tz: 130 }, layers: [
-      { name: "First light", tex: "tex:softGlow", delay: 0.06, life: 1.3, size: 760, s0: 0.6, s1: 1.15, pz: 100, bright: 1.7, c0: "#b8ff3a", c1: "#5ad020", fin: 0.15, fout: 0.7 },
-      { name: "Motes", tex: "tex:softGlow", spawn: "rate", delay: 0.4, emit: 3.6, rate: 16, life: 1.3, lifeVar: 0.4, size: 9, sizeVar: 0.5, s1: 0.3, ease: "lin", pz: 110, shape: "sphere", radius: 290, vel: "cone", cone: 60, speed: 50, turb: 26, bright: 6, c0: "#d0ff4a", c1: "#5ae03a", fin: 0.2, fout: 0.4 },
-      { name: "Veils outside", mesh: "mesh:smokeDome", tex: "tex:domeVeils", delay: 0.44, life: 4.4, mscale: 3.13, s0: 0.25, s1: 1, ease: "pop", blend: "alpha", tileU: 2, panU: 1, face1: true, rim: true, rpow: 1.6, rmin: 0, cr: "#148a6c", c0: "#1a9a70", c1: "#1a9a70", fin: 0.05, fout: 0.08 },
-      { name: "Dome", mesh: "mesh:smokeDome", tex: "toxicPetals", dis: "tex:dissolveWisps", delay: 0.42, life: 4.5, mscale: 3, s0: 0.25, s1: 1, ease: "pop", blend: "alpha", sub: "fps", cap: true, face1: true, rim: true, rpow: 3.2, rmin: 1, cr: "#22b48c", d0: 0, d1: 1, dfrom: 0.9, dsoft: 0.12, dtail: 0, dtu: 3, dtv: 0.7, fout: 0 },
-      { name: "Puffs", tex: "tex:toonPuff", count: 14, life: 0.66, lifeVar: 0.15, size: 210, sizeVar: 0.4, s0: 0.25, s1: 1.5, pz: 70, shape: "sphere", radius: 45, vel: "radial", speed: 380, speedVar: 0.5, drag: 3, rotRand: true, spin: 40, blend: "alpha", bright: 1.2, c0: "#a8f02a", c1: "#2fae5a", fout: 0.35 },
-      { name: "Skirt on the ground", tex: "tex:smokeSkirt", delay: 0.46, life: 4.4, size: 790, s0: 0.25, s1: 1, ease: "pop", pz: 2, align: "ground", blend: "alpha", c0: "#0e6a54", c1: "#0e6a54", alpha: 0.92, fout: 0.12 },
-      { name: "Light on the ground", tex: "tex:softGlow", delay: 0.05, life: 4.8, size: 800, pz: 1, align: "ground", bright: 0.5, c0: "#7ae02a", c1: "#3ab040", fin: 0.08, fout: 0.15 } ] },
+    poisondome: { name: "Poison dome", dur: 6, cam: { yaw: 0, pitch: -9, dist: 1050, tz: 130 }, layers: [
+      { name: "Motes", tex: "tex:softGlow", spawn: "rate", delay: 1.7, emit: 3, rate: 16, life: 1.3, lifeVar: 0.4, size: 11, sizeVar: 0.5, s1: 0.3, ease: "lin", pz: 110, shape: "sphere", radius: 300, vel: "cone", cone: 60, speed: 50, turb: 26, bright: 6, c0: "#d0ff4a", c1: "#5ae03a", fin: 0.2, fout: 0.4 },
+      { name: "Burst", tex: "toxicBurst", delay: 1.03, life: 0.175, size: 800, s0: 1.1, s1: 1.22, ease: "lin", pz: 185, blend: "alpha", bright: 1.15, fout: 0 },
+      { name: "Light of the dome", tex: "tex:softGlow", delay: 1.16, life: 0.8, size: 640, s0: 1, s1: 1, pz: 120, bright: 0.45, c0: "#c8ff3a", c1: "#8af020", fin: 0.03, fout: 0.8 },
+      { name: "Veils outside", mesh: "mesh:smokeDome", tex: "tex:domeVeils", delay: 1.24, life: 4, mscale: 3.04, s0: 0.96, s1: 1, ease: "pop", blend: "alpha", alpha: 0.6, tileU: 2, panU: 1, face1: true, rim: true, rpow: 1.6, rmin: 0, cr: "#1f9c76", c0: "#1a9a70", c1: "#1a9a70", fin: 0.1, fout: 0.08 },
+      { name: "Dome, birth", mesh: "mesh:smokeBlob", tex: "toxicOpen", delay: 1.2, life: 0.75, mscale: 3.03, s0: 0.86, s1: 1, ease: "pop", blend: "alpha", cap: true, face1: true, rim: true, rpow: 2.4, rmin: 1, cr: "#38c884", fout: 0.65 },
+      { name: "Dome, opening", mesh: "mesh:smokeDome", tex: "toxicOpen", delay: 1.2, life: 0.92, mscale: 3, s0: 0.86, s1: 1, ease: "pop", blend: "alpha", cap: true, face1: true, rim: true, rpow: 2.3, rmin: 1, cr: "#26b483", fout: 0 },
+      { name: "Dome", mesh: "mesh:smokeDome", tex: "toxicPetals", delay: 2.1, life: 3, mscale: 3, s0: 1, s1: 1, blend: "alpha", sub: "fps", cap: true, face1: true, rim: true, rpow: 2.3, rmin: 1, cr: "#26b483", fout: 0 },
+      { name: "Dome, closing", mesh: "mesh:smokeDome", tex: "toxicClose", delay: 5.1, life: 0.55, mscale: 3, s0: 1, s1: 1.04, blend: "alpha", cap: true, face1: true, rim: true, rpow: 2.3, rmin: 1, cr: "#26b483", fout: 0 },
+      { name: "Cloud", tex: "toxicCloud", delay: 0.52, life: 0.66, size: 740, s0: 0.75, s1: 1, pz: 150, blend: "alpha", bright: 1, fin: 0.05, fout: 0.05 },
+      { name: "First light", tex: "tex:softGlow", delay: 0.47, life: 0.72, size: 780, s0: 0.3, s1: 1, pz: 100, bright: 1.1, c0: "#d0ff40", c1: "#a8f030", fin: 0.12, fout: 0.05 },
+      { name: "Drop, standing", tex: "acidCrownB", delay: 0.1, life: 0.55, count: 3, size: 135, sizeVar: 0.4, s0: 0.7, s1: 1.1, pz: -6, shape: "disc", radius: 35, bottom: true, blend: "alpha", bright: 1.2, fout: 0.1 },
+      { name: "Drop, on the ground", tex: "toxicSplat", life: 0.46, size: 420, s0: 0.75, s1: 1.05, pz: 3, align: "ground", blend: "alpha", fout: 0 },
+      { name: "Skirt on the ground", tex: "tex:smokeSkirt", delay: 1.26, life: 4.2, size: 790, s0: 0.8, s1: 1, ease: "pop", pz: 2, align: "ground", blend: "alpha", c0: "#177458", c1: "#177458", alpha: 0.92, fin: 0.03, fout: 0.12 },
+      { name: "Light on the ground", tex: "tex:softGlow", delay: 0.5, life: 5, size: 800, pz: 1, align: "ground", bright: 0.5, c0: "#7ae02a", c1: "#3ab040", fin: 0.08, fout: 0.15 } ] },
     snakebite: { name: "Snake bite", dur: 5, cam: { yaw: 0, pitch: -17, dist: 980, tz: 40 }, layers: [
       { name: "Bubbles", tex: "tex:acidBubble", spawn: "rate", delay: 0.42, emit: 3.6, rate: 30, life: 0.75, lifeVar: 0.35, size: 34, sizeVar: 0.5, s0: 0.2, s1: 1, pz: 2, shape: "disc", radius: 250, bottom: true, blend: "alpha", bright: 1.1, fin: 0.05, fout: 0.08 },
       { name: "Drops", tex: "tex:softGlow", delay: 0.12, count: 44, life: 0.8, lifeVar: 0.4, size: 12, sizeVar: 0.6, s1: 0.4, ease: "lin", pz: 20, shape: "disc", radius: 190, vel: "cone", cone: 90, speed: 420, speedVar: 0.5, grav: -1100, blend: "alpha", bright: 2, c0: "#5cf03a", c1: "#2cc83a", fout: 0.2 },
@@ -309,22 +371,26 @@
       { name: "Hot floor", tex: "tex:softGlow", delay: 0.1, life: 0.93, size: 780, stretch: 1, s0: 0.5, s1: 1, ease: "pop", pz: 8, align: "ground", bright: 0.95, c0: "#ff9a5a", c1: "#ff8a4a", fin: 0.2, fout: 0.05 },
       { name: "Violet band", tex: "tex:novaBand", delay: 0.4, life: 0.62, size: 800, s0: 1.48, s1: 1.56, ease: "lin", pz: 3, align: "ground", spin: 30, blend: "alpha", alpha: 0.75, fin: 0.2, fout: 0.06 },
       { name: "Violet wave", tex: "tex:novaWave", life: 0.56, size: 800, s0: 0.48, s1: 1.22, pz: 3, align: "ground", spin: 120, blend: "alpha", bright: 0.85, fin: 0.02, fout: 0.35 } ] },
-    skylaser: { name: "Sky laser", dur: 5, cam: { yaw: 0, pitch: -7, dist: 1150, tz: 190 }, layers: [
-      { name: "Aiming beams", mesh: "mesh:aimBeams", tex: "tex:plainLight", life: 1.25, mscale: 3.1, s0: 0.12, s1: 1, spin: 60, bright: 3.4, c0: "#ff9a4a", c1: "#ff7a2a", fin: 0.05, fout: 0.12 },
-      { name: "Aiming circle", tex: "tex:thinRing", life: 1.45, size: 690, s0: 0.12, s1: 1, pz: 3, align: "ground", bright: 1.6, c0: "#ff8a3a", c1: "#ff5a1e", fin: 0.05, fout: 0.1 },
-      { name: "White flash", mesh: "mesh:beamColumn", tex: "tex:plainLight", delay: 1.45, life: 0.3, mscale: 3.2, face1: true, blend: "alpha", bright: 3, c0: "#fffbe8", c1: "#ffd060", fout: 0.65 },
-      { name: "Last threads", mesh: "mesh:aimBeams", tex: "tex:plainLight", delay: 4.12, life: 0.5, mscale: 2.5, blend: "alpha", bright: 1, c0: "#c02414", c1: "#7a100c", fin: 0, fout: 0.5 },
-      { name: "Impact", tex: "tex:softGlow", delay: 1.46, life: 0.26, size: 800, stretch: 2, pz: 200, bright: 4, c0: "#fff4c0", c1: "#ffa03a", fout: 0.75 },
-      { name: "Stones (dark shapes)", mesh: "mesh:rockChunk", tex: "tex:plainLight", spawn: "rate", delay: 1.48, emit: 2.2, rate: 34, life: 1.1, lifeVar: 0.3, mscale: 0.8, sizeVar: 0.7, s1: 0.6, ease: "in", pz: 10, shape: "disc", radius: 290, vel: "cone", cone: 24, speed: 380, speedVar: 0.5, rotRand: true, spin: 260, face1: true, blend: "alpha", c0: "#080101", c1: "#300804", fin: 0.04, fout: 0.15 },
-      { name: "Flames in front", mesh: "mesh:footRing", tex: "footFlames", delay: 1.48, life: 2.75, mscale: 3.13, tileU: 4, sub: "fps", face1: true, blend: "alpha", bright: 1, fin: 0.03, fout: 0.12 },
-      { name: "Last beam", mesh: "mesh:beamHeart", tex: "tex:plainLight", delay: 4.1, life: 0.55, mscale: 1.1, s0: 1, s1: 0.75, face1: true, alpha: 0.9, bright: 2.4, c0: "#ffd27a", c1: "#ff3a1a", fout: 0.95 },
-      { name: "White heart", mesh: "mesh:beamHeart", tex: "tex:plainLight", delay: 1.46, life: 2.75, mscale: 1.0, s1: 1, face1: true, bright: 2.2, c0: "#fff2b0", c1: "#ffb04a", fin: 0.01, fout: 0.08 },
-      { name: "Bars", mesh: "mesh:beamColumn", tex: "beamBars", delay: 1.48, life: 2.7, mscale: 2.3, s0: 1, s1: 0.95, ease: "lin", sub: "fps", tileU: 1, face1: true, blend: "alpha", bright: 1, alpha: 0.95, fin: 0.02, fout: 0.06 },
-      { name: "Yellow column", mesh: "mesh:beamColumn", tex: "tex:columnHeat", delay: 1.46, life: 2.85, mscale: 1.2, s0: 1.6, s1: 0.8, face1: true, cap: true, blend: "alpha", alpha: 0.85, bright: 1.15, c0: "#fff0a0", c1: "#ffb060", fin: 0.01, fout: 0.08 },
-      { name: "Red column", mesh: "mesh:beamColumn", tex: "tex:columnHeat", delay: 1.46, life: 2.8, mscale: 3.1, face1: true, cap: true, blend: "alpha", alpha: 0.9, bright: 0.8, c0: "#ffd0a0", c1: "#e04a3a", fin: 0.01, fout: 0.1 },
-      { name: "Flames behind", mesh: "mesh:footRing", tex: "footFlames", delay: 1.48, life: 2.7, mscale: 2.2, yaw: 40, tileU: 3, sub: "fps", blend: "alpha", bright: 1, fin: 0.03, fout: 0.12 },
-      { name: "Cracks of light", tex: "tex:frozenCells", delay: 1.48, life: 3.4, size: 800, pz: 4, align: "ground", bright: 2.4, c0: "#ffd24a", c1: "#ff3a10", fin: 0.02, fout: 0.4 },
-      { name: "Hot ground", tex: "tex:softGlow", delay: 1.46, life: 3.5, size: 800, pz: 2, align: "ground", bright: 1.8, c0: "#ff8a2a", c1: "#ff2a0a", fin: 0.02, fout: 0.4 },
-      { name: "Embers", tex: "tex:softGlow", spawn: "rate", delay: 1.5, emit: 2.9, rate: 44, life: 0.9, lifeVar: 0.4, size: 9, sizeVar: 0.6, stretch: 3, s1: 0.2, ease: "lin", pz: 20, shape: "disc", radius: 240, vel: "cone", cone: 20, speed: 420, speedVar: 0.5, align: "vel", bright: 9, c0: "#ffd86a", c1: "#ff4a10", fout: 0.4 } ] }
+    skylaser: { name: "Sky laser", dur: 6.6, cam: { yaw: 0, pitch: -7, dist: 1150, tz: 190 }, layers: [
+      { name: "First beam", mesh: "mesh:aimLine", tex: "tex:plainLight", life: 0.16, mscale: 1, s0: 1, s1: 1, bright: 2.2, c0: "#ffb45a", c1: "#ff8a3a", fin: 0.2, fout: 0.2 },
+      { name: "Aiming beams", mesh: "mesh:aimBeams", tex: "tex:plainLight", delay: 0.08, life: 1.85, mscale: 3.1, s0: 0.14, s1: 1, ease: "lin", spin: 40, bright: 1.5, c0: "#ffa850", c1: "#ff7a2a", fin: 0.05, fout: 0.08 },
+      { name: "Aiming circle", tex: "tex:thinRing", delay: 0.08, life: 1.85, size: 690, s0: 0.14, s1: 1, ease: "lin", pz: 3, align: "ground", bright: 0.8, c0: "#ff8a3a", c1: "#ff6a1e", fin: 0.05, fout: 0.08 },
+      { name: "Hologram", mesh: "mesh:holoRing", tex: "tex:holoBand", delay: 1, life: 0.85, mscale: 1, s0: 1, s1: 1.05, pz: 60, vel: "cone", cone: 0, speed: 260, speedVar: 0, tileU: 2, panU: 0.5, bright: 1.1, c0: "#ff3a1a", c1: "#ff7a3a", fin: 0.15, fout: 0.35 },
+      { name: "Red sparks", tex: "tex:softGlow", spawn: "rate", delay: 0.6, emit: 0.9, rate: 16, life: 0.6, lifeVar: 0.3, size: 7, sizeVar: 0.5, stretch: 3, s1: 0.4, ease: "lin", pz: 60, shape: "disc", radius: 90, vel: "cone", cone: 6, speed: 260, speedVar: 0.4, align: "vel", bright: 7, c0: "#ff3a1a", c1: "#ff2010", fin: 0.1, fout: 0.3 },
+      { name: "Stones, first", mesh: "mesh:laserShard", tex: "tex:plainLight", delay: 2.5, count: 40, life: 1.05, lifeVar: 0.35, mscale: 1.1, sizeVar: 0.7, s1: 0.8, ease: "lin", pz: 10, shape: "disc", radius: 290, vel: "cone", cone: 30, speed: 1500, speedVar: 0.75, drag: 2.2, grav: -500, rotRand: true, spin: 300, face1: true, blend: "alpha", c0: "#d86a10", c1: "#6a1006", fin: 0.04, fout: 0.1 },
+      { name: "Stones", mesh: "mesh:laserShard", tex: "tex:plainLight", spawn: "rate", delay: 2.9, emit: 2.2, rate: 20, life: 1, lifeVar: 0.3, mscale: 0.7, sizeVar: 0.7, s1: 0.6, ease: "in", pz: 10, shape: "disc", radius: 290, vel: "cone", cone: 24, speed: 420, speedVar: 0.5, rotRand: true, spin: 260, face1: true, blend: "alpha", c0: "#c03a14", c1: "#6a1008", fin: 0.04, fout: 0.15 },
+      { name: "Spikes of light", tex: "laserHit", delay: 2.41, life: 0.13, size: 620, s0: 0.8, s1: 1.1, bottom: true, pz: 0, blend: "alpha", bright: 2, fout: 0 },
+      { name: "White flash", mesh: "mesh:beamColumn", tex: "tex:plainLight", delay: 2.5, life: 0.6, mscale: 3.2, s0: 1, s1: 1, face1: true, blend: "alpha", bright: 2, c0: "#fffbe0", c1: "#ffa826", fout: 0.6 },
+      { name: "Impact", tex: "tex:softGlow", delay: 2.47, life: 0.45, size: 800, stretch: 2, pz: 200, bright: 3, c0: "#fff0b0", c1: "#ffa03a", fout: 0.75 },
+      { name: "Foot, in front", mesh: "mesh:laserFootMesh", tex: "laserFoot", delay: 2.6, life: 3.25, mscale: 3.13, s1: 1, tileU: 3, sub: "fps", face1: true, blend: "alpha", bright: 1.2, fin: 0.03, fout: 0.1 },
+      { name: "Heat of the foot", mesh: "mesh:laserFootMesh", tex: "tex:footHeat", delay: 2.55, life: 3.1, mscale: 3.12, s1: 1, face1: true, blend: "alpha", bright: 1.15, fin: 0.03, fout: 0.12 },
+      { name: "Bars", mesh: "mesh:beamColumn", tex: "beamBars", delay: 2.7, life: 2.85, mscale: 3.11, s1: 1, sub: "fps", tileU: 1, panU: 0.12, face1: true, blend: "alpha", bright: 1, fin: 0.02, fout: 0.06 },
+      { name: "Light of the heart", mesh: "mesh:beamColumn", tex: "tex:columnHeat", delay: 2.55, life: 3.2, mscale: 3.105, s1: 1, face1: true, cap: true, bright: 0.16, c0: "#ffc860", c1: "#ffb050", fin: 0.02, fout: 0.05 },
+      { name: "Laser, end", mesh: "mesh:beamColumn", tex: "laserEnd", delay: 5.58, life: 0.54, mscale: 3.1, s1: 1, face1: true, cap: true, step: true, blend: "alpha", fout: 0 },
+      { name: "Last beam", mesh: "mesh:lastBeam", tex: "laserColumn", delay: 5.68, life: 0.34, mscale: 3.1, s0: 1, s1: 0.14, ease: "in", face1: true, cap: true, sub: "fps", blend: "alpha", bright: 1.1, fout: 0.08 },
+      { name: "Laser", mesh: "mesh:beamColumn", tex: "laserColumn", delay: 2.52, life: 3.08, mscale: 3.1, s1: 1, face1: true, cap: true, sub: "fps", blend: "alpha", bright: 1.05, fout: 0 },
+      { name: "Hot ground", tex: "tex:softGlow", delay: 2.46, life: 4.1, size: 800, pz: 2, align: "ground", bright: 1.8, c0: "#ff8a2a", c1: "#ff2a0a", fin: 0.02, fout: 0.25 },
+      { name: "White heart of the ground", tex: "tex:softGlow", delay: 5.6, life: 0.6, size: 260, pz: 3, align: "ground", bright: 2, c0: "#ffd06a", c1: "#ff4a1a", fin: 0.05, fout: 0.6 },
+      { name: "Embers", tex: "tex:softGlow", spawn: "rate", delay: 2.6, emit: 3.4, rate: 75, life: 0.75, lifeVar: 0.4, size: 9, sizeVar: 0.6, stretch: 2, s1: 0.2, ease: "lin", pz: 20, shape: "disc", radius: 230, vel: "cone", cone: 30, speed: 300, speedVar: 0.5, align: "vel", bright: 7, c0: "#ffb84a", c1: "#ff4a10", fout: 0.4 } ] }
   });
 })();
