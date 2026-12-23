@@ -4,7 +4,26 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 136** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 137** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v137 : 36 effets refaits, et le Niagara System se monte tout seul (23 décembre 2026)
+
+- **36 effets sur 41 sont refaits.** Restent comme avant : `Nova pulse`, `Water tide`, `Arcane portal`, `Torch` et `Campfire`.
+  - **Impacts et lumière** : `Spinning axe` (une vraie hache tourne, avec sa traînée), `Prism laser`, `Moon strike`, `Falling star`, `Sunburst`, `Explosion` (boule de feu, traînées de débris, champignon de fumée), `Orbital strike`, `Ground slam`, `Sky laser`.
+  - **Magie** : `Blade forest`, `Star blessing` (la Grande Ourse et Cassiopée se dessinent), `Thorn ring` (de vraies ronces), `Soul wisps`, `Holy verdict`, `Void circle`, `Heal aura`, `Giant sword`, `Cursed ground`, `Spirit orb`, `Black hole`, `Crystal comet`, `Ink dash`.
+  - **Glace, eau, foudre, poison** : `Ice burst`, `Ice arrow`, `Ice storm`, `Frozen tomb`, `Crystal wall`, `Water swirl`, `Water cove`, `Great wave`, `Thunder cleave`, `Lightning strike`, `Snake bite`, `Poison dome`.
+  - **Coups d'épée** : `Sword slash`, `Golden cleave`.
+- **Vote à l'aveugle** : trois juges neufs par lot, images fixes, v136 contre v137. La nouvelle version gagne à 3 voix sur 3 pour les 36 effets. Rien n'a été retouché après le vote, sauf deux textures de `Sunburst` qui étaient remplacées par erreur par celles d'un autre effet.
+- **Le Niagara System se monte tout seul.** Le .zip d'un effet contient maintenant `vfx_niagara_build.py`. Quand les plugins **Niagara Toolsets** et **Toolset Registry** sont activés (Edit > Plugins, livrés avec Unreal 5.8, expérimentaux), le script d'import crée aussi `NS_<nom de l'effet>`. Sans eux, la notice .txt marche comme avant.
+- **Corrigé après essai dans Unreal** : **Local Space** est coché (l'effet tourne avec son acteur), les **Mesh Renderer** ont un **Sort Order Hint**, et une texture restée en 32 px est relancée toute seule.
+- **8 nouveaux nœuds** : **Sharp Rays**, **Moon Phases**, **Soul (ghost)**, **Leaf**, **Thrown Liquid**, **Lightning Star**, **Frost Ferns** et **Painted Puff**.
+- **Deux effets ne bouclent plus** : `Water swirl` (2,8 s) et `Black hole` (3,6 s) ont maintenant un début et une fin.
+- **Reste faible, d'après les juges** : la vague est coupée net sur ses côtés, la fumée d'`Explosion` flotte à la fin, la lame de `Giant sword` est trop blanche, la boule de `Black hole` semble posée au-dessus du disque, les fantômes de `Soul wisps` se ressemblent, les bouffées de poussière sont trop séparées.
+- **Inventé** : les fins de plusieurs effets, absentes des clips de référence.
+
+- Vérifié dans Chromium : 108 flipbooks, 310 textures, 145 meshes et 220 types de nœuds compilent ; les 41 effets s'exportent, leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 9 effets de la v136 ont été importés et montés par script sans erreur (Great wave, Arcane portal, Heal aura, Sword slash, Crystal wall, Explosion, Orbital strike, Crystal comet, Lightning strike). **Les effets de la v137 n'ont pas encore été testés dans Unreal.** Le module **Rotate Around Point** n'est pas encore posé par le script : il l'écrit dans l'Output Log, à ajouter à la main.
+- L'exe Windows 1.48.0 est construit mais pas lancé ici.
 
 ## Nouveautés v136 : Great wave refaite, huit effets polis (23 décembre 2026)
 
