@@ -148,7 +148,7 @@ vec2 lt_moons(vec2 uv, vec4 A, float soft){ vec2 p=uv-0.5; float n=max(1.,floor(
     const a = n("lt_rays", { count: 16, inner: 0.13, len: 0.36, width: 1.7, alt: 0.55, lrand: 0.08, bend: 0, soft: 0.002, seed: 3 }), r = radial(n), far = inv(n, r), v = add(n, mul(n, far, 0.95), mul(n, [a, "side"], 0.12)), heart = remap(n, r, 0.7, 0.72);
     n("output", COLOR(SUN, FLAT), { value: n("saturate", {}, { x: v }), alpha: max(n, a, heart) });
   });
-  tex("fromCenter", "Eaten from the center (dissolve map)", n => { const z = wn(n, { freq: 5, oct: 2, warp: 0.6, seed: 6 }); n("output", MASK(FLAT), { value: add(n, mul(n, inv(n, radial(n)), 0.78), mul(n, z, 0.22)) }); });
+  tex("sunFromCenter", "Eaten from the center (dissolve map)", n => { const z = wn(n, { freq: 5, oct: 2, warp: 0.6, seed: 6 }); n("output", MASK(FLAT), { value: add(n, mul(n, inv(n, radial(n)), 0.78), mul(n, z, 0.22)) }); });
   tex("sunWarn", "Sun circle (warning, thin gold)", n => {
     const r4 = n("lt_rays", { count: 4, inner: 0.185, len: 0.06, width: 0.28, alt: 1, lrand: 0, bend: 0, soft: 0.002, seed: 1 }), t = n("lt_rays", { count: 32, inner: 0.4, len: 0.045, width: 0.32, alt: 0.5, lrand: 0, bend: 0, soft: 0.002, seed: 1 }), r = radial(n), l = max(n, mul(n, ring(n, 0.19, 0.008, 0.002), 0.9), r4, ring(n, 0.465, 0.007, 0.002), mul(n, ring(n, 0.397, 0.004, 0.002), 0.8), mul(n, t, 0.75)), veil = mul(n, remap(n, r, 0.07, 0.4, { o0: 0.16, o1: 0 }), remap(n, r, 0.06, 0.08));
     n("output", MASK({ edge: 0.01 }), { value: max(n, glow(n, l, 9, 0.4), veil) });
@@ -166,6 +166,143 @@ vec2 lt_moons(vec2 uv, vec4 A, float soft){ vec2 p=uv-0.5; float n=max(1.,floor(
   });
   tex("heatRing", "Ring of heat (thin, streaks inside)", n => { const r = radial(n), st = n("ax_streak", { dir: "out", count: 40, stretch: 1, speed: 0, wob: 0.2, thin: 0.45, seed: 6 }), tail = mul(n, mul(n, st, remap(n, r, 0.4, 0.1, { curve: "in", pow: 2 })), remap(n, r, 0.1, 0.115)); n("output", MASK({ edge: 0.01 }), { value: glow(n, max(n, ring(n, 0.445, 0.007, 0.003), mul(n, tail, 0.8)), 9, 0.4) }); });
   // the same sun, standing: tall sharp rays on a flared crown (tiles in U)
-  tex("raysUp", "Rays standing (sharp, tiles in U)", n => { const t = n("pt_tongues", { count: 15, height: 1, hrand: 0.65, width: 1.15, lean: 0, wave: 0, sharp: 1, seed: 8 }), y = xy(n, "y"); n("output", COLOR(SUN, FLAT), { value: remap(n, y, 0, 0.95), alpha: mul(n, remap(n, t, 0.0, 0.06), remap(n, y, 0, 0.05)) }); }, WRAP);
+  tex("sunRaysUp", "Rays standing (sharp, tiles in U)", n => { const t = n("pt_tongues", { count: 15, height: 1, hrand: 0.65, width: 1.15, lean: 0, wave: 0, sharp: 1, seed: 8 }), y = xy(n, "y"); n("output", COLOR(SUN, FLAT), { value: remap(n, y, 0, 0.95), alpha: mul(n, remap(n, t, 0.0, 0.06), remap(n, y, 0, 0.05)) }); }, WRAP);
   mesh("sunCrown", "Sun crown (flared wall)", n => cyl(n, 70, 175, 150, { seg: 96, hseg: 8 }));
+
+  /* ======== second batch: liquids, fire and a strike from orbit ======== */
+  AF.registerTextureGlsl(`
+/* Thrown liquid: columns that end in a ball, melted together. A = count, height, height random, thickness ; B = ball, wall, lean, melt ; C = width of the frame / its height, loose drops, seed. Returns (depth inside, height along the column) */
+float lt_smax(float a, float b, float k){ float h=clamp(0.5+0.5*(a-b)/k,0.,1.); return mix(b,a,h)+k*h*(1.-h); }
+vec2 lt_liquid(vec2 uv, vec4 A, vec4 B, vec3 C){ float n=max(1.,floor(A.x+0.5)), k=max(B.w,1e-3), o=B.y-uv.y, al=0.;
+  for(int q=0;q<16;q++){ float i=float(q); if(i>=n) break; vec3 h=hcell(vec3(i,31.,3.),C.z), g=hcell(vec3(i,32.,3.),C.z); float hh=max(A.y*(1.-A.z*h.y),0.02), y=uv.y/hh, bx=(i+0.2+0.6*h.x)/n+B.z*(g.x-0.5)*hh*y*y/C.x, x=(fract(uv.x-bx+0.5)-0.5)*C.x, t=A.w*(0.6+0.8*h.z);
+    float w=t*(0.42+0.75*exp(-y*3.2)-0.12*y), c=y<1.?w-abs(x):-1., tip=(fract(uv.x-(i+0.2+0.6*h.x)/n-B.z*(g.x-0.5)*hh/C.x+0.5)-0.5)*C.x, r=t*B.x*(0.8+0.5*g.y), b=r-length(vec2(tip,uv.y-hh));
+    o=lt_smax(o,min(c,(1.05-y)*hh),k); o=lt_smax(o,b,k); if(g.z<C.y) o=max(o,r*0.55-length(vec2(tip+B.z*(g.x-0.5)*0.15,uv.y-hh-r*2.4))); al=max(al,step(0.,max(c,b))*min(y,1.)); }
+  return vec2(o,al); }
+`);
+  AF.registerTextureNodes(H => {
+    const { R } = H;
+    return { lt_liquid: { title: "Thrown Liquid", cat: "gen", kw: "liquid splash crown water acid slime goo blood tongue drops wall thick éclaboussure liquide couronne",
+      desc: "A wall of thick liquid thrown up: columns that end in a round ball, melted together at the foot. Tiles in U: put it on a flared cylinder for a splash crown. Depth is the distance to the border: a Remap near 0 gives the wet light on the edge.",
+      inputs: [{ n: "uv", t: "v", label: "UV", def: "vUv" }], outputs: [{ n: "out", t: "f", label: "Mask" }, { n: "depth", t: "f", label: "Depth" }, { n: "along", t: "f", label: "Along" }],
+      params: [R("count", "Columns", 1, 16, 1, 8, "How many columns across the frame. Whole number: it tiles."), R("height", "Height", 0.05, 0.95, 0.01, 0.82, "Height of the tallest one."), R("hrand", "Height random", 0, 0.95, 0.01, 0.6, "0 = all the same height."), R("thick", "Thickness", 0.01, 0.4, 0.005, 0.1, "Thickness of a column, as a part of the height of the frame."),
+        R("ball", "Ball at the tip", 0, 1.5, 0.01, 0.6, "Size of the ball at the tip, compared with the thickness. 0 = a plain tip."), R("wall", "Wall", 0, 0.8, 0.01, 0.12, "Height of the liquid between the columns."), R("lean", "Lean", 0, 2, 0.01, 0.4, "Bends the columns to one side or the other, at random."), R("melt", "Melt", 0.002, 0.2, 0.002, 0.05, "How much the shapes flow into each other."),
+        R("aspect", "Width of the frame", 0.2, 10, 0.1, 2.5, "Width of the surface that receives one tile, divided by its height: keeps the balls round."), R("drops", "Loose drops", 0, 1, 0.01, 0.4, "Part of the columns with a drop above their tip."), R("seed", "Seed", 0, 999, 1, 1, "Another random drawing.")],
+      code: c => { const e = `lt_liquid(${c.in("uv")}, vec4(${["count", "height", "hrand", "thick"].map(x => c.p(x)).join(",")}), vec4(${["ball", "wall", "lean", "melt"].map(x => c.p(x)).join(",")}), vec3(${["aspect", "drops", "seed"].map(x => c.p(x)).join(",")}))`; return { out: `smoothstep(0.,0.008,${e}.x)`, depth: `(${e}.x)`, along: `(${e}.y)` }; } } };
+  });
+  AF.nodeGuide.lt_liquid = "A splash crown of acid, water or slime: this texture on an open flared cylinder that opens in 0.1 second, Depth into a Remap for the light on the border.";
+  const FP = AF.flipbookPresets, flip = (key, name, more, fn) => { FP[key] = AF.presetGraph(key, Object.assign({ name, mode: "oneshot", cols: 8, rows: 4, cell: 256, fps: 30, quality: 2 }, more), fn); };
+  // a profile (distance from the axis, height) turned around Z: V = 0 is the first point
+  const lathe = (n, pts, size, sides, p) => { const m = n("mrevolve", { sides: sides || 64, shade: "smooth", sweep: 360, turn: 0 }, { curve: n("mcedit", { pts: pts.map(([x, y]) => [x * 2 / size, y * 2 / size, 1]), mode: "smooth", res: 8, size, plane: "yz", uePlane: true, closed: false }) }); return p ? move(n, m, p) : m; };
+  // liquid in three flat values, one drawing for each color: deep, body, light, foam
+  const ACID = [[0, "#06331c"], [0.22, "#0b5a2a"], [0.3, "#149a32"], [0.56, "#2cc62c"], [0.64, "#7fe81e"], [0.84, "#c8ff3a"], [1, "#f4ffb0"]];
+  const SEA = [[0, "#04204e"], [0.22, "#08408c"], [0.32, "#1274c4"], [0.56, "#2aa4e0"], [0.66, "#7ad8f0"], [0.84, "#d8f8fc"], [1, "#ffffff"]];
+  const TEAL = [[0, "#052a38"], [0.22, "#0a4a5a"], [0.32, "#127a84"], [0.56, "#2aa49c"], [0.66, "#84dcc8"], [0.84, "#e4faf2"], [1, "#ffffff"]];
+  // a wall of liquid thrown up: thick columns with a round head, wet light on their borders, deep at the foot. Tiles in U
+  const wall = (key, name, ramp, p, seed) => tex(key, name, n => {
+    const uv = n("warp", { strength: 0.012, wscale: 3, evolve: 0, seed }), L = o => n("lt_liquid", Object.assign({ count: 7, height: 0.86, hrand: 0.62, thick: 0.13, ball: 0.62, wall: 0.16, lean: 0.7, melt: 0.09, aspect: 2.7, drops: 0.45, seed }, p, o), { uv }), a = L(), b = L({ count: (p.count || 7) + 3, height: 0.55, seed: seed + 7, drops: 0 }), y = xy(n, "y"), da = [a, "depth"], db = [b, "depth"];
+    const S = (d, o) => max(n, add(n, remap(n, y, 0, 0.6, { o0: 0.1, o1: o, curve: "lin" }), remap(n, d, 0.05, 0.075, { o1: 0.08 })), mul(n, mul(n, remap(n, d, 0.006, 0.012), remap(n, d, 0.034, 0.024)), remap(n, y, 0.05, 0.4, { o0: 0.35, o1: 0.9 }))), front = remap(n, da, 0, 0.008), streak = mul(n, remap(n, wn(n, { freq: 4, oct: 2, warp: 0.2, seed: seed + 3 }, tiled(n, 3, 0.6)), 0.56, 0.64, { o1: 0.12 }), y);
+    n("output", COLOR(ramp, FLAT), { value: add(n, n("lerp", {}, { a: mul(n, S(db, 0.4), 0.7), b: S(da, 0.5), alpha: front }), streak), alpha: max(n, front, remap(n, db, 0, 0.008)) });
+  }, WRAP);
+  const drop = (key, name, ramp) => tex(key, name, n => { const d = n("shape", { shape: "drop", size: 0.17, tip: 2.6, soft: 0.004, offY: 0.2, rot: 180 }), i = n("shape", { shape: "drop", size: 0.13, tip: 2.4, soft: 0.05, offY: 0.2, rot: 180 }), h = n("shape", { shape: "circle", size: 0.045, soft: 0.01, offX: -0.05, offY: 0.25 }); n("output", COLOR(ramp, FLAT), { value: max(n, remap(n, i, 0, 1, { o0: 0.74, o1: 0.34 }), h), alpha: d }); });
+
+  /* ======== snake bite ======== */
+  tex("acidSkin", "Acid skin (three flat greens, seamless)", n => {
+    const w = n("warp", { strength: 0.09, wscale: 3, evolve: 0, seed: 5 }), a = wn(n, { freq: 2, oct: 2, warp: 0.8, seed: 9 }), c = n("ax_cells", { kind: "web", freq: 4, jit: 1, thick: 0.1, seed: 6 }, { uv: w }), b = wn(n, { freq: 3, oct: 1, warp: 0.6, seed: 21 }), deep = remap(n, a, 0.38, 0.46, { o0: 0.14, o1: 0.42 }), line = mul(n, remap(n, c, 0.42, 0.5), remap(n, b, 0.4, 0.55)), blot = mul(n, remap(n, b, 0.72, 0.74), 0.9);
+    n("output", COLOR(ACID, FLAT), { value: max(n, add(n, deep, mul(n, a, 0.12)), mul(n, line, 0.76), mul(n, blot, 0.68)), alpha: k(n, 1) });
+  }, WRAP);
+  const lobed = (n, seed) => { const w = n("ax_wnoise", { kind: "smooth", freq: 2, oct: 1, warp: 0.5, evolve: 0, seed }), w2 = n("ax_wnoise", { kind: "smooth", freq: 5, oct: 1, warp: 0.2, evolve: 0, seed: seed + 4 }); return add(n, n("gradient", { kind: "radial" }), add(n, mul(n, sub(n, w, k(n, 0.5)), 0.22), mul(n, sub(n, w2, k(n, 0.5)), 0.12))); };
+  const dots = (n, r) => mul(n, mul(n, remap(n, n("ax_cells", { kind: "blob", freq: 13, jit: 1, seed: 12 }), 0.66, 0.69), remap(n, r, 0.06, 0.09)), remap(n, n("ax_cells", { kind: "flat", freq: 13, jit: 1, seed: 12 }), 0.5, 0.52));
+  tex("puddleMask", "Puddle (mask: round lobes, a few drops)", n => { const r = lobed(n, 6); n("output", MASK(FLAT), { value: max(n, remap(n, r, 0.19, 0.2), dots(n, r)) }); });
+  // dark liquid outside, one line of light on its thick border
+  tex("puddleRim", "Border of a puddle (dark, a line of light)", n => { const r = lobed(n, 6), out = remap(n, r, 0.15, 0.165), hole = remap(n, r, 0.3, 0.44), line = mul(n, remap(n, r, 0.21, 0.222), remap(n, r, 0.258, 0.24)); n("output", COLOR([[0, "#032012"], [0.35, "#075028"], [0.7, "#86ee22"], [1, "#e0ff70"]], FLAT), { value: max(n, mul(n, line, remap(n, wn(n, { freq: 3, oct: 2, seed: 4 }), 0.36, 0.56, { o0: 0.4, o1: 1 })), remap(n, r, 0.24, 0.4, { o1: 0.35 })), alpha: mul(n, max(n, out, dots(n, r)), remap(n, hole, 0, 1, { o0: 1, o1: 0 })) }); });
+  tex("fromBorder", "Eaten from the border (dissolve map, round holes)", n => { const c = n("ax_cells", { kind: "blob", freq: 7, jit: 1, seed: 8 }, { uv: n("warp", { strength: 0.08, wscale: 4, evolve: 0, seed: 3 }) }); n("output", MASK(FLAT), { value: add(n, mul(n, remap(n, radial(n), 0.12, 1, { curve: "lin" }), 0.72), mul(n, inv(n, c), 0.28)) }); });
+  wall("acidWall", "Wall of acid (thick tongues, tiles in U)", ACID, {}, 5); drop("acidDrop", "Drop of acid (round head at the top)", ACID);
+  tex("acidBlister", "Acid blister (half ball, three greens)", n => {
+    const d = n("shape", { shape: "circle", size: 0.4, soft: 0.006, offY: -0.38 }), i = n("shape", { shape: "circle", size: 0.355, soft: 0.02, offY: -0.38 }), low = n("shape", { shape: "circle", size: 0.33, soft: 0.05, offX: -0.05, offY: -0.33 }), h = n("shape", { shape: "circle", size: 0.05, soft: 0.012, offX: -0.14, offY: -0.15, aspect: 1.5 }), y = xy(n, "y");
+    n("output", COLOR(ACID, FLAT), { value: max(n, add(n, mul(n, i, 0.24), mul(n, low, 0.26)), h), alpha: mul(n, d, remap(n, y, 0.1, 0.13)) });
+  });
+  tex("venomSkin", "Venom (for MatCap: dark body, acid border, wet light)", n => { const r = radial(n), h = n("shape", { shape: "circle", size: 0.075, soft: 0.03, offX: -0.14, offY: 0.17 }); n("output", COLOR(ACID, FLAT), { value: max(n, remap(n, r, 0.03, 0.3, { o0: 0.8, o1: 0.18, curve: "lin" }), h), alpha: k(n, 1) }); });
+  const path = (n, pts, size) => n("mcedit", { pts: pts.map(([x, y]) => [x * 2 / size, y * 2 / size, 1]), mode: "smooth", res: 8, size, plane: "yz", uePlane: true, closed: false }), horn = (n, pts, radius, p) => move(n, sweep(n, path(n, pts, 400), { profile: "tube", facing: "follow", up: "Y" }, { radius, segs: 20, sides: 10, shape: "ramp", wStart: 1, wEnd: 0, ease: "lin" }), p), ball = (n, x, y, z, p) => move(n, n("msphere", { r: 10, seg: 24, rings: 14, cut: -90 }), Object.assign({ usx: x / 10, usy: y / 10, usz: z / 10 }, p));
+  // no head: two slanted eyes and four long fangs are enough to read a snake
+  const fangs = (n, w, r, pts) => merge(n, ...[1, -1].map(s => horn(n, pts, r, { uy: s * w, yaw: s * 90 })));
+  mesh("fangsUp", "Upper fangs of a snake (two, 130 cm)", n => fangs(n, 34, 17, [[-14, 6], [6, -30], [10, -72], [-12, -132]]));
+  mesh("fangsLow", "Lower fangs of a snake (two, 70 cm)", n => fangs(n, 56, 12, [[0, -6], [8, 20], [6, 46], [-12, 78]]));
+  mesh("snakeEyes", "Eyes of a snake (two slanted slits)", n => all(n, [1, -1].map(s => move(n, gem(n, [[0, 0], [0.8, 0.3], [1, 0.62], [0, 1]], 8, 52, 4, 0, { usx: 0.4, uz: -26 }), { uy: s * 40, roll: s * -64 }))));
+  mesh("splashSkirt", "Splash (flared wall, 1 m)", n => cyl(n, 58, 118, 100, { seg: 96, hseg: 10 })); mesh("coveSkirt", "Splash around a dome (flared wall)", n => cyl(n, 100, 128, 56, { seg: 128, hseg: 8 }));
+
+  /* ======== water cove ======== */
+  wall("coveWall", "Wall of water (teal, foam on the tips, tiles in U)", TEAL, { count: 8, wall: 0.07, hrand: 0.5 }, 12); drop("waterDrop", "Drop of water (round head at the top)", TEAL); drop("swirlDrop", "Drop of blue water (round head at the top)", SEA);
+  tex("softDisc", "Disc, soft border (mask, 60 % of the frame)", n => n("output", MASK(FLAT), { value: remap(n, radial(n), 0.3, 0.42) }));
+  tex("coveWater", "Cove water (deep at the top, light at the foot, tiles in U)", n => {
+    const a = wn(n, { freq: 2, oct: 2, warp: 0.7, seed: 4 }), y = xy(n, "y"), h = add(n, y, mul(n, sub(n, a, k(n, 0.5)), 0.6)), fold = remap(n, a, 0.55, 0.6, { o1: 0.12 });
+    n("output", COLOR([[0, "#042430"], [0.3, "#083a48"], [0.55, "#0e5a66"], [0.8, "#1f8a8a"], [1, "#58c4b4"]], FLAT), { value: add(n, remap(n, h, 0, 0.85, { o0: 0.78, o1: 0.1 }), fold), alpha: k(n, 1) });
+  }, WRAP);
+  tex("netLight", "Caustics (thin net, bright knots, seamless)", n => {
+    const w = n("warp", { strength: 0.07, wscale: 3, evolve: 0, seed: 8 }), a = n("ax_cells", { kind: "web", freq: 4, jit: 1, thick: 0.05, seed: 9 }, { uv: w }), z = wn(n, { freq: 2, oct: 2, warp: 0.5, seed: 3 }), b = n("ax_cells", { kind: "web", freq: 3, jit: 1, thick: 0.03, seed: 4 }, { uv: w });
+    n("output", MASK(FLAT), { value: mul(n, remap(n, max(n, a, mul(n, b, 0.6)), 0.12, 0.85, { curve: "in", pow: 1.4 }), remap(n, z, 0.34, 0.66, { o0: 0.1, o1: 1 })) });
+  }, WRAP);
+  tex("coveStrokes", "Two strokes of light on a dome (tapered)", n => {
+    const u = xy(n, "x"), y = xy(n, "y"), S = (x0, lean, w, lo, hi) => { const x = n("abs", {}, { x: sub(n, u, add(n, k(n, x0), mul(n, mul(n, y, y), lean))) }), t = mul(n, remap(n, y, lo, lo + 0.3, { curve: "out", pow: 1.6 }), remap(n, y, hi, hi - 0.35, { curve: "out", pow: 1.6 })); return remap(n, sub(n, mul(n, t, w), x), 0, 0.004); };
+    n("output", MASK(FLAT), { value: max(n, S(0.2, 0.2, 0.03, 0.04, 0.88), S(0.265, 0.19, 0.008, 0.12, 0.8), S(0.7, 0.16, 0.018, 0.2, 0.92)) });
+  });
+  tex("wetHoles", "Water that tears (dissolve map, long holes, seamless)", n => { const a = wn(n, { freq: 2, oct: 3, warp: 0.6, seed: 14 }, tiled(n, 2, 1)); n("output", MASK(FLAT), { value: remap(n, a, 0.22, 0.8, { curve: "lin" }) }); }, WRAP);
+
+  /* ======== explosion ======== */
+  const star = (key, name, ramp) => tex(key, name, n => { const a = n("lt_rays", { count: 22, inner: 0.1, len: 0.39, width: 1.5, alt: 0.5, lrand: 0.45, bend: 0, soft: 0.003, seed: 9 }), r = radial(n), heart = remap(n, r, 0.72, 0.75); n("output", COLOR(ramp, FLAT), { value: remap(n, r, 0.04, 0.78), alpha: max(n, a, heart) }); });
+  star("blastStar", "Blast star (white heart, orange points)", [[0, "#b81c04"], [0.3, "#ff5a0c"], [0.55, "#ffa828"], [0.78, "#ffe680"], [1, "#fffdf0"]]); star("strikeStar", "Strike star (white heart, blue points)", [[0, "#1434d8"], [0.3, "#2a7cff"], [0.55, "#6ac4ff"], [0.78, "#c8ecff"], [1, "#ffffff"]]);
+  const HOT = [[0, "#0c0808"], [0.2, "#1e1412"], [0.32, "#381410"], [0.4, "#8a1806"], [0.52, "#e2420a"], [0.72, "#ff8a18"], [0.88, "#ffc23a"], [1, "#fff0a0"]];
+  flip("blastCloud", "Blast 8×8 (white-yellow heart, orange, black soot)", { rows: 8, cell: 256 }, n => {
+    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 30, shad: 1.4, amb: 0.12, fire: 0.84, cool: 0.95, core: 0.85, fade: 0.4 }); n("output", COLOR(HOT, FLAT), { value: v, alpha: [v, "alpha"] });
+  });
+  // soot lit from below by the fire
+  FP.sootPuffs = AF.presetGraph("sootPuffs", { name: "Soot puffs atlas 2×2 (volume, warm light from below)", mode: "oneshot", cols: 2, rows: 2, cell: 512, fps: 8, quality: 2, vary: true, stillT: 0.42, varyMoment: 0.2 }, n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.38, rise: 0, dens: 4.2, bil: 2, det: 4, turb: 0.85, fire: 0, fade: 1, amb: 0.06, az: -80, el: 18, shad: 1.5, seed: 4 }), y = xy(n, "y"); n("output", COLOR([[0, "#1a1518"], [0.3, "#3a2e30"], [0.55, "#6a4a3e"], [0.78, "#b06a3a"], [1, "#ffb060"]], FLAT), { value: mul(n, [v, "light"], remap(n, y, 0.85, 0.2, { o0: 0.55, o1: 1.15 })), alpha: [v, "alpha"] });
+  });
+  // U = 1 is the burning head, soot behind it
+  tex("sootTrail", "Trail of a burning stone (head at U = 1)", n => {
+    const u = xy(n, "x"), m = mid(n), z = wn(n, { freq: 3, oct: 3, warp: 0.5, seed: 8 }, tiled(n, 4, 1)), w = add(n, remap(n, u, 0, 0.94, { o0: 0.9, o1: 0.26, curve: "lin" }), mul(n, sub(n, z, k(n, 0.5)), 0.7)), d = sub(n, w, m), fire = mul(n, remap(n, u, 0.72, 0.97, { curve: "in", pow: 1.5 }), remap(n, d, 0, 0.35));
+    n("output", COLOR([[0, "#1a1414"], [0.3, "#5a4a44"], [0.36, "#7a2a10"], [0.52, "#e2420a"], [0.68, "#ff8a18"], [0.84, "#ffcc48"], [1, "#fff6c8"]], FLAT), { value: max(n, mul(n, z, 0.34), fire), alpha: mul(n, mul(n, remap(n, d, 0, 0.16), remap(n, u, 0, 0.45)), remap(n, u, 1, 0.965)) });
+  });
+  mesh("debrisTrails", "Seven trails of thrown stones (curved, crossed ribbons)", n => all(n, [[15, 300, 250], [68, 250, 330], [112, 330, 200], [170, 290, 290], [215, 350, 190], [262, 260, 320], [318, 320, 230]].map(([yaw, x, z], i) => { const c = path(n, [[0, 30], [x * 0.3, z * 0.62], [x * 0.62, z * 0.97], [x * 0.85, z], [x, z * 0.86]], 800), S = roll => sweep(n, c, RIB, { align: "center", up: "Y", width: 46, segs: 40, wsegs: 2, shape: "const", roll }); return move(n, merge(n, S(0), S(90)), { yaw }); })));
+  tex("blastBurn", "Blast mark (soot thrown outside, dark heart)", n => {
+    const w = n("warp", { strength: 0.03, wscale: 6, evolve: 0, seed: 4 }), a = n("lt_rays", { count: 26, inner: 0.1, len: 0.38, width: 1.6, alt: 0.6, lrand: 0.6, bend: 0, soft: 0.03, seed: 5 }, { uv: w }), r = radial(n), z = wn(n, { freq: 5, oct: 4, seed: 3 }), heart = remap(n, add(n, r, mul(n, z, 0.3)), 0.6, 0.85);
+    n("output", COLOR([[0, "#050304"], [0.6, "#120b0a"], [1, "#2c1a14"]], FLAT), { value: z, alpha: max(n, mul(n, a, remap(n, z, 0.2, 0.7, { o0: 0.3 })), heart) });
+  });
+  tex("blastEmbers", "Embers in a blast mark (broken net)", n => { const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0, seed: 6 }), c = n("ax_cells", { kind: "crack", freq: 11, thick: 0.07, soft: 0.05, jit: 1, seed: 9 }, { uv: w }), z = wn(n, { freq: 4, oct: 3, seed: 13 }), r = radial(n); n("output", MASK(FLAT), { value: mul(n, mul(n, c, remap(n, z, 0.42, 0.62)), mul(n, remap(n, r, 0.2, 0.62), remap(n, r, 1, 0.75, { o0: 0.2 }))) }); });
+
+  /* ======== orbital strike ======== */
+  tex("lockCircle", "Lock circle (four brackets, ticks)", n => {
+    const t = n("lt_rays", { count: 48, inner: 0.395, len: 0.03, width: 0.18, alt: 0.45, lrand: 0, bend: 0, soft: 0.002, seed: 1 }), p = n("lt_rays", { count: 4, inner: 0.34, len: -0.1, width: 0.2, alt: 1, lrand: 0, bend: 0, soft: 0.002, seed: 1 }), a = n("polar", {}, {}), q = n("abs", {}, { x: sub(n, n("frac", {}, { x: add(n, mul(n, xy(n, "x", a), 4), k(n, 0.5)) }), k(n, 0.5)) }), gap = remap(n, q, 0.16, 0.165);
+    const tri = n("lt_rays", { count: 4, inner: 0.25, len: 0.085, width: 0.22, alt: 1, lrand: 0, bend: 0, soft: 0.002, seed: 1 }), l = max(n, mul(n, ring(n, 0.46, 0.018, 0.002), gap), mul(n, t, 0.7), mul(n, ring(n, 0.385, 0.004, 0.002), 0.8), tri, mul(n, ring(n, 0.09, 0.006, 0.002), 0.9)), r = radial(n), veil = mul(n, remap(n, r, 0.08, 0.5, { o0: 0.18, o1: 0 }), remap(n, r, 0.07, 0.085));
+    n("output", MASK({ edge: 0.01 }), { value: max(n, glow(n, l, 8, 0.35), veil) });
+  });
+  tex("beamFlow", "Energy that falls in a beam (seamless)", n => { const a = wn(n, { freq: 3, oct: 3, warp: 0.35, seed: 6 }, tiled(n, 3, 0.5)), b = wn(n, { kind: "ridged", freq: 2, oct: 2, warp: 0.4, seed: 15 }, tiled(n, 3, 0.5)); n("output", MASK(FLAT), { value: add(n, remap(n, a, 0.35, 0.72, { o1: 0.6 }), remap(n, b, 0.72, 0.96, { o1: 0.5 })) }); }, WRAP);
+  tex("hoopLine", "Hoop of light (thin line, tail above)", n => { const y = xy(n, "y"); n("output", MASK(FLAT), { value: mul(n, max(n, mul(n, remap(n, y, 0.04, 0.1), remap(n, y, 0.24, 0.16)), mul(n, remap(n, y, 1, 0.16, { curve: "in", pow: 2 }), 0.4)), remap(n, y, 0, 0.05)) }); }, WRAP);
+  const BEAM = r => [[r * 1.9, 0], [r * 1.25, 26], [r, 80], [r * 0.82, 240], [r * 0.62, 620], [r * 0.5, 1000]];
+  mesh("strikeBeam", "Beam from the sky (wide foot, 10 m)", n => lathe(n, BEAM(62), 2000, 48)); mesh("strikeHeart", "Heart of the beam from the sky (10 m)", n => lathe(n, BEAM(19), 2000, 32));
+  mesh("beamHoop", "Hoop around a beam (short wall)", n => cyl(n, 100, 104, 30, { seg: 72, hseg: 4 }));
+  tex("burstTeeth", "Burst of fire standing (sharp, tiles in U)", n => { const a = n("pt_tongues", { count: 17, height: 1, hrand: 0.7, width: 1.5, lean: 0.12, wave: 0, sharp: 1, seed: 21 }), y = xy(n, "y"); n("output", COLOR([[0, "#fff6d0"], [0.25, "#ffd050"], [0.5, "#ff8a18"], [0.75, "#d8300a"], [1, "#5a0c08"]], FLAT), { value: add(n, mul(n, y, 0.75), mul(n, remap(n, a, 0.5, 0), 0.35)), alpha: remap(n, a, 0.02, 0.1) }); }, WRAP);
+
+  /* ======== water swirl ======== */
+  const swirlUV = (n, tx, ty, lean) => n("append", {}, { x: add(n, mul(n, xy(n, "x"), tx), mul(n, xy(n, "y"), lean)), y: mul(n, xy(n, "y"), ty) });
+  const folds = n => { const uv = swirlUV(n, 1, 3, 1), a = wn(n, { freq: 2, oct: 2, warp: 0.25, seed: 6 }, { uv }), b = wn(n, { kind: "ridged", freq: 2, oct: 1, warp: 0.25, seed: 17 }, { uv }), y = xy(n, "y"); return max(n, add(n, remap(n, a, 0.4, 0.56, { o0: 0.05, o1: 0.36 }), mul(n, y, 0.18)), remap(n, b, 0.86, 0.93, { o1: 0.72 })); };
+  tex("swirlWater", "Water that turns (long folds, three blues, tiles in U)", n => n("output", COLOR(SEA, FLAT), { value: folds(n), alpha: k(n, 1) }), WRAP);
+  // V = 1 is the upper edge of the ribbon: a thick line of foam, the lower edge is torn
+  tex("swirlRibbon", "Ribbon of water (foam on the upper edge, torn below, tiles in U)", n => {
+    const y = xy(n, "y"), z = wn(n, { freq: 3, oct: 2, warp: 0.3, seed: 9 }, tiled(n, 3, 1)), o = mul(n, sub(n, z, k(n, 0.5)), 0.22), line = remap(n, add(n, y, o), 0.8, 0.83), low = remap(n, add(n, y, mul(n, o, 3)), 0.1, 0.14);
+    n("output", COLOR(SEA, FLAT), { value: max(n, add(n, folds(n), mul(n, y, 0.1)), line), alpha: mul(n, low, remap(n, add(n, y, mul(n, o, 0.6)), 1.02, 0.99)) });
+  }, WRAP);
+  const CREST = { count: 4, base: 0.42, height: 0.52, hrand: 0.55, width: 1.25, lean: 1.3, soft: 0.01, seed: 4 };
+  tex("swirlEdge", "Edge of turning water (mask: torn crests at the top, tiles in U)", n => { const c = n("pt_crest", Object.assign({ wisp: 0 }, CREST)); n("output", MASK(FLAT), { value: mul(n, c, remap(n, xy(n, "y"), 0, 0.03)) }); });
+  tex("swirlFoam", "Foam on turning water (crest line, tiles in U)", n => {
+    const c = n("pt_crest", Object.assign({ wisp: 0 }, CREST)), dp = [c, "depth"], z = wn(n, { freq: 4, oct: 3, warp: 0.4, seed: 9 }, tiled(n, 4, 1)), line = remap(n, add(n, dp, mul(n, sub(n, z, k(n, 0.5)), 0.16)), 0.13, 0.09); n("output", COLOR([[0, "#7ad8f0"], [0.5, "#d8f8fc"], [1, "#ffffff"]], FLAT), { value: remap(n, dp, 0.12, 0.03), alpha: mul(n, c, line) });
+  });
+  // rolled up around the center: arms of water, thin foam
+  tex("whirlArms", "Whirlpool (arms of water and foam, for Around the center)", n => {
+    const uv = tiled(n, 4, 1).uv, a = wn(n, { freq: 1, oct: 3, warp: 0.4, seed: 5 }, { uv }), b = wn(n, { kind: "ridged", freq: 2, oct: 2, warp: 0.35, seed: 12 }, { uv: tiled(n, 3, 1).uv }); n("output", COLOR(SEA, FLAT), { value: max(n, remap(n, a, 0.36, 0.52, { o0: 0.1, o1: 0.5 }), remap(n, b, 0.88, 0.94, { o1: 0.8 })), alpha: k(n, 1) });
+  }, WRAP);
+  tex("whirlMask", "Whirlpool (mask: torn border)", n => { const w = n("warp", { strength: 0.05, wscale: 5, evolve: 0, seed: 6 }), r = n("gradient", { kind: "radial" }, { uv: w }); n("output", MASK(FLAT), { value: remap(n, r, 0.1, 0.13) }); });
+  wall("swirlWall", "Wall of water (blue, foam on the tips, tiles in U)", SEA, { count: 8, lean: 1.2 }, 8);
+  mesh("swirlWave", "Wave that turns in a circle (low wall, lip thrown outside)", n => lathe(n, [[96, 0], [97, 22], [104, 48], [120, 74], [146, 92]], 400, 96));
+  mesh("swirlRibbons", "Three ribbons of water that climb (spirals, pointed ends)", n => { const S = (ua0, r0, r1, h, turns, width) => sweep(n, n("mcspiral", { turns, r0, r1, h, res: 64, dir: "ccw", ua0 }), RIB, { align: "center", width, segs: 160, wsegs: 4, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.45, ease: "out", roll: 78 }); return merge(n, S(0, 92, 44, 170, 1.25, 46), S(120, 88, 52, 128, 1.1, 38), S(240, 90, 36, 205, 1.35, 34)); });
 })();

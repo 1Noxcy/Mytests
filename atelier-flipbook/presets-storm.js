@@ -176,4 +176,106 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
   // eight slabs of stone pushed up around a hole
   mesh("stoneCrater", "Crater of stone slabs (tilted outside)", n => fade(n, all(n, [[92, 8, 100, 50], [100, 55, 78, 40], [90, 98, 108, 56], [102, 148, 84, 44], [92, 190, 112, 52], [100, 236, 80, 42], [94, 278, 104, 55], [104, 322, 74, 38], [62, 32, 46, 64], [60, 170, 50, 66], [64, 300, 44, 62]].map(([d, a, s, lean], i) =>
     move(n, n("mdebchunk", { style: "stone", size: s, lx: 0.32, ly: 0.8, lz: 1.15, sdetail: 0, cuts: 13, depth: 0.42, rough: 0, seed: i * 3 + 2 }), { ux: d * Math.cos(a * RAD), uy: d * Math.sin(a * RAD), uz: s * 0.17, pitch: -lean, yaw: a + (i % 3 - 1) * 12 }))), 0, 0, 0, { write: "rgb", mult: false }));   // white vertex colors: the paint keeps its own
+
+  /* ======== v137, second batch: slashes, comet, black hole, poison dome, sky laser, great wave ======== */
+  const strands = (n, tileY, seed, p) => smooth(n, 2, seed, Object.assign({ oct: 2, warp: 0.12 }, p), uvn(n, 1, tileY)), half = (n, a) => sub(n, a, k(n, 0.5));
+  // three values: a hard bright edge, a clear band, a deep body whose tail breaks into strands. The head is at U = 1, the edge at V = 1
+  const ragged = (n, o) => {
+    const { u, e } = T.slashUV(n), i = sub(n, k(n, 1), e), w = mul(n, remap(n, u, 0, 0.7, { curve: "in", pow: o.pow }), remap(n, u, 1, 0.8, { curve: "out", pow: 1.6 })), q = n("div", {}, { a: i, b: max(n, w, k(n, 0.004)) });
+    const st = o.st(n), tear = remap(n, u, 0.95, 0.15, { o0: 0.25, o1: 1.5, curve: "lin" }), d = add(n, q, mul(n, half(n, st), tear)), body = remap(n, d, 0.98, 0.86), band = remap(n, add(n, q, mul(n, half(n, st), 0.55)), 0.62, 0.5), line = mul(n, remap(n, q, o.line + 0.07, o.line), remap(n, u, 0.12, 0.5, { o0: 0.25 })), far = remap(n, u, 0.02, 0.4);
+    return mul(n, max(n, line, mul(n, body, mul(n, far, add(n, add(n, k(n, 0.16), mul(n, band, 0.3)), mul(n, remap(n, st, 0.55, 0.8), 0.16))))), remap(n, w, 0.004, 0.03));
+  };
+  tex("raggedBlade", "Blade with a ragged tail (3 values, edge at V = 1)", n => n("output", MASK({ edge: 0 }), { value: ragged(n, { pow: 0.9, line: 0.15, st: n => strands(n, 9, 14) }) }));
+  tex("fireBlade", "Blade of fire (3 values, tongues inside)", n => n("output", MASK({ edge: 0 }), { value: ragged(n, { pow: 0.8, line: 0.12, st: n => smooth(n, 3, 9, { oct: 3, warp: 0.5 }, uvn(n, 1, 3)) }) }));
+  // three thin blades around the big one, pointed at both ends
+  mesh("slashThreads", "Thin slashes (four, pointed, around a big one)", n => { const S = (r, a, b, w, t) => sweep(n, K.arc(n, r, a, b), RIB, { width: w, segs: 96, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: t }); return move(n, merge(n, S(137, -22, -176, 5, 0.06), S(146, -70, -150, 3.5, 0.1), S(108, -48, -205, 4, 0), S(84, -80, -190, 3, -0.04)), { uz: 100 }); });
+  // a thin cut on the ground, pointed at both ends, short splinters on its sides
+  tex("cutScar", "Cut in the ground (thin, pointed, splinters)", n => {
+    const w = n("warp", { strength: 0.012, wscale: 9, evolve: 0, seed: 6 }), x = xy(n, "x", w), y = xy(n, "y", w), end = mul(n, remap(n, x, 0.02, 0.45, { curve: "in", pow: 0.8 }), remap(n, x, 0.98, 0.7)), d = abs(n, half(n, y)), cut = remap(n, sub(n, mul(n, end, 0.018), d), -0.002, 0.004), C = (o, a, b, t) => remap(n, sub(n, mul(n, mul(n, remap(n, x, a, a + 0.2), remap(n, x, b, b - 0.12)), t), abs(n, sub(n, d1, k(n, o)))), -0.001, 0.003), d1 = sub(n, half(n, y), mul(n, half(n, x), 0.05)), sp = max(n, C(0.045, 0.3, 0.68, 0.007), C(-0.05, 0.45, 0.86, 0.006), C(0.085, 0.52, 0.74, 0.004)), halo = mul(n, remap(n, d, 0.09, 0, { curve: "in", pow: 2.2, o1: 0.35 }), end);
+    n("output", MASK({ edge: 0 }), { value: max(n, cut, halo, mul(n, sp, 0.8)) });
+  });
+  // the trace of a wide cleave: a crescent of cracks, open on one side
+  tex("arcScar", "Burnt arc (crescent on the ground, for a wide cleave)", n => {
+    const pol = n("polar", {}, { uv: n("warp", { strength: 0.018, wscale: 7, evolve: 0, seed: 4 }) }), a = xy(n, "x", pol), r = xy(n, "y", pol), side = remap(n, a, 0, 1, { curve: "bump" }), wd = mul(n, remap(n, side, 0.15, 0.95), 0.16), S = (count, h, seed, up) => remap(n, n("pt_tongues", { count, height: h, hrand: 0.8, width: 0.24, lean: 0.35, wave: 0.7, sharp: 0.9, seed }, { uv: n("append", {}, { x: a, y: up ? sub(n, r, k(n, 0.8)) : sub(n, k(n, 0.8), r) }) }), 0, 0.3), z = max(n, mul(n, S(26, 0.3, 5), remap(n, r, 0.8, 0.79)), mul(n, S(19, 0.16, 8, 1), remap(n, r, 0.8, 0.81))), d = sub(n, wd, abs(n, sub(n, r, k(n, 0.74)))), line = mul(n, mul(n, remap(n, sub(n, mul(n, side, 0.026), abs(n, sub(n, r, k(n, 0.8)))), 0, 0.012), k(n, 1)), remap(n, smooth(n, 5, 3), 0.36, 0.5)), veins = mul(n, z, remap(n, side, 0.25, 0.7));
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, line, mul(n, veins, 0.9), mul(n, remap(n, d, -0.06, 0.14, { curve: "in", pow: 2, o1: 0.35 }), remap(n, r, 0.55, 0.75))), remap(n, side, 0.05, 0.4)) });
+  });
+
+  /* ---- comet ---- */
+  tex("violetFacets", "Violet facets (dark side, pink light, for MatCap)", n => {
+    const d = add(n, mul(n, xy(n, "x"), 0.5), mul(n, xy(n, "y"), 0.5)), rim = remap(n, radial(n), 0.1, 0, { o1: 0.3 });
+    n("output", COLOR([[0, "#0c0430"], [0.26, "#260a78"], [0.42, "#5a16c8"], [0.56, "#a82cf0"], [0.7, "#f060e8"], [0.84, "#ffb8f4"], [1, "#ffffff"]], { edge: 0 }), { value: add(n, remap(n, d, 0.25, 0.93, { curve: "lin" }), rim), alpha: k(n, 1) });
+  });
+  mesh("cometCrystal", "Crystal of a comet (cut point along +X, broken back)", n => {
+    const P = [[0, 0], [0.62, 0.07], [1, 0.46], [0.7, 0.7], [0, 1]], G = (r, h, x, y, z, pi, ya) => move(n, gem(n, P, r, h, 6, x * 3, { usx: 0.85 }), { ux: x, uy: y, uz: z, pitch: -90 + pi, yaw: ya });
+    return all(n, [G(33, 170, -78, 0, 0, 0, 0), G(17, 92, -84, 16, 14, -13, 15), G(16, 84, -90, -18, 9, -9, -17), G(15, 78, -88, 4, -21, 16, 5), G(9, 52, -102, 24, -8, 8, 24), G(9, 50, -104, -20, -14, 10, -22)]);
+  });
+  // strands that leave the head (on the right) and end one after the other
+  tex("cometStrands", "Tail of a comet (sharp strands, head on the right)", n => {
+    const x = xy(n, "x"), m = half(n, xy(n, "y")), w = mul(n, remap(n, x, 0, 0.8, { curve: "in", pow: 0.7, o0: 0.05, o1: 0.25 }), remap(n, x, 1, 0.5, { curve: "out", pow: 1.7 })), y = n("div", {}, { a: m, b: max(n, w, k(n, 0.004)) }), d = abs(n, y), uv = n("append", {}, { x: add(n, mul(n, y, 0.5), k(n, 0.5)), y: sub(n, k(n, 0.96), x) }), S = (count, height, width, seed) => n("pt_tongues", { count, height, hrand: 0.8, width, lean: 0.03, wave: 0.12, sharp: 0.75, seed }, { uv }), inn = remap(n, d, 1, 0.9);
+    const a = S(13, 0.96, 1.9, 4), b = S(9, 0.85, 1.5, 12), core = mul(n, remap(n, d, 0.34, 0.1), remap(n, x, 0.3, 0.85, { curve: "in", pow: 1.5 }));
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, mul(n, remap(n, a, 0, 0.2), 0.22), mul(n, remap(n, a, 0.35, 0.55), 0.42), mul(n, remap(n, b, 0.2, 0.45), 0.5), core), inn) });
+  });
+
+  /* ---- black hole ---- */
+  // thin lines along U: rolled up around the center they are orbits
+  tex("orbitLines", "Orbits of light (thin lines with a head, seamless, for Around the center)", n => {
+    const uv = n("append", {}, { x: xy(n, "y"), y: xy(n, "x") }), L = (count, width, seed, pow, turns) => { const b = n("pt_bars", { count, width, wrand: 0.85, soft: 0.6, seed }, { uv }), f = n("frac", {}, { x: add(n, mul(n, xy(n, "x"), k(n, turns)), mul(n, [b, "id"], 7)) }); return mul(n, b, mul(n, remap(n, f, 0, 0.94, { curve: "in", pow }), remap(n, f, 1, 0.97))); }, c = smooth(n, 2, 9, { oct: 2 });
+    n("output", MASK({ edge: 0 }), { value: max(n, L(17, 0.42, 4, 1.8, 1), mul(n, L(30, 0.22, 9, 1.3, 2), 0.7), mul(n, remap(n, c, 0.3, 0.8), 0.13)) });
+  }, WRAP);
+  tex("orbitMask", "Shape of a disc of matter (mask: hole, soft outside)", n => { const r = radial(n); n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, r, 0.03, 0.4), remap(n, r, 0.82, 0.68)) }); });
+  tex("blackHeart", "Black heart (pure black, thin ring of light)", n => {
+    const w = n("warp", { strength: 0.006, wscale: 5, evolve: 0, seed: 3 }), l = ring(n, 0.34, 0.009, 0.003, w), up = remap(n, add(n, mul(n, xy(n, "y"), 0.7), mul(n, xy(n, "x"), 0.3)), 0.25, 0.75, { o0: 0.45 }), disc = n("shape", { shape: "circle", size: 0.34, soft: 0.004 }), inn = mul(n, mul(n, remap(n, radial(n), 0.46, 0.33, { curve: "in", pow: 2 }), disc), mul(n, remap(n, xy(n, "y"), 0.5, 0.85), 0.55)), halo = mul(n, remap(n, radial(n), 0.04, 0.33, { curve: "in", pow: 2 }), remap(n, disc, 1, 0, { o1: 0.42 }));
+    n("output", COLOR([[0, "#000000"], [0.25, "#1c1a78"], [0.5, "#6a5cff"], [0.75, "#d8b8ff"], [1, "#fffaf0"]], { edge: 0 }), { value: max(n, mul(n, l, up), inn, halo), alpha: max(n, disc, l, halo) });
+  });
+
+  /* ---- poison dome ---- */
+  // cells of every size, lines that get thin and break
+  tex("poisonVeins", "Veins of poison (uneven cells, broken lines, seamless)", n => {
+    const w = n("warp", { strength: 0.09, wscale: 2, evolve: 0, seed: 7 }), z = smooth(n, 2, 31, { oct: 2 }), t = remap(n, z, 0.25, 0.75, { curve: "lin", o0: 0.2, o1: 1.1 }), W = (f, s, x) => n("ax_cells", { kind: "web", freq: f, jit: 1, thick: 0.055, seed: s }, { uv: n("uv", { tileX: x, tileY: 1 }, { uv: w }) }), a = remap(n, mul(n, W(2, 5, 2), t), 0.2, 0.38), b = remap(n, mul(n, W(5, 9, 2), remap(n, z, 0.6, 0.35)), 0.3, 0.5);
+    n("output", MASK({ edge: 0 }), { value: max(n, a, mul(n, b, 0.6)) });
+  }, WRAP);
+  tex("poisonLight", "Light of a poison dome (3 values, for MatCap)", n => {
+    const w = n("warp", { strength: 0.05, wscale: 3, evolve: 0, seed: 5 }), r = n("gradient", { kind: "radial", scale: 1, offY: -0.1 }, { uv: w }); n("output", COLOR([[0, "#04382c"], [0.24, "#075442"], [0.36, "#0f8450"], [0.56, "#2fae2c"], [0.68, "#86e41a"], [0.86, "#c4fa34"], [1, "#f0ff8c"]], { edge: 0 }), { value: r, alpha: k(n, 1) });
+  });
+  puffs("toxicPuffs", "Toxic puffs atlas 2×2 (painted, light from above)", [[0, "#04302a"], [0.35, "#0c6248"], [0.7, "#2aa85a"], [1, "#a8f050"]], { soft: 0.12, count: 20, stretch: 0.1 }, 1);
+  // rolled up around the center: mist that leaves the foot of a dome, torn outside
+  tex("creepMist", "Creeping mist (tongues, for Around the center)", n => {
+    const w = n("warp", { strength: 0.03, wscale: 4, evolve: 0, seed: 9 }), y = xy(n, "y", w), T1 = (count, h, seed, b) => n("pt_tongues", { count, height: h, hrand: 0.7, width: 2.2, lean: 0.6, wave: 0.6, sharp: 0.6, seed }, { uv: n("append", {}, { x: xy(n, "x", w), y: sub(n, k(n, b), y) }) }), z = smooth(n, 3, 6, { oct: 3 });
+    const t = max(n, remap(n, T1(15, 0.4, 9, 0.42), 0, 0.35), mul(n, remap(n, T1(23, 0.3, 4, 0.44), 0, 0.5), 0.6)); n("output", MASK({ edge: 0 }), { value: mul(n, t, mul(n, remap(n, z, 0.25, 0.7, { o0: 0.35 }), remap(n, y, 0, 0.4, { o0: 0.1 }))) });
+  });
+
+  /* ---- sky laser ---- */
+  // like the paint of the laser, but its two sides are transparent: with a distortion they tear
+  tex("laserTorn", "Laser column, torn sides (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fff6d0"], [0.13, "#fff0b8"], [0.22, "#ffd066"], [0.34, "#ffa838"], [0.46, "#f47a22"], [0.54, "#d84614"], [0.68, "#a82408"], [0.82, "#5a0c04"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.87, 0.81) });
+  });
+  // for a sprite that faces the camera, over a column of light: only its two sides, torn into flames
+  tex("sideFlames", "Torn sides of a beam (seamless upward)", n => {
+    const d = mul(n, abs(n, half(n, xy(n, "x"))), 2), z = smooth(n, 2, 4, { oct: 3, warp: 0.35 }, uvn(n, 5, 1)), z2 = smooth(n, 3, 15, { oct: 2, warp: 0.4 }, uvn(n, 6, 1)), o = add(n, d, mul(n, half(n, z), 0.62)), inn = remap(n, add(n, d, mul(n, half(n, z2), 0.4)), 0.6, 0.74), a = mul(n, remap(n, o, 0.86, 0.8), inn);
+    n("output", COLOR([[0, "#7a1204"], [0.3, "#d83408"], [0.55, "#ff7c1a"], [0.8, "#ffc044"], [1, "#fff0b0"]], { edge: 0 }), { value: mul(n, remap(n, o, 0.88, 0.5, { curve: "lin" }), remap(n, z2, 0.25, 0.7, { o0: 0.45 })), alpha: a });
+  }, WRAP);
+  // rolled up around the center: a white line, flames that leave outside
+  tex("burnRing", "Burning ring (flames outside, for Around the center)", n => {
+    const y = xy(n, "y"), b = 0.41, up = p => n("append", {}, { x: xy(n, "x"), y: sub(n, k(n, p), y) }), a = n("pt_tongues", { count: 34, height: 0.27, hrand: 0.85, width: 1.3, lean: 0.5, wave: 0.5, sharp: 1, seed: 7 }, { uv: up(b) }), c = n("pt_tongues", { count: 20, height: 0.4, hrand: 0.8, width: 0.6, lean: 0.6, wave: 0.6, sharp: 1.3, seed: 15 }, { uv: up(b) }), cut = remap(n, y, b + 0.015, b);
+    n("output", MASK({ edge: 0 }), { value: max(n, mul(n, mul(n, max(n, remap(n, a, 0, 0.6), mul(n, remap(n, c, 0, 0.6), 0.7)), cut), remap(n, y, 0.1, 0.4, { o0: 0.25 })), remap(n, abs(n, sub(n, y, k(n, b))), 0.022, 0.006), remap(n, abs(n, sub(n, y, k(n, b))), 0.12, 0, { curve: "in", pow: 2, o1: 0.4 })) });
+  });
+  tex("charredGround", "Charred ground (black, torn border, embers in the cracks)", n => {
+    const w = n("warp", { strength: 0.04, wscale: 7, evolve: 0, seed: 8 }), rays = n("ax_rays", { count: 38, width: 1, wrand: 0.7, inner: 0, len: 0.5, lrand: 0.6, taper: 0.8, soft: 1, flick: 0, seed: 9 }, { uv: w }), r = n("gradient", { kind: "radial" }, { uv: w }), z = smooth(n, 5, 22), d = add(n, add(n, r, mul(n, remap(n, rays, 0, 0.7), 0.2)), mul(n, half(n, z), 0.25)), cr = n("ax_cells", { kind: "crack", freq: 8, jit: 1, thick: 0.03, soft: 0.05, seed: 3 }, { uv: w }), hot = mul(n, mul(n, cr, remap(n, z, 0.4, 0.62)), remap(n, d, 0.22, 0.5));
+    n("output", COLOR([[0, "#080302"], [0.25, "#2a0a04"], [0.5, "#c83408"], [0.8, "#ffa030"], [1, "#fff0b0"]], { edge: 0 }), { value: hot, alpha: remap(n, d, 0.16, 0.42) });
+  });
+
+  /* ---- great wave ---- */
+  // on the mesh of the rolling wave: the top of the picture is the tip of the lip, its bottom is the foot. Solid foam at the border, then lace, then threads
+  tex("laceFoam", "Foam of a wave (lace with holes, 2 values, tiles in U)", n => {
+    const y = xy(n, "y"), w = n("warp", { strength: 0.05, wscale: 3, evolve: 0, seed: 8 }), z = smooth(n, 4, 11), z2 = smooth(n, 9, 5, { oct: 2 }), web = (f, s, x, ty) => n("ax_cells", { kind: "edge", freq: f, jit: 1, seed: s }, { uv: n("uv", { tileX: x, tileY: ty }, { uv: w }) });
+    const big = remap(n, web(3, 5, 3, 2), 0, 0.5, { curve: "lin", o0: 1, o1: 0 }), small = remap(n, web(5, 12, 3, 2), 0, 0.5, { curve: "lin", o0: 1, o1: 0 }), lace = max(n, big, mul(n, small, 0.72));
+    const top = remap(n, y, 0.64, 1.04, { curve: "in", pow: 1.4 }), foot = remap(n, y, 0.24, 0, { curve: "in", pow: 1.4 }), cov = add(n, max(n, top, foot), mul(n, half(n, z), 0.5)), body = remap(n, add(n, cov, mul(n, sub(n, lace, k(n, 1)), 0.62)), 0.02, 0.2), drip = n("pt_tongues", { count: 15, height: 0.6, hrand: 0.9, width: 0.5, lean: 0.4, wave: 0.4, sharp: 1.7, seed: 6 }, { uv: n("append", {}, { x: xy(n, "x", w), y: n("oneminus", {}, { x: xy(n, "y", w) }) }) }), a = max(n, body, mul(n, mul(n, remap(n, drip, 0.1, 0.55), 0.75), remap(n, z2, 0.35, 0.55)));
+    n("output", COLOR([[0, "#1c8496"], [0.35, "#4cbcc0"], [0.6, "#aeeee6"], [0.8, "#f0fffc"], [1, "#ffffff"]], { edge: 0 }), { value: add(n, add(n, mul(n, remap(n, z2, 0.32, 0.62), 0.38), mul(n, remap(n, lace, 0.35, 0.8), 0.42)), mul(n, remap(n, cov, 0.1, 0.8), 0.28)), alpha: a });
+  }, WRAP);
+  puffs("foamPuffs", "Foam puffs atlas 2×2 (white, blue shadow)", [[0, "#2a8c9c"], [0.35, "#6accd0"], [0.65, "#d0f8f4"], [1, "#ffffff"]], { light: 100, soft: 0.04, count: 20, size: 0.23 }, 0.45);
+  // the lip and the foot are torn before the end of the mesh: no straight cut
+  tex("crestMask", "Shape of a rolling wave, torn lip and foot (mask)", n => {
+    const b = smooth(n, 4, 17), c = smooth(n, 7, 8), x = remap(n, xy(n, "x"), 0, 1, { curve: "bump" }), y = xy(n, "y"), t = mul(n, half(n, b), 0.35), e = add(n, mul(n, half(n, b), 0.1), mul(n, half(n, c), 0.08));
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, add(n, sub(n, x, mul(n, remap(n, y, 0.25, 1, { curve: "in", pow: 1.5 }), 0.42)), t), 0.05, 0.2), remap(n, add(n, y, e), 0.935, 0.9)), remap(n, add(n, y, mul(n, e, 0.7)), 0.045, 0.075)) });
+  });
 })();
