@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 133** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 134** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v134 : les autres effets passent aux textures qui défilent (23 décembre 2026)
+
+- **34 effets sur 41** ont maintenant au moins une texture qui défile (**Panner**). Les 7 autres n'en ont pas besoin : `Torch`, `Campfire`, `Explosion`, `Ground slam`, l'encre et les deux coups d'épée simples.
+- **Torch et Campfire reprennent leur flipbook de flamme** : c'est lui qui rend le mieux pour un petit feu, la version qui défilait était moins propre.
+- **Refaits sans flipbook en boucle** : `Poison dome` (les pétales et leur lumière), `Snake bite` (la flaque d'acide), `Sky laser` (la colonne, les barres, le pied en feu et les branches brûlées).
+- **Lumière qui coule** : `Heal aura`, les colonnes de lumière du soleil, de la lune et du verdict, les runes au sol, les fissures, les feux au pied des effets, les traînées des comètes et des projectiles, l'eau et les tourbillons.
+- **Polissage** : les cristaux d'`Ice burst` et de `Frozen tomb` ont des arêtes claires et une lumière à l'intérieur (Fresnel) ; la boule de feu d'`Explosion` s'efface plus tôt sous la fumée et ne fait plus de croûte brune.
+- Dans la liste des calques, **Panner** s'affiche aussi quand seule la seconde texture défile.
+- **Ajoutées** : 12 textures, dont `Streaks of light` et `Fade upward` pour fabriquer une colonne de lumière. Les anciens flipbooks restent dans la bibliothèque.
+- **Pas encore fait** : `Great wave`, `Ice arrow`, `Spirit orb` et `Prism laser` seront repris plus en profondeur ; beaucoup de préréglages utilisent encore Custom Code. Ces versions n'ont pas encore passé de vote à l'aveugle.
+
+- Vérifié dans Chromium : 93 flipbooks, 135 textures, 84 meshes et 194 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.45.0 est construit mais pas lancé ici.
 
 ## Nouveautés v133 : des textures qui défilent (Panner) à la place des flipbooks (23 décembre 2026)
 
