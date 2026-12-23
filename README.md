@@ -4,7 +4,21 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 135** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 136** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v136 : Great wave refaite, huit effets polis (23 décembre 2026)
+
+- **Great wave** est refaite : une vraie vague creuse, avec une lèvre qui retombe, de l'écume et des filets de lumière qui montent (textures qui défilent, sans flipbook). Le mesh `Rolling wave` se fabrique dans l'outil avec le nœud **Revolve (Lathe)**.
+- **Cursed ground** : un tourbillon violet tourne sous les fissures, à la place du centre noir.
+- **Ice arrow** : les cristaux de l'impact sont plus grands, plus clairs, avec un bord lumineux (Fresnel).
+- **Orbital strike** : des braises restent dans la fumée, qui dure plus longtemps. **Ice burst** : cristaux plus bleus.
+- **Moins de blanc brûlé** : `Prism laser`, `Spirit orb` et `Crystal comet`.
+- **Vote à l'aveugle** (3 juges neufs, images fixes, v135 contre v136) : ces 8 effets gagnent à 3 voix sur 3. La nouvelle `Explosion` a perdu (1 sur 3), elle reste comme avant. Retouchés après le vote : les côtés de `Great wave` et le bord lumineux d'`Ice arrow`.
+- **Reste faible, d'après les juges** : la vague ressemble encore à une feuille coupée sur les côtés, l'impact d'`Orbital strike` est trop blanc, la fumée d'`Explosion` devient brune trop vite, la tache de givre d'`Ice burst` est plate.
+- **Ajoutés** : 3 textures et 1 mesh.
+
+- Vérifié dans Chromium : 97 flipbooks, 147 textures, 87 meshes et 212 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.47.0 est construit mais pas lancé ici.
 
 ## Nouveautés v135 : plus de Custom Code dans les effets (23 décembre 2026)
 

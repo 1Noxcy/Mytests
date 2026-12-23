@@ -230,7 +230,7 @@
     ice: { name: "Ice burst", dur: 1.8, cam: { dist: 620, tz: 75, pitch: -14 }, layers: [
       { name: "Flash", tex: "tex:starGlint", life: 0.14, size: 340, pz: 60, bright: 2, c0: "#ffffff", c1: "#6fd0ff", fout: 0.8 },
       { name: "Shards", mesh: "mesh:iceShard", count: 20, life: 1.1, lifeVar: 0.3, mscale: 0.5, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 40, vel: "cone", cone: 150, speed: 620, speedVar: 0.5, grav: -1200, rotRand: true, spin: 400, blend: "lit", c0: "#bfe6ff", c1: "#bfe6ff", fout: 0 },
-      { name: "Spikes", mesh: "mesh:iceSpikes", life: 1.75, mscale: 1, s0: 0.15, s1: 1, pz: -4, blend: "lit", c0: "#9ad8f6", c1: "#9ad8f6", fout: 0 },
+      { name: "Spikes", mesh: "mesh:iceSpikes", life: 1.75, mscale: 1, s0: 0.15, s1: 1, pz: -4, blend: "lit", c0: "#84d0f8", c1: "#6cc0f2", fout: 0 },
       { name: "Cold light", mesh: "mesh:iceSpikes", tex: "tex:perlin", life: 1.75, mscale: 1.01, s0: 0.15, s1: 1, pz: -4, tileU: 0.5, tileV: 0.5, panX: 0.05, panY: 0.12, tex2: "tex:perlin", t2m: "mul", t2s: 0.7, t2b: 2.2, t2U: 0.7, t2V: 0.7, t2Y: -0.16, rim: true, rpow: 2.6, rmin: 0, bright: 0.35, cr: "#b8ecff", c0: "#2ac8d8", c1: "#1cb0d0", fin: 0.05, fout: 0.25 },
       { name: "Cold mist", tex: "smokeAtlas", count: 30, life: 1.5, lifeVar: 0.3, size: 105, sizeVar: 0.4, s0: 0.35, s1: 1.6, pz: 16, shape: "ring", radius: 60, vel: "radial", flat: 1, speed: 460, speedVar: 0.4, drag: 3, rotRand: true, spin: 14, blend: "alpha", c0: "#bfe2f6", c1: "#6fa4c8", alpha: 0.18, fin: 0.12, fout: 0.7 },
       { name: "Frost on the ground", tex: "frostSpread", life: 1.75, size: 430, alpha: 0.6, c0: "#7fb4d8", c1: "#7fb4d8", pz: 2, align: "ground", blend: "alpha", bright: 1, sub: "life", fout: 0.3 },

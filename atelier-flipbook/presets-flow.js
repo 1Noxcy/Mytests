@@ -109,6 +109,19 @@
   tex("beamTips", "Beam, both ends in a point (mask, along U)", n => {
     const x = xy(n, "x"), y = n("abs", {}, { x: sub(n, xy(n, "y"), k(n, 0.5)) }), w = mul(n, remap(n, x, 0, 0.2, { o0: 0.02, curve: "smooth" }), remap(n, x, 1, 0.8, { o0: 0.02, curve: "smooth" })); n("output", MASK({ edge: 0 }), { value: remap(n, sub(n, mul(n, w, k(n, 0.55)), y), 0, 0.09) });
   });
+  // ---- v136: a wave that rolls. On the mesh: U along the wave, the top of the picture is the tip of the lip, its bottom is the foot
+  tex("rollShade", "Colors of a rolling wave (dark foot, clear lip)", n => {
+    const y = xy(n, "y"), b = n("ax_wnoise", { kind: "smooth", freq: 3, oct: 2, warp: 0.5, evolve: 0, seed: 5 }); n("output", COLOR([[0, "#0c5a78"], [0.3, "#14809a"], [0.55, "#26b4bc"], [0.78, "#6ae4d4"], [1, "#c8fff0"]], { edge: 0 }), { value: add(n, remap(n, y, 0, 0.9, { curve: "in", pow: 1.2, o0: 0.06, o1: 0.92 }), mul(n, sub(n, b, k(n, 0.5)), k(n, 0.22))) });
+  }, WRAP);
+  tex("rollFoam", "Foam of a rolling wave (torn lip, drips, threads; tiles in U)", n => {
+    const y = n("oneminus", {}, { x: xy(n, "y") }), w = n("warp", { strength: 0.035, wscale: 5, evolve: 0, seed: 8 }), b = n("ax_wnoise", { kind: "smooth", freq: 6, oct: 3, warp: 0.6, evolve: 0, seed: 11 }), lip = remap(n, add(n, y, mul(n, sub(n, b, k(n, 0.5)), k(n, 0.2))), 0.075, 0.045), foot = remap(n, add(n, xy(n, "y"), mul(n, sub(n, b, k(n, 0.5)), k(n, 0.25))), 0.045, 0.02),
+      flip = n("append", {}, { x: [n("split", {}, { uv: w }), "x"], y: n("oneminus", {}, { x: [n("split", {}, { uv: w }), "y"] }) }), long = n("pt_tongues", { count: 17, height: 0.42, hrand: 0.9, width: 0.8, lean: 0.4, wave: 0.35, sharp: 1.6, seed: 6 }, { uv: flip }), thin = n("pt_tongues", { count: 30, height: 0.75, hrand: 0.9, width: 0.45, lean: 0.5, wave: 0.4, sharp: 1.8, seed: 13 }, { uv: flip });
+    n("output", MASK({ edge: 0 }), { value: max(n, max(n, max(n, lip, foot), remap(n, long, 0.15, 0.4)), mul(n, remap(n, thin, 0.2, 0.7), k(n, 0.55))) });
+  });
+  tex("rollMask", "Shape of a rolling wave (mask: thin torn ends)", n => {
+    const b = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 3, warp: 0.6, evolve: 0, seed: 17 }), x = remap(n, xy(n, "x"), 0, 1, { curve: "bump" }), y = xy(n, "y"), t = mul(n, sub(n, b, k(n, 0.5)), k(n, 0.35));
+    n("output", MASK({ edge: 0 }), { value: mul(n, remap(n, add(n, sub(n, x, mul(n, remap(n, y, 0.25, 1, { curve: "in", pow: 1.5 }), k(n, 0.42))), t), 0.05, 0.2), remap(n, add(n, y, mul(n, sub(n, b, k(n, 0.5)), k(n, 0.3))), 0.985, 0.965)) });
+  });
   const book = (key, name, o, fn) => { AF.flipbookPresets[key] = AF.presetGraph(key, Object.assign({ name, mode: "oneshot", cols: 4, rows: 4, cell: 384, fps: 24, quality: 2 }, o), fn); };
   book("splashBurst", "Water burst (pointed tongues, from above)", { fps: 30 }, n => {
     const z = n("ax_wnoise", { kind: "smooth", freq: 5, oct: 3, warp: 0.6, evolve: 0.6, seed: 21 }), s = n("pt_splash", { count: 11, rrand: 0.4, width: 0.045, seed: 4 }, { noise: z, uv: n("warp", { strength: 0.06, wscale: 3, evolve: 1, seed: 9 }) }), d = [s, "depth"];
