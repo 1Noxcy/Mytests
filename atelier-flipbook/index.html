@@ -996,6 +996,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="mesh-lathe.js"></script>
 <script src="mesh-debris.js"></script>
 <script src="mesh-fracture.js"></script>
+<script src="mesh-bloom.js"></script>
 <script src="mesh-fbx.js"></script>
 <script src="lib-thumbs.js" defer></script>
 <script src="lib-thumbs-2.js" defer></script>
@@ -1027,6 +1028,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="presets-game-4.js"></script>
 <script src="presets-game-5.js"></script>
 <script src="presets-game-6.js"></script>
+<script src="presets-vat.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
 <script src="fx-matprev.js"></script>
@@ -4583,7 +4585,8 @@ const HTEX = { memo: new Map(), sig: new WeakMap(), pending: 0,
     for (let f = 0; f < b.frames; f++) { const a = new Float32Array(S * S), cx = f % b.cols * S, cy = Math.floor(f / b.cols) * S; for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const o = ((cy + S - 1 - j) * c.width + cx + i) * 4, A = x[o + 3] / 255; a[j * S + i] = (0.2126 * x[o] + 0.7152 * x[o + 1] + 0.0722 * x[o + 2]) / 255 * A; } out.frames.push(a); }
     if (HTEX.memo.size > 12) HTEX.memo.delete(HTEX.memo.keys().next().value); if (!b.waitImages) HTEX.memo.set(k, out); return out; } };
 AF.heightTex = { key: HTEX.key, get: HTEX.get, list: () => FXHOST.presetList(false), name: k => FXHOST.presetName(k), has: () => !!HTEX.graph() };
-function bakeMesh(d) { const back = swapProject(d); try { if (!meshMoves()) return [meshAt(0)]; const n = Math.min(P.meshFrames, 32); return Array.from({ length: n }, (_, i) => meshAt(i / (P.meshLoop === false ? n - 1 : n))); } finally { back(); } }
+function bakeMesh(d) { const back = swapProject(d); try { if (!meshMoves()) return [meshAt(0)]; const n = Math.min(P.meshFrames, 96), a = Array.from({ length: n }, (_, i) => meshAt(i / (P.meshLoop === false ? n - 1 : n))); a.loop = P.meshLoop !== false;
+    a.vat = a.every(m => m.positions.length === a[0].positions.length && m.indices.length === a[0].indices.length && m.indices.every((v, i) => v === a[0].indices[i])); return a; } finally { back(); } }   // vat: the same vertices on every frame
 const presetFn = k => k.startsWith("tex:") ? (AF.texturePresets || {})[k.slice(4)] : k.startsWith("mesh:") ? AF.meshPresets[k.slice(5)] : PRESETS[k];
 const FXHOST = {
   busy: () => swapped || !!exporting, fieldRow, gifEncode, persist: schedulePersist, bakeTexture, bakeSteps, bakeMesh,
@@ -4598,6 +4601,7 @@ const FXHOST = {
   exportTexture: async (d, name, max) => { const back = swapProject(d);
     try { const cell = isImg() ? 1024 : [1024, 512, 256, 128, 64].find(c => c <= (max || 256) && c * Math.max(GC(), GR()) <= 4096) || 64, info = { cols: GC(), rows: GR(), frames: frameCount(), mode: outputNode().p.alphaMode };
       return Object.assign(info, { name, file: name + ".png", blob: await exportAt(cell, 2) }); } finally { back(); } },
+  exportVAT: async (d, name) => { const back = swapProject(d); try { return await AF.meshView._debug.vatFiles(name); } finally { back(); } },   // v140: null when the vertices change
   exportMesh: async (d, name) => { const back = swapProject(d); try { const r = AF.meshView._debug.buildExport(Object.assign({}, AF.meshView._debug.XP_DEF, { fmt: "fbx", raw: true, mtl: false, split: false, name })); return { file: name + ".fbx", blob: r.blob, animated: meshMoves() }; } finally { back(); } }
 };
 (AF.exportExtras = AF.exportExtras || []).push({ id: "outputs", label: "Other outputs of the graph", on: () => true,

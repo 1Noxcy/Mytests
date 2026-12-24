@@ -880,8 +880,14 @@ void main(){
     const v = lastEval.values.get(l.from), m = v ? v[l.fo] : null; if (!AF.mesh.isMesh(m) || !m.indices.length) throw new Error("The Mesh Output has no mesh at some frame.");
     return m;
   }
-  async function buildVAT(o) {
-    const P = app.P, N = Math.max(2, P.meshFrames | 0), loop = P.meshLoop !== false, frames = [];
+  /* v140: the same data for the Effect workspace: rest mesh as FBX (UV channel 1 = the column of the vertex) + the two textures. The effect may read the frames between two rows */
+  async function vatFiles(base) {
+    const d = await vatData({ front: "x", scale: 1 }, 96), tb = base.replace(/^SM_/, "T_"); if (d.nv > 8192) throw new Error(`VAT supports up to 8192 vertices (${base} has ${d.nv}). Lower the segments.`);
+    const fbx = AF.fbx.build(prepareMesh(d.restMesh, Object.assign({}, XP_DEF), "fbx"), base).data, png = u8 => new Blob([u8], { type: "image/png" });
+    return { nv: d.nv, frames: d.N, loop: d.loop, min: d.mn, max: d.mx, files: [{ name: base + ".fbx", blob: new Blob([fbx], { type: "application/octet-stream" }) }, { name: tb + "_VAT_P.png", blob: png(await png16(d.nv, d.N, d.P16)) }, { name: tb + "_VAT_N.png", blob: png(await png8(d.nv, d.N, d.N8)) }], P: tb + "_VAT_P.png", N: tb + "_VAT_N.png" };
+  }
+  async function vatData(o, cap) {
+    const P = app.P, N = Math.min(cap || 240, Math.max(2, P.meshFrames | 0)), loop = P.meshLoop !== false, frames = [];
     try { for (let f = 0; f < N; f++) { const m = meshAt(loop ? f / N : f / (N - 1));
         frames.push({ pos: Float32Array.from(m.positions), nrm: m.normals && m.normals.length === m.positions.length ? Float32Array.from(m.normals) : AF.mesh.computeNormals({ positions: m.positions, indices: m.indices }).normals, m }); } }
     finally { try { evaluate(app.frameT(app.frame)); } catch (e) {} evVer = -1; dirty = true; }
@@ -899,11 +905,14 @@ void main(){
     frames.forEach((fr, f) => { for (let i = 0; i < nv; i++) { const q = f * nv + i;
       for (let k = 0; k < 3; k++) P16[q * 4 + k] = Math.round((off[q * 3 + k] - mn[k]) / (mx[k] - mn[k]) * 65535);
       P16[q * 4 + 3] = 65535;
-      const n = ue(fr.nrm[i * 3], fr.nrm[i * 3 + 1], fr.nrm[i * 3 + 2]), l = Math.hypot(n[0], n[1], n[2]) || 1;
+      const q3 = i * 3, S = Math.hypot(fr.nrm[q3], fr.nrm[q3 + 1], fr.nrm[q3 + 2]) > 1e-3 ? fr.nrm : frames[rest].nrm, n = ue(S[q3], S[q3 + 1], S[q3 + 2]), l = Math.hypot(n[0], n[1], n[2]) || 1;
       for (let k = 0; k < 3; k++) N8[q * 4 + k] = Math.round((n[k] / l * 0.5 + 0.5) * 255); N8[q * 4 + 3] = 255; } });
-    const base = (o.name || meshBaseName()).replace(/[^A-Za-z0-9_\-]+/g, "_").slice(0, 64) || "SM_Mesh", tb = base.replace(/^SM_/, "T_");
     const m0 = frames[rest].m, uv2 = new Float32Array(nv * 2); for (let i = 0; i < nv; i++) { uv2[i * 2] = (i + 0.5) / nv; uv2[i * 2 + 1] = 0.5; }
     const restMesh = Object.assign({}, m0, { positions: frames[rest].pos, normals: frames[rest].nrm, uv2 });
+    return { nv, N, loop, mn, mx, P16, N8, rest, restMesh };
+  }
+  async function buildVAT(o) {
+    const { nv, N, loop, mn, mx, P16, N8, rest, restMesh } = await vatData(o), base = (o.name || meshBaseName()).replace(/[^A-Za-z0-9_\-]+/g, "_").slice(0, 64) || "SM_Mesh", tb = base.replace(/^SM_/, "T_");
     const glb = buildGLB(restMesh, Object.assign({}, o, { normals: true, uvs: true, uv2: true }), base), enc = new TextEncoder(), f2 = v => (Math.round(v * 1000) / 1000).toFixed(3);
     const fps = Math.max(1, +app.P.fps || 30), dur = N / fps;
     const pad = (v, w) => { const s = f2(v); return " ".repeat(Math.max(0, w - s.length)) + s; }, ext = k => Math.ceil(Math.max(Math.abs(mn[k]), Math.abs(mx[k])));
@@ -1251,6 +1260,6 @@ void main(){
     resetUVView() { uvViewSt = null; uvDirty = true; framedFor = null; },   // also reframes the 3D view on the next mesh   // a preset / project load shows the UV layout fitted again
     /* for tests and the manager */
     busy: () => thumbPending.size > 0 || thumbReads.length > 0 || dirty || uvDirty || sizeDirty,   // v119: something still to draw (AF.loop stays at full speed)
-    _debug: { evalGraph: t => evaluate(t), buildExport, buildVAT, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
+    _debug: { evalGraph: t => evaluate(t), buildExport, buildVAT, vatFiles, XP_DEF, zipStore, buildOBJ, buildGLB, get shown() { return shown; }, get cam() { return cam; }, get previewId() { return previewId; }, get settings() { return S; }, frameAll }
   };
 })();

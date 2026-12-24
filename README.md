@@ -4,7 +4,24 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 139** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 140** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v140 : des fleurs qui s'ouvrent pour de vrai, en VAT (24 décembre 2026)
+
+- **2 variantes, à côté des effets d'origine, qui ne changent pas** : `Giant rose VAT` et `Crimson bloom VAT`. Il y a maintenant 73 effets.
+  - `Giant rose VAT` : les tiges poussent, les feuilles se déplient, le bourgeon s'ouvre pétale par pétale, toute la plante bouge un peu au vent, la fleur se resserre, puis ses propres pétales sont arrachés et s'envolent. Les tiges rentrent dans le sol. Leur vert est plus profond.
+  - `Crimson bloom VAT` : le bourgeon s'ouvre en un seul mouvement (avant, un bourgeon disparaissait et trois rangées de pétales grandissaient).
+- **L'espace Effect sait jouer un mesh animé** : une étiquette VAT dans la liste des calques, et le réglage **Plays, times per life** dans le groupe **Mesh animation (VAT)**. Entre deux images, le mouvement est interpolé.
+- **L'export fait la VAT tout seul** : le mesh en .fbx, une texture de positions (16 bits), une texture de normales, et le matériau avec son World Position Offset. Pas de bones. Il faut que le mesh garde les mêmes points sur toutes les images (8192 au plus) ; sinon il s'exporte immobile, comme avant.
+- **3 nouveaux nœuds dans Mesh** : **Blooming Flower** (un bourgeon qui s'ouvre, puis perd ses pétales si on veut), **Sway (wind and shock)** (le vent, et la secousse d'un choc), **Appear Piece by Piece** (des feuilles, des épines ou des cristaux qui sortent l'un après l'autre).
+- **3 réglages de calque** : **Blend** a un choix **Masked, cut out**, plus propre pour des pétales ou des feuilles qui se croisent ; **Other color inside** donne une autre couleur à l'intérieur d'un pétale ; **In front of everything** garde un flash visible même au milieu d'un mesh.
+- **Ajoutés** : 1 texture et 8 meshes animés.
+- **Reste faible** : `Crimson bloom VAT` a un bourgeon un peu plus large et moins pointu que l'original. Un mesh **Lit** animé s'exporte encore avec sa première image seulement.
+
+- Vérifié dans Chromium : 152 flipbooks, 558 textures, 269 meshes et 250 types de nœuds compilent ; les 73 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- Vérifié sur les fichiers exportés : l'animation relue depuis le .fbx et la texture, comme Unreal doit le faire, tombe à moins de 0,01 cm de ce que montre l'outil (8 meshes, 5 images chacun).
+- **Pas encore testé dans Unreal** : aucune des nouveautés de cette version, donc ni les VAT dans Niagara, ni les matériaux Masked, ni **In front of everything**.
+- L'exe Windows 1.51.0 est construit mais pas lancé ici.
 
 ## Nouveautés v139 : 10 effets de plus, et une deuxième passe (24 décembre 2026)
 
