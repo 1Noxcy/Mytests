@@ -229,6 +229,12 @@ vec4 g1_column(vec2 uv, vec4 A, vec2 B){ float T=uT, up=1.-pow(1.-clamp((T+0.05)
     const s = n("g1_column", { nx: 7, ny: 14, width: 0.62, floors: 5, lines: 0, seed }), h = [s, "height"], id = [s, "id"], hot = remap(n, h, 0.72, 0, { curve: "in", pow: 1.3, o1: 0.7 }), burnt = mul(n, mul(n, remap(n, id, 0.55, 0.68), remap(n, h, 0.86, 0.5)), 0.42);
     n("output", COLOR([[0, "#2a1c4c"], [0.12, "#412c78"], [0.24, "#6046a4"], [0.31, "#8468c0"], [0.36, "#642038"], [0.44, "#a8341c"], [0.56, "#e8641a"], [0.7, "#ff9c30"], [0.85, "#ffd45c"], [1, "#fff6c0"]], { edge: 0 }), { value: add(n, max(n, hot, burnt), mul(n, id, 0.31)), alpha: s });
   });
+  // one tall splinter instead of stacked arrow heads (they read as a fir tree), big facets that do not end in thin strips
+  const tower3 = (key, name, seed, o) => book(key, name, { cols: 5, rows: 4, cell: 512, fps: 24 }, n => {
+    const s = n("g1_column", { nx: 4, ny: 8, width: 0.62, floors: 1, lines: 0, seed, ...o }), h = [s, "height"], id = [s, "id"], hot = remap(n, h, 0.72, 0, { curve: "in", pow: 1.3, o1: 0.7 }), burnt = mul(n, mul(n, remap(n, id, 0.55, 0.68), remap(n, h, 0.86, 0.5)), 0.42);
+    n("output", COLOR([[0, "#2a1c4c"], [0.12, "#412c78"], [0.24, "#6046a4"], [0.31, "#8468c0"], [0.36, "#642038"], [0.44, "#a8341c"], [0.56, "#e8641a"], [0.7, "#ff9c30"], [0.85, "#ffd45c"], [1, "#fff6c0"]], { edge: 0 }), { value: add(n, max(n, hot, burnt), mul(n, id, 0.31)), alpha: s });
+  });
+  tower3("g1SpireA", "Spire of big facets 5×4", 3); tower3("g1SpireB", "Spire of big facets 5×4, second drawing", 17, { nx: 5 }); tower3("g1SpireC", "Spire of big facets 5×4, third drawing", 41, { ny: 7 });
   tower2("g1ColumnA", "Tower of wide facets 5×4", 3); tower2("g1ColumnB", "Tower of wide facets 5×4, second drawing", 17); tower2("g1ColumnC", "Tower of wide facets 5×4, third drawing", 41);
   shards("g1ShardsFire", "Fire of shards 4×4 (low and hot)", 29, { nx: 7, ny: 5, width: 0.8, scatter: 1.3, lines: 0.2 }, true);
   tex("g1Lane", "Lane of a strike (border, arrows that show the way)", n => {
@@ -366,9 +372,9 @@ vec4 g1_patches(vec2 uv, vec4 A, vec4 B, vec2 C){ float n=max(1.,floor(A.x+0.5))
         { name: "Flash of each hit", tex: "tex:softGlow", ...row(7), life: 0.12, size: 280, pz: 50, bright: 0.8, c0: "#fff0b0", c1: "#ff9a30", fout: 0.8 },
         { name: "Shells that fall", tex: "tex:g4Shard", ...row(9, -0.22), life: 0.22, lifeVar: 0.1, ease: "lin", pz: 620, vel: "cone", cone: 3, speed: -2700, speedVar: 0.05, align: "vel", fout: 0, size: 46, sizeVar: 0.25, stretch: 6, bright: 1.6, c0: "#ffb050", c1: "#ffe090", fin: 0.15 },
         { name: "Fire of shards", tex: "g1ShardsFire", ...row(11), ...COL, life: 0.6, lifeVar: 0.25, size: 150, sizeVar: 0.35, stretch: 0.8, pz: -14, radius: 110, bright: 1.1 },
-        { name: "Tower, first drawing", ...TOWER("g1ColumnA", 0, 250) },
-        { name: "Tower, second drawing", ...TOWER("g1ColumnB", 0.14, 220) },
-        { name: "Tower, third drawing", ...TOWER("g1ColumnC", 0.28, 265) },
+        { name: "Tower, first drawing", ...TOWER("g1SpireA", 0, 250) },
+        { name: "Tower, second drawing", ...TOWER("g1SpireB", 0.14, 220) },
+        { name: "Tower, third drawing", ...TOWER("g1SpireC", 0.28, 265) },
         { name: "Hot pieces", mesh: "mesh:iceShard", ...row(24), life: 0.8, lifeVar: 0.3, mscale: 0.24, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 20, vel: "cone", cone: 90, speed: 520, speedVar: 0.5, grav: -1100, rotRand: true, spin: 460, blend: "lit", bright: 2.2, c0: "#ffc050", c1: "#d8501a", fout: 0 },
         { name: "Purple pieces", mesh: "mesh:iceShard", ...row(30, 0.3), life: 0.9, lifeVar: 0.3, mscale: 0.26, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 210, vel: "cone", cone: 200, speed: 240, speedVar: 0.6, grav: -620, rotRand: true, spin: 380, blend: "lit", bright: 1.5, c0: "#6a3ad0", c1: "#2a1a50", fout: 0 },
         { name: "Smoke, lit by the fire", tex: "u3Smoke", ...row(13, 0.25), life: 1.35, lifeVar: 0.25, size: 230, sizeVar: 0.35, s0: 0.45, s1: 1.4, pz: 70, vel: "cone", cone: 30, speed: 210, speedVar: 0.5, drag: 1, rotRand: false, spin: 10, blend: "alpha", bright: 1, c0: "#ffd0b0", c1: "#a488b8", alpha: 0.6, fin: 0.15, fout: 0.6 },

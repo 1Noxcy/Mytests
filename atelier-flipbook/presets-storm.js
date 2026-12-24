@@ -249,6 +249,14 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
   tex("laserTorn", "Laser column, torn sides (for MatCap)", n => {
     const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fff6d0"], [0.13, "#fff0b8"], [0.22, "#ffd066"], [0.34, "#ffa838"], [0.46, "#f47a22"], [0.54, "#d84614"], [0.68, "#a82408"], [0.82, "#5a0c04"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.87, 0.81) });
   });
+  // v142: a narrow golden heart, because a wide pale one becomes a flat white band in Unreal
+  tex("laserGold", "Laser column, golden heart (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fff0b0"], [0.05, "#ffe694"], [0.13, "#ffcf58"], [0.27, "#ffae32"], [0.42, "#f8801c"], [0.55, "#dc4a10"], [0.69, "#a82408"], [0.82, "#5a0c04"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.87, 0.81) });
+  });
+  tex("laserFlashGold", "Laser flash, golden streaks (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2), a = smooth(n, 2, 5, { oct: 2, warp: 0.05 }, uvn(n, 6, 0.15)), b = smooth(n, 2, 18, { oct: 2, warp: 0.05 }, uvn(n, 15, 0.15)), v = add(n, mul(n, s, 0.6), add(n, mul(n, half(n, a), 1.5), mul(n, half(n, b), 1.3)));
+    n("output", COLOR([[0, "#fff4c4"], [0.12, "#ffe898"], [0.28, "#ffcc50"], [0.45, "#ffa428"], [0.62, "#f87414"], [0.8, "#d83c0a"], [1, "#a02006"]], { edge: 0 }), { value: add(n, v, k(n, 0.08)), alpha: remap(n, s, 0.93, 0.87) });
+  });
   // for a sprite that faces the camera, over a column of light: only its two sides, torn into flames
   tex("sideFlames", "Torn sides of a beam (seamless upward)", n => {
     const d = mul(n, abs(n, half(n, xy(n, "x"))), 2), z = smooth(n, 2, 4, { oct: 3, warp: 0.35 }, uvn(n, 5, 1)), z2 = smooth(n, 3, 15, { oct: 2, warp: 0.4 }, uvn(n, 6, 1)), o = add(n, d, mul(n, half(n, z), 0.62)), inn = remap(n, add(n, d, mul(n, half(n, z2), 0.4)), 0.6, 0.74), a = mul(n, remap(n, o, 0.86, 0.8), inn);
