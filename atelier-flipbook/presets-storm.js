@@ -379,4 +379,22 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
     const c = n("ax_cells", { kind: "flat", freq: 4, jit: 1, seed: 8 }), e = n("ax_cells", { kind: "crack", freq: 4, jit: 1, thick: 0.16, soft: 0.3, seed: 8 });
     n("output", MASK({ edge: 0 }), { value: add(n, remap(n, c, 0, 1, { o0: 0.12, o1: 0.62, curve: "lin" }), mul(n, sub(n, k(n, 1), e), 0.36)) });
   }, WRAP);
+  /* ======== v139: two small corrections for Unreal (tones below 1, soot above black) ======== */
+  // u4: streaks that stay in the brightest and in the last moment of the laser
+  tex("u4LaserFlash", "Laser flash, streaks of light (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2), a = smooth(n, 2, 5, { oct: 2, warp: 0.05 }, uvn(n, 5, 0.15)), b = smooth(n, 2, 18, { oct: 2, warp: 0.05 }, uvn(n, 13, 0.15)), v = add(n, mul(n, s, 0.62), add(n, mul(n, half(n, a), 1.3), mul(n, half(n, b), 1.0)));
+    n("output", COLOR([[0, "#fffae0"], [0.2, "#fff2bc"], [0.34, "#ffe084"], [0.5, "#ffc048"], [0.68, "#ff921e"], [0.86, "#e8580e"], [1, "#b83008"]], { edge: 0 }), { value: v, alpha: k(n, 1) });
+  });
+  book("u4LaserEnd", "Laser column, end (closes, then red streaks that all die together)", { cols: 4, rows: 4, cell: 512, fps: 30 }, n => {
+    const t = n("time", {}), s = mul(n, abs(n, half(n, xy(n, "x"))), 2), a = smooth(n, 2, 7, { oct: 2, warp: 0.05 }, uvn(n, 7, 0.2)), b = smooth(n, 2, 21, { oct: 2, warp: 0.05 }, uvn(n, 16, 0.2)), str = add(n, mul(n, half(n, a), 0.5), mul(n, half(n, b), 0.45));
+    // the heart closes from its two sides ; outside, thin streaks
+    const open = remap(n, t, 0.06, 0.4, { o0: 1, o1: 0.3 }), heart = mul(n, remap(n, sub(n, add(n, open, mul(n, str, 0.25)), s), 0, 0.012), remap(n, t, 0.42, 0.41)), bars = n("pt_bars", { count: 34, width: 1.2, wrand: 0.25, soft: 1, seed: 6 }), strips = remap(n, sub(n, bars, remap(n, t, 0.1, 0.86, { o0: 0.1, o1: 1.02, curve: "lin" })), 0, 0.04);
+    const v = n("lerp", {}, { a: add(n, k(n, 0.8), str), b: add(n, mul(n, s, 0.68), str), alpha: heart });
+    n("output", COLOR([[0, "#fff6d0"], [0.13, "#fff0b8"], [0.24, "#ffd066"], [0.38, "#ffa838"], [0.5, "#f47a22"], [0.62, "#d84614"], [0.78, "#a82408"], [0.95, "#6a1006"]], { edge: 0 }), { value: v, alpha: mul(n, max(n, heart, strips), remap(n, t, 0.95, 0.86)) });
+  });
+  // the same blast as blastCloud, only its soot is a warm gray that stays visible on a black stage
+  book("u4Blast", "Blast 8×8 (white-yellow heart, orange, warm gray soot)", { rows: 8, cols: 8, cell: 256 }, n => {
+    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 30, shad: 1.4, amb: 0.12, fire: 0.84, cool: 0.95, core: 0.85, fade: 0.4 });
+    n("output", COLOR([[0, "#1d1614"], [0.1, "#2a211e"], [0.24, "#42342e"], [0.33, "#4a1e14"], [0.4, "#8a1806"], [0.52, "#e2420a"], [0.72, "#ff8a18"], [0.88, "#ffc23a"], [1, "#fff0a0"]], { edge: 0 }), { value: v, alpha: [v, "alpha"] });
+  });
 })();
