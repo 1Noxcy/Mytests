@@ -340,20 +340,7 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
   mesh("u1SkyCone", "Cone of light (open, very high, thin at the top)", n => cyl(n, 135, 6, 640, { seg: 64, hseg: 12 }));
   /* ======== v138, third pass: the wide white hearts are back, with detail inside them (values below 1) ======== */
   /* ---- sky laser ---- */
-  // four clear tones from the middle to the side: pale, yellow, orange, dark red
-  tex("u3LaserPaint", "Laser column, wide pale heart, dark red sides (for MatCap)", n => {
-    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fffbe4"], [0.16, "#fff4c4"], [0.28, "#ffe080"], [0.39, "#ffb834"], [0.5, "#ff8418"], [0.61, "#e0480c"], [0.74, "#a01e06"], [0.88, "#4c0a03"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.92, 0.8) });
-  });
-  tex("u3BeamThreads", "Long soft threads in a beam (seamless)", n => {
-    const a = smooth(n, 2, 5, { oct: 2, warp: 0.1 }, uvn(n, 9, 1)), b = smooth(n, 2, 18, { oct: 2, warp: 0.1 }, uvn(n, 22, 1)), c = smooth(n, 2, 9, { oct: 2 }, uvn(n, 2, 1));
-    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, remap(n, a, 0.48, 0.74), mul(n, remap(n, b, 0.52, 0.76), 0.75)), remap(n, c, 0.3, 0.6, { o0: 0.45 })) });
-  }, WRAP);
   /* ---- explosion ---- */
-  // hot and saturated like the first one, but its soot keeps a warm light: dark brown, never black
-  book("u3Blast", "Blast 8×8 (long hot fire, dark warm soot)", { rows: 8, cols: 8, cell: 256 }, n => {
-    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 30, shad: 1.4, amb: 0.14, fire: 0.88, cool: 1, core: 0.78, fade: 0.4 });
-    n("output", COLOR([[0, "#20130f"], [0.16, "#2e1a14"], [0.29, "#4c2418"], [0.36, "#8a1a06"], [0.46, "#e2400a"], [0.64, "#ff8a18"], [0.83, "#ffc23a"], [1, "#fff0a0"]], { edge: 0 }), { value: v, alpha: mul(n, [v, "alpha"], remap(n, radial(n), 0.01, 0.16)) });
-  });
   book("u3Smoke", "Smoke atlas 2×2 (lit orange from below, dark warm top)", Object.assign({}, PUFF, { vary: true, stillT: 0.42, varyMoment: 0.2 }), n => {
     const v = n("vl_smoke", { r0: 0.1, r1: 0.38, rise: 0, dens: 3.8, bil: 2, det: 3, turb: 0.85, fire: 0, fade: 1, amb: 0.1, az: -75, el: 22, shad: 1.5, seed: 9 }), y = xy(n, "y");
     n("output", COLOR([[0, "#2a201e"], [0.28, "#4a3630"], [0.52, "#7c5040"], [0.76, "#c87040"], [1, "#ffb868"]], { edge: 0 }), { value: mul(n, [v, "light"], remap(n, y, 0.85, 0.2, { o0: 0.7, o1: 1.15 })), alpha: mul(n, remap(n, [v, "alpha"], 0.05, 1), remap(n, radial(n), 0.01, 0.2)) });
@@ -373,12 +360,6 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
     n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, y, 0, 0.72, { o0: 0.2, curve: "in", pow: 1.3 }), remap(n, add(n, y, mul(n, half(n, a), 0.2)), 0.97, 0.66)), remap(n, rays, 0, 1, { o0: 0.3, curve: "lin" })) });
   }, WRAP);
   mesh("u3SkyCone", "Cone of light (open, ends in a thin tip)", n => cyl(n, 135, 5, 540, { seg: 64, hseg: 12 }));
-  /* ---- spinning axe ---- */
-  // every cell goes at its own time, from its cracks to its middle: pieces, not holes
-  tex("u3Pieces", "Big pieces that break one by one (dissolve map, seamless)", n => {
-    const c = n("ax_cells", { kind: "flat", freq: 4, jit: 1, seed: 8 }), e = n("ax_cells", { kind: "crack", freq: 4, jit: 1, thick: 0.16, soft: 0.3, seed: 8 });
-    n("output", MASK({ edge: 0 }), { value: add(n, remap(n, c, 0, 1, { o0: 0.12, o1: 0.62, curve: "lin" }), mul(n, sub(n, k(n, 1), e), 0.36)) });
-  }, WRAP);
   /* ======== v139: two small corrections for Unreal (tones below 1, soot above black) ======== */
   // u4: streaks that stay in the brightest and in the last moment of the laser
   tex("u4LaserFlash", "Laser flash, streaks of light (for MatCap)", n => {
@@ -391,10 +372,5 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
     const open = remap(n, t, 0.06, 0.4, { o0: 1, o1: 0.3 }), heart = mul(n, remap(n, sub(n, add(n, open, mul(n, str, 0.25)), s), 0, 0.012), remap(n, t, 0.42, 0.41)), bars = n("pt_bars", { count: 34, width: 1.2, wrand: 0.25, soft: 1, seed: 6 }), strips = remap(n, sub(n, bars, remap(n, t, 0.1, 0.86, { o0: 0.1, o1: 1.02, curve: "lin" })), 0, 0.04);
     const v = n("lerp", {}, { a: add(n, k(n, 0.8), str), b: add(n, mul(n, s, 0.68), str), alpha: heart });
     n("output", COLOR([[0, "#fff6d0"], [0.13, "#fff0b8"], [0.24, "#ffd066"], [0.38, "#ffa838"], [0.5, "#f47a22"], [0.62, "#d84614"], [0.78, "#a82408"], [0.95, "#6a1006"]], { edge: 0 }), { value: v, alpha: mul(n, max(n, heart, strips), remap(n, t, 0.95, 0.86)) });
-  });
-  // the same blast as blastCloud, only its soot is a warm gray that stays visible on a black stage
-  book("u4Blast", "Blast 8×8 (white-yellow heart, orange, warm gray soot)", { rows: 8, cols: 8, cell: 256 }, n => {
-    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 30, shad: 1.4, amb: 0.12, fire: 0.84, cool: 0.95, core: 0.85, fade: 0.4 });
-    n("output", COLOR([[0, "#1d1614"], [0.1, "#2a211e"], [0.24, "#42342e"], [0.33, "#4a1e14"], [0.4, "#8a1806"], [0.52, "#e2420a"], [0.72, "#ff8a18"], [0.88, "#ffc23a"], [1, "#fff0a0"]], { edge: 0 }), { value: v, alpha: [v, "alpha"] });
   });
 })();

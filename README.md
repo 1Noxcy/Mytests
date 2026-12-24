@@ -4,7 +4,26 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 138** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 139** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v139 : 10 effets de plus, et une deuxième passe (24 décembre 2026)
+
+- **10 nouveaux effets**, faits en regardant des clips de gamevfxdb.com (Granblue, Genshin Impact, Wuthering Waves, Marvel Rivals). Aucune image de jeu n'est dans l'outil, et les noms sont à nous. Il y a maintenant 71 effets.
+  - `Giant rose`, `Tornado of light`, `Gale pillar`, `Snow dance`, `Thunder seal`.
+  - `Feather crown`, `Sunfire halo`, `Crimson bloom`, `Crystal tide`, `Floating force field`.
+- **7 effets améliorés**, gardés parce qu'ils gagnent un vote à l'aveugle (trois juges neufs, images fixes, v138 contre v139) : `Orbital strike` (3 voix sur 3), `Star blessing` (3), `Soul siphon` (3), `Lantern spirit` (3), `Axe slam` (2), `Holy verdict` (2), `Sky laser` (2, presque une égalité d'après les juges).
+- **Refusés par le vote, donc restés comme en v138** : `Explosion` (0 voix), `Volt corridor` (0), `Molten rift` (1), `Spinning axe` (1).
+- **Great wave** : l'écume de la crête disparaît maintenant avec l'eau (vu dans Unreal, corrigé sans vote).
+- **11 nouveaux nœuds** : **Petal / Leaf**, **Grass Blades**, **Wind Strokes**, **Contour Lines**, **Torn Brush Strokes**, **Brush Stroke**, **Burning Feather**, **Needle Star**, **Pointed Petal**, **Water Blob** et **Flat Star Burst**.
+- **Ajoutés** : 14 flipbooks, 97 textures et 47 meshes, tous faits avec les nœuds de l'outil.
+- **Les images de la bibliothèque sont réparties dans des fichiers plus petits**, pour que la page s'ouvre aussi chez les personnes hors de l'organisation.
+- **Notes d'un regard neuf** sur les 15 effets les plus récents (les 10 nouveaux et 5 de la v138), avant leur deuxième passe : de 5 à 7,5 sur 10. Ils n'ont pas été notés de nouveau après.
+- **Reste faible** : les croissants de `Gale pillar` ont l'air coupés vers 1,2 s, les tiges de `Giant rose` ressemblent à des tubes.
+- **Reste faible, vu dans Unreal sur la v138** : `Signal cage` (cylindre gris opaque pendant environ 3 s), `Volt corridor` (ressemble à des flammes bleues, peu d'arcs), `Molten rift` (presque rien avant 1 s, couleurs uniformes), `Rolling bombardment` (zigzags jaunes trop fins), `Curtain of flame` (bout de la ligne de feu carré vers 0,3 s), `Decay bloom` (rien à 0,5 s, étoile coupée au sol), `Ice burst` (éclats tous pareils), `Poison dome` (éclat coupé net au sol), `Explosion` (fumée sombre perdue sur fond noir), `Field of metal thorns` (presque immobile au milieu).
+
+- Vérifié dans Chromium : 152 flipbooks, 557 textures, 261 meshes et 247 types de nœuds compilent ; les 71 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 14 effets de la **v138** ont été importés et montés par script sans problème signalé. **Les effets et changements de la v139 n'ont pas encore été testés dans Unreal.**
+- L'exe Windows 1.50.0 est construit mais pas lancé ici.
 
 ## Nouveautés v138 : 20 effets d'après des clips de jeux, une galerie d'images (24 décembre 2026)
 
