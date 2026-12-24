@@ -4,7 +4,19 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 140** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 141** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v141 : retouches des fleurs en VAT, vues dans Unreal (24 décembre 2026)
+
+- `Giant rose VAT` : à la fin, les grands pétales et les feuilles orange rapetissent jusqu'à disparaître (avant, ils disparaissaient d'un coup).
+- `Crimson bloom VAT` : le bourgeon est fermé et finit en pointe (avant, le haut était ouvert, en dents de scie).
+- `Crimson bloom VAT` : à la fin, les pétales partent ensemble (avant, l'un d'eux avait l'air détaché sous la fleur).
+- **2 réglages de plus dans le nœud Blooming Flower** : **Bud, pointed tip** (les pointes des pétales se rejoignent) et **Bends in the air** (combien les pétales se plient en volant).
+- La vitesse d'ouverture des fleurs n'a pas changé.
+
+- Vérifié dans Chromium : `scripts/check.sh`, l'export des deux effets, et l'animation relue depuis les fichiers exportés (moins de 0,01 cm d'écart).
+- **Pas encore testé dans Unreal** : ces retouches. Restent aussi à regarder : la fleur en tournant la caméra, et **In front of everything**.
+- L'exe Windows 1.52.0 est construit mais pas lancé ici.
 
 ## Nouveautés v140 : des fleurs qui s'ouvrent pour de vrai, en VAT (24 décembre 2026)
 
@@ -20,7 +32,7 @@ Ce dépôt contient la **version 140** (24 décembre 2026), copiée octet pour o
 
 - Vérifié dans Chromium : 152 flipbooks, 558 textures, 269 meshes et 250 types de nœuds compilent ; les 73 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
 - Vérifié sur les fichiers exportés : l'animation relue depuis le .fbx et la texture, comme Unreal doit le faire, tombe à moins de 0,01 cm de ce que montre l'outil (8 meshes, 5 images chacun).
-- **Pas encore testé dans Unreal** : aucune des nouveautés de cette version, donc ni les VAT dans Niagara, ni les matériaux Masked, ni **In front of everything**.
+- **Testé dans Unreal 5.8.4** (après la publication) : les deux scripts vont au bout sans erreur, les plantes poussent et s'ouvrent, les tiges ne sont plus pâles. Trois défauts vus, corrigés en v141.
 - L'exe Windows 1.51.0 est construit mais pas lancé ici.
 
 ## Nouveautés v139 : 10 effets de plus, et une deuxième passe (24 décembre 2026)

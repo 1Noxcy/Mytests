@@ -26,9 +26,9 @@
     n("mappear", { ...SECS, t0: 0.18, t1: 0.85, td: 0.42, go: "up", foot: "axis", over: 2.2, bend: 75, out: true, t2: TB + 0.02, t3: TB + 0.12, to: 0.22 }, { mesh: byHeight(n, all(n, [[170, 20, 0.5, 90, 4, 0.3], [160, 18, 2.6, 95, 3, 0.35], [150, 20, 4.4, 90, 4, 0.3], [120, 24, 1.3, 26, 150, 0.7], [125, 22, 4.5, 24, 185, 0.6], [115, 24, 2.9, 20, 230, 0.8], [130, 24, 0.1, 18, 262, 0.5], [110, 22, 5.6, 22, 210, 0.7], [130, 30, 1.75, 20, 300, 1]].map(L => leaf(n, ...L)))) })]), BIG), { sh: 34, ts: TB, hz: 2.6, calm: 4, down: 0.25 }));
   const FLY = { end: "fly", tb: TB, ga: 0.42, gt: 0.3, seed: 4 }, ONTOP = { uz: 372, yaw: 25, roll: -16, pitch: 12 };
   mesh("vatRose", "Rose that blooms (VAT)", FR, LIFE, false, n => sway(n, move(n, n("mbloom", { ...SECS, ...FLY, rows: 4, n0: 6, n1: 3, len0: 214, len1: 178, wid0: 236, wid1: 120, r0: 7, vary: 0.4, a0: 86, b0: 14, a1: 24, b1: -20, cup: 1.05, ruf: 0.35, ca: 58, cb: -58, ccup: 1.7, cs: 0.74,
-    ta: 0.6, tg: 0.24, to: 0.84, td: 0.6, wave: 0.1, over: 1.7, br: 5, brn: 3, late: 0.08, sp: 980, up: 0.45, drag: 2.7, grav: -330, spin: 0.55, end1: 0.35, sv: 12, su: 6, atlas: "4", dark: 0.3 }), ONTOP)));
+    ta: 0.6, tg: 0.24, to: 0.84, td: 0.6, wave: 0.1, over: 1.7, br: 5, brn: 3, late: 0.08, sp: 980, up: 0.45, drag: 2.7, grav: -330, spin: 0.55, end1: 0, sv: 12, su: 6, atlas: "4", dark: 0.3 }), ONTOP)));
   mesh("vatRoseSepals", "Rose sepals that open (VAT)", FR, LIFE, false, n => sway(n, move(n, n("mbloom", { ...SECS, ...FLY, seed: 9, rows: 1, n0: 7, len0: 158, wid0: 78, r0: 6, vary: 0.45, a0: 92, b0: 158, cup: 0.5, ruf: 0.12, ca: 48, cb: -30, ccup: 1.1, cs: 0.6,
-    ta: 0.56, tg: 0.22, to: 0.74, td: 0.55, over: 2.4, br: 6, brn: 4, late: 0.05, ga: 0.2, sp: 620, up: 0.1, drag: 2.4, grav: -520, spin: 0.7, end1: 0.5, sv: 10, su: 4, dark: 0.3 }), Object.assign({}, ONTOP, { uz: 374 }))));
+    ta: 0.56, tg: 0.22, to: 0.74, td: 0.55, over: 2.4, br: 6, brn: 4, late: 0.05, ga: 0.2, sp: 620, up: 0.1, drag: 2.4, grav: -520, spin: 0.7, end1: 0, sv: 10, su: 4, dark: 0.3 }), Object.assign({}, ONTOP, { uz: 374 }))));
   mesh("vatGrassRing", "Rings of grass in the wind (VAT)", 64, 3.1, false, n => n("msway", { secs: 3.1, h: 0, pow: 1.4, amt: 9, dir: 40, n: 4, wav: 1, sh: 46, ts: 2.27, hz: 2.4, calm: 4.5, down: 0.6 }, { mesh: K.merge(n, K.cyl(n, 228, 330, 42, { seg: 80, hseg: 4 }), K.cyl(n, 165, 262, 52, { seg: 64, hseg: 4 }), K.cyl(n, 112, 176, 40, { seg: 48, hseg: 4 })) }));
   mesh("vatPetalFlap", "Petal that flaps (VAT, loops)", 16, 0.8, true, n => move(n, n("mbloom", { secs: 0.8, rows: 1, n0: 1, len0: 40, wid0: 34, r0: 0, vary: 0, a0: 40, b0: 85, cup: 0.8, ruf: 0.4, ta: 0, tg: 0, to: 0, td: 0.02, over: 0, cs: 1, ca: 40, cb: 85, ccup: 0.8, br: 48, brn: 1, sv: 6, su: 4, atlas: "4", dark: 0.15 }), { ux: -15, uz: -12 }));
   T.add("vatStemSkin", "Living stem (deep green, light side, thin dark border, for MatCap)", n => {
@@ -49,9 +49,9 @@
   }
 
   /* ======== crimson bloom ======== */
-  const CL = 3.3, OPEN = 0.5, CP = { secs: CL, vary: 0.25, r0: 5, ta: 0, tg: 0.34, over: 1.6, br: 2.5, brn: 3, end: "fly", ga: 0.1, gt: 0.35, tb: 2.15, late: 0.28, sp: 330, up: 0.9, drag: 1.1, grav: 40, spin: 0.07, end1: 0.6, foot: "u", ccup: 1.35, cup: 0.35, ruf: 0.12, sv: 14, su: 6 };
-  mesh("vatBloomIn", "Lotus that blooms, inside (VAT)", 72, CL, false, n => n("mbloom", { ...CP, seed: 3, rows: 2, n0: 8, n1: 6, len0: 335, len1: 265, wid0: 180, wid1: 140, a0: 56, b0: 38, a1: 34, b1: -4, ca: 42, cb: -44, cs: 0.62, to: OPEN + 0.03, td: 0.55, wave: 0.07, dark: 0.1 }));
-  mesh("vatBloomOut", "Lotus that blooms, outside (VAT)", 72, CL, false, n => n("mbloom", { ...CP, seed: 8, rows: 1, n0: 9, len0: 400, wid0: 200, a0: 84, b0: 74, ca: 50, cb: -44, cs: 0.64, to: OPEN, td: 0.6, late: 0.3, dark: 0 }));
+  const CL = 3.3, OPEN = 0.5, CP = { secs: CL, vary: 0.25, r0: 5, ta: 0, tg: 0.34, over: 1.6, br: 2.5, brn: 3, end: "fly", ga: 0.1, gt: 0.35, tb: 2.15, late: 0.12, sp: 330, up: 0.9, drag: 1.1, grav: 40, spin: 0.03, flap: 0.15, end1: 0.6, pin: 1, foot: "u", ccup: 1.35, cup: 0.35, ruf: 0.12, sv: 14, su: 6 };
+  mesh("vatBloomIn", "Lotus that blooms, inside (VAT)", 72, CL, false, n => n("mbloom", { ...CP, seed: 3, rows: 2, n0: 8, n1: 6, len0: 335, len1: 265, wid0: 180, wid1: 140, a0: 56, b0: 38, a1: 34, b1: -4, ca: 38, cb: -34, cs: 0.62, to: OPEN + 0.03, td: 0.55, wave: 0.07, dark: 0.1 }));
+  mesh("vatBloomOut", "Lotus that blooms, outside (VAT)", 72, CL, false, n => n("mbloom", { ...CP, seed: 8, rows: 1, n0: 9, len0: 400, wid0: 200, a0: 84, b0: 74, ca: 46, cb: -34, cs: 0.64, to: OPEN, td: 0.6, late: 0.14, dark: 0 }));
   {
     const L = old("crimsonbloom", ["Bud", "Petals, heart", "Petals, middle", "Petals, outside"]), PLAY = { blend: "mask", delay: 0, life: CL, spin: 5, pz: 8, dis: "tex:wispHoles", d0: 0, d1: 1, dfrom: 0.74, dsoft: 0.06, dtail: 0.35, dax: "u", edge: 1.5, ce: "#ffb060", fout: 0 };
     for (const k of ["Flash", "Heart of light"]) edit(L, k, { front: true });
