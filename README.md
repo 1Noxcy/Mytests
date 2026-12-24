@@ -22,8 +22,9 @@ Ce dépôt contient la **version 142** (24 décembre 2026), copiée octet pour o
 - **Reste faible** : `Volt corridor` et `Signal cage` bougent peu pendant la tenue ; les colonnes de `Rolling bombardment` sont raides ; la fin de `Lantern spirit` est sombre et peu lisible.
 
 - Vérifié dans Chromium : 162 flipbooks, 568 textures, 272 meshes et 250 types de nœuds compilent ; l'export des 7 effets passe, et leur script Niagara aussi sur un faux module `unreal`.
-- **Testé dans Unreal 5.8.4** : les 7 effets se montent sans erreur ; `Signal cage`, `Molten rift` et `Geyser circle` sont bons.
-- **Pas encore testé dans Unreal** : la deuxième passe de `Sky laser`, `Lantern spirit` et `Rolling bombardment`.
+- **Testé dans Unreal 5.8.4** : les 7 effets, dans ces versions, se montent sans erreur et les corrections se voient à l'image. Ils sont dans la vitrine à la place des anciens.
+- **Défaut vu dans Unreal, pas corrigé** : le tout début du rayon de `Sky laser` reste très blanc.
+- L'exe Windows 1.53.0 est construit mais pas lancé ici.
 
 ## Nouveautés v141 : retouches des fleurs en VAT, vues dans Unreal (24 décembre 2026)
 
