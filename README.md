@@ -4,7 +4,28 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 137** (23 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 138** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v138 : 20 effets d'après des clips de jeux, une galerie d'images (24 décembre 2026)
+
+- **20 nouveaux effets**, faits en regardant des clips de gamevfxdb.com image par image (Valorant et 2XKO). Aucune image de jeu n'est dans l'outil, et les noms sont à nous. Il y a maintenant 61 effets.
+  - **Feu et pierre** : `Curtain of flame`, `Rolling bombardment`, `Molten rift`, `Axe slam`.
+  - **Énergie et lumière** : `Blinding flare`, `Piercing beam`, `Signal cage`, `Volt corridor`, `Prism wall`.
+  - **Ombre et magie** : `Shadow sphere`, `Shadow rush`, `Decay bloom`, `Mirror rift`, `Lantern spirit`, `Soul siphon`.
+  - **Vent, eau, nature** : `Mist orb`, `Wind lift`, `Geyser circle`, `Field of metal thorns`, `Spirit bird`.
+- **Le bouton Ready-made ouvre une galerie** : une image par effet, qui s'anime quand la souris passe dessus, une recherche et des familles (Ice, Water, Lightning…). Elle remplace la liste de noms.
+- **16 effets déjà là sont améliorés.** Trois juges neufs ont comparé avant et après, à l'aveugle, sur des images fixes : on garde seulement ce qui gagne.
+  - D'après des captures dans Unreal : `Great wave` (l'écume tient sur la crête et au pied, les bords se déchirent), `Poison dome` (un seul contour, plus d'étoile pincée devant), `Ice burst` (reflet, brume, puis les cristaux éclatent), `Lightning strike` (fumée violette éclairée), `Soul wisps` (trois fantômes différents).
+  - Autres : `Explosion`, `Giant sword`, `Black hole`, `Water swirl`, `Crystal comet`, `Sword slash`, `Golden cleave`, `Ground slam`, `Orbital strike`, `Moon strike`, `Water tide`.
+  - Refusés par le vote, donc restés comme avant : `Nova pulse`, `Spinning axe`, `Holy verdict`, `Sky laser`, `Star blessing`.
+- **Le montage du Niagara System est environ 5 fois plus rapide**, avec une barre de progression. Il pose aussi **Rotate Around Point** avec le bon centre (ligne **Center** dans la notice), et ne perd plus les émetteurs dont le nom finit par un chiffre.
+- **Ajoutés** : 16 types de nœuds, 30 flipbooks, 150 textures et 69 meshes, tous faits avec les nœuds de l'outil.
+- **Inventé, faute de le voir dans les clips** : la fin de `Shadow sphere`, l'éruption vue de près de `Molten rift`, le lien entre la lanterne et l'explosion de `Lantern spirit`, les flammes côté lanceur de `Soul siphon`.
+- **Reste faible** : les gouttes de `Mirror rift` ressemblent un peu à des saucisses, les bords de `Prism wall` sont droits, le fantôme de `Lantern spirit` est une image plate (fin quand on le voit de face), `Spirit bird` et `Spinning axe` ont 24 émetteurs, donc longs à monter dans Unreal.
+
+- Vérifié dans Chromium : 138 flipbooks, 460 textures, 214 meshes et 236 types de nœuds compilent ; les 61 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 13 effets de la **v137** ont été importés et montés par script sans erreur. **Les effets de la v138 n'ont pas encore été testés dans Unreal.** Dans Unreal, sur fond noir, `Sky laser` et le rayon d'`Orbital strike` deviennent des aplats trop clairs, et la fumée sombre d'`Explosion` disparaît : c'est la prochaine correction.
+- L'exe Windows 1.49.0 est construit mais pas lancé ici.
 
 ## Nouveautés v137 : 36 effets refaits, et le Niagara System se monte tout seul (23 décembre 2026)
 
