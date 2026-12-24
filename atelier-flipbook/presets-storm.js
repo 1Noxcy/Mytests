@@ -338,4 +338,45 @@ vec2 sm_puff(vec2 uv, vec4 A, vec3 B){ vec2 p=uv-0.5; float n=max(1.,floor(A.x+0
     n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, y, 0, 0.55, { o0: 0.12 }), remap(n, add(n, y, mul(n, half(n, a), 0.3)), 0.98, 0.42)), remap(n, rays, 0, 1, { o0: 0.3, curve: "lin" })) });
   }, WRAP);
   mesh("u1SkyCone", "Cone of light (open, very high, thin at the top)", n => cyl(n, 135, 6, 640, { seg: 64, hseg: 12 }));
+  /* ======== v138, third pass: the wide white hearts are back, with detail inside them (values below 1) ======== */
+  /* ---- sky laser ---- */
+  // four clear tones from the middle to the side: pale, yellow, orange, dark red
+  tex("u3LaserPaint", "Laser column, wide pale heart, dark red sides (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#fffbe4"], [0.16, "#fff4c4"], [0.28, "#ffe080"], [0.39, "#ffb834"], [0.5, "#ff8418"], [0.61, "#e0480c"], [0.74, "#a01e06"], [0.88, "#4c0a03"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.92, 0.8) });
+  });
+  tex("u3BeamThreads", "Long soft threads in a beam (seamless)", n => {
+    const a = smooth(n, 2, 5, { oct: 2, warp: 0.1 }, uvn(n, 9, 1)), b = smooth(n, 2, 18, { oct: 2, warp: 0.1 }, uvn(n, 22, 1)), c = smooth(n, 2, 9, { oct: 2 }, uvn(n, 2, 1));
+    n("output", MASK({ edge: 0 }), { value: mul(n, max(n, remap(n, a, 0.48, 0.74), mul(n, remap(n, b, 0.52, 0.76), 0.75)), remap(n, c, 0.3, 0.6, { o0: 0.45 })) });
+  }, WRAP);
+  /* ---- explosion ---- */
+  // hot and saturated like the first one, but its soot keeps a warm light: dark brown, never black
+  book("u3Blast", "Blast 8×8 (long hot fire, dark warm soot)", { rows: 8, cols: 8, cell: 256 }, n => {
+    const v = n("vl_smoke", { r0: 0.16, r1: 0.4, punch: 4.5, rise: 0.03, dens: 5.5, bil: 2.1, det: 4, turb: 1, roll: 1, seed: 11, az: 100, el: 30, shad: 1.4, amb: 0.14, fire: 0.88, cool: 1, core: 0.78, fade: 0.4 });
+    n("output", COLOR([[0, "#20130f"], [0.16, "#2e1a14"], [0.29, "#4c2418"], [0.36, "#8a1a06"], [0.46, "#e2400a"], [0.64, "#ff8a18"], [0.83, "#ffc23a"], [1, "#fff0a0"]], { edge: 0 }), { value: v, alpha: mul(n, [v, "alpha"], remap(n, radial(n), 0.01, 0.16)) });
+  });
+  book("u3Smoke", "Smoke atlas 2×2 (lit orange from below, dark warm top)", Object.assign({}, PUFF, { vary: true, stillT: 0.42, varyMoment: 0.2 }), n => {
+    const v = n("vl_smoke", { r0: 0.1, r1: 0.38, rise: 0, dens: 3.8, bil: 2, det: 3, turb: 0.85, fire: 0, fade: 1, amb: 0.1, az: -75, el: 22, shad: 1.5, seed: 9 }), y = xy(n, "y");
+    n("output", COLOR([[0, "#2a201e"], [0.28, "#4a3630"], [0.52, "#7c5040"], [0.76, "#c87040"], [1, "#ffb868"]], { edge: 0 }), { value: mul(n, [v, "light"], remap(n, y, 0.85, 0.2, { o0: 0.7, o1: 1.15 })), alpha: mul(n, remap(n, [v, "alpha"], 0.05, 1), remap(n, radial(n), 0.01, 0.2)) });
+  });
+  /* ---- orbital strike ---- */
+  tex("u3StrikeCore", "Blue beam, wide white heart, soft sides (for MatCap)", n => {
+    const s = mul(n, abs(n, half(n, xy(n, "x"))), 2); n("output", COLOR([[0, "#ffffff"], [0.4, "#f8fdff"], [0.51, "#bce8ff"], [0.62, "#5cb0ff"], [0.76, "#2468f4"], [0.93, "#122cb8"]], { edge: 0 }), { value: s, alpha: remap(n, s, 0.94, 0.5) });
+  });
+  /* ---- holy verdict ---- */
+  tex("u3Shaft", "Shaft of white light (sprite, long soft top)", n => {
+    const y = xy(n, "y"), s = mul(n, abs(n, half(n, xy(n, "x"))), 2), a = smooth(n, 2, 13, { oct: 2, warp: 0.06 }, uvn(n, 7, 0.3)), body = remap(n, s, 0.72, 0), t = remap(n, a, 0.3, 0.7, { o0: 0.45, curve: "lin" });
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, mul(n, body, t), remap(n, y, 0.97, 0.22)), remap(n, y, 0, 0.03)) });
+  });
+  /* ---- star blessing ---- */
+  tex("u3SkyVeil", "Veil of light (white in the sky, reaches the ground, tiles in U)", n => {
+    const y = xy(n, "y"), a = smooth(n, 2, 21, { oct: 2, warp: 0.1 }, uvn(n, 6, 1)), b = smooth(n, 2, 8, { oct: 2, warp: 0.08 }, uvn(n, 13, 1)), rays = max(n, remap(n, a, 0.32, 0.7), mul(n, remap(n, b, 0.45, 0.75), 0.7));
+    n("output", MASK({ edge: 0 }), { value: mul(n, mul(n, remap(n, y, 0, 0.72, { o0: 0.2, curve: "in", pow: 1.3 }), remap(n, add(n, y, mul(n, half(n, a), 0.2)), 0.97, 0.66)), remap(n, rays, 0, 1, { o0: 0.3, curve: "lin" })) });
+  }, WRAP);
+  mesh("u3SkyCone", "Cone of light (open, ends in a thin tip)", n => cyl(n, 135, 5, 540, { seg: 64, hseg: 12 }));
+  /* ---- spinning axe ---- */
+  // every cell goes at its own time, from its cracks to its middle: pieces, not holes
+  tex("u3Pieces", "Big pieces that break one by one (dissolve map, seamless)", n => {
+    const c = n("ax_cells", { kind: "flat", freq: 4, jit: 1, seed: 8 }), e = n("ax_cells", { kind: "crack", freq: 4, jit: 1, thick: 0.16, soft: 0.3, seed: 8 });
+    n("output", MASK({ edge: 0 }), { value: add(n, remap(n, c, 0, 1, { o0: 0.12, o1: 0.62, curve: "lin" }), mul(n, sub(n, k(n, 1), e), 0.36)) });
+  }, WRAP);
 })();
