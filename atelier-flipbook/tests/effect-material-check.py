@@ -24,19 +24,21 @@ for n in ["MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", 
           "MaterialExpressionNamedRerouteUsage", "MaterialExpressionScalarParameter", "MaterialExpressionParticleColor", "MaterialExpressionMultiply",
           "MaterialExpressionDynamicParameter", "MaterialExpressionSubtract", "MaterialExpressionDivide", "MaterialExpressionSaturate",
           "MaterialExpressionLinearInterpolate", "MaterialExpressionTextureCoordinate", "MaterialExpressionConstant2Vector", "MaterialExpressionConstant", "MaterialExpressionAppendVector",
-          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade"]:
+          "MaterialExpressionAdd", "MaterialExpressionComponentMask", "MaterialExpressionVertexColor", "MaterialExpressionFloor", "MaterialExpressionAbs", "MaterialExpressionOneMinus", "MaterialExpressionDepthFade", "MaterialExpressionVectorParameter",
+          "MaterialExpressionFresnel", "MaterialExpressionPixelNormalWS", "MaterialExpressionTransform", "MaterialExpressionTime", "MaterialExpressionFrac", "MaterialExpressionPanner", "MaterialExpressionParticleRandom", "MaterialExpressionArctangent2Fast", "MaterialExpressionLength", "MaterialExpressionTwoSidedSign", "MaterialExpressionMin", "MaterialExpressionVertexInterpolator", "MaterialExpressionNormalize"]:
     setattr(u, n, mk(n))
 class Enum:
     def __getattr__(self, k): return k
-for n in ["TextureCompressionSettings", "TextureGroup", "TextureAddress", "BlendMode", "MaterialShadingModel", "MaterialSamplerType", "MaterialProperty"]:
+for n in ["TextureCompressionSettings", "TextureGroup", "TextureAddress", "BlendMode", "MaterialShadingModel", "MaterialSamplerType", "MaterialProperty", "MaterialVectorCoordTransformSource", "MaterialVectorCoordTransform", "TextureMipValueMode", "TextureFilter", "TextureMipGenSettings"]:
     setattr(u, n, Enum())
 class Texture2D(Obj): pass
 class StaticMesh(Obj): pass
 class Material(Obj): pass
 class MaterialInstanceConstant(Obj): pass
 u.Texture2D, u.Material, u.MaterialInstanceConstant = Texture2D, Material, MaterialInstanceConstant
-u.StaticMesh = StaticMesh; u.StaticMeshEditorSubsystem = "sm"; nanite_off = set()
-u.get_editor_subsystem = lambda c: types.SimpleNamespace(set_nanite_settings=lambda mesh, n, apply: nanite_off.add(mesh) if n.p["enabled"] is False else None)
+u.StaticMesh = StaticMesh; u.StaticMeshEditorSubsystem = "sm"; nanite_off = set(); normals_kept = set()
+u.get_editor_subsystem = lambda c: types.SimpleNamespace(set_nanite_settings=lambda mesh, n, apply: nanite_off.add(mesh) if n.p["enabled"] is False else None,
+    get_lod_build_settings=lambda mesh, lod: Obj(), set_lod_build_settings=lambda mesh, lod, s: normals_kept.add(mesh) if lod == 0 and s.p.get("recompute_normals") is False else None)
 u.MaterialFactoryNew = u.MaterialInstanceConstantFactoryNew = lambda: None
 class Task(Obj): pass
 u.AssetImportTask = Task
@@ -48,6 +50,7 @@ class Tools:
     def create_asset(self, name, dest, cls, f):
         a = cls(dest + "/" + name); assets[dest + "/" + name] = a; return a
 u.AssetToolsHelpers = types.SimpleNamespace(get_asset_tools=lambda: Tools())
+u.LinearColor = u.Vector = lambda *a: a
 u.EditorAssetLibrary = types.SimpleNamespace(load_asset=lambda p: assets[p], save_asset=lambda p: True, does_asset_exist=lambda p: p in assets)
 def create_expr(mat, cls, x, y):
     e = cls(); e.x, e.y, e.mat = x, y, mat; nodes.append(e); return e
@@ -90,19 +93,20 @@ def cross(s, t):
     return k(p1, p2, p3) * k(p1, p2, p4) < 0 and k(p3, p4, p1) * k(p3, p4, p2) < 0
 for m in mats:
     N = [n for n in nodes if n.mat is m]; L = [l for l in links if l[0].mat is m]; PR = {k[1]: v for k, v in props.items() if k[0] is m}
-    lit = m.name.endswith("_Lit")
-    check(("MP_BASE_COLOR" in PR and "MP_ROUGHNESS" in PR and m.p.get("used_with_niagara_mesh_particles")) if lit else ("MP_EMISSIVE_COLOR" in PR and "MP_OPACITY" in PR), m.name + ": material pins wired")
+    lit = m.name.endswith("_Lit"); cut = m.p.get("blend_mode") == "BLEND_MASKED"
+    check(("MP_BASE_COLOR" in PR and "MP_ROUGHNESS" in PR and m.p.get("used_with_niagara_mesh_particles")) if lit else ("MP_EMISSIVE_COLOR" in PR and ("MP_OPACITY_MASK" if cut else "MP_OPACITY") in PR and ("MP_OPACITY" in PR) != cut), m.name + ": material pins wired")
     if lit: check(not any("VertexColor" in type(n).__name__ for n in N), m.name + ": no Vertex Color (masks on a rock)")
     if m.p.get("used_with_niagara_sprites"): check(any("DepthFade" in type(n).__name__ for n in N) != ("_Ground" in m.name), m.name + ": Depth Fade, except flat on the ground")
     check(m.p.get("used_with_niagara_sprites") or m.p.get("used_with_niagara_mesh_particles"), m.name + ": usage flag")
-    used = {id(l[0]) for l in L} | {id(v[0]) for v in PR.values()}
+    used = {id(n.p["declaration"]) for n in N if "declaration" in n.p} | {id(l[0]) for l in L} | {id(v[0]) for v in PR.values()}
     lost = [type(n).__name__ for n in N if id(n) not in used and "Comment" not in type(n).__name__]
     check(not lost or lost == ["MaterialExpressionTextureSample"], m.name + ": unused nodes " + ", ".join(lost))
     check(all(a.x < b.x for a, _, b, _ in L), m.name + ": every wire goes left to right")
-    seg = [((a.x + W, a.y + 40), (b.x, b.y + 40)) for a, _, b, _ in L] + [((a.x + W, a.y + 40), (0, {"MP_BASE_COLOR": 0, "MP_ROUGHNESS": 100, "MP_EMISSIVE_COLOR": 40, "MP_OPACITY": 120}[p])) for p, (a, _) in PR.items()]
+    seg = [((a.x + W, a.y + 40), (b.x, b.y + 40)) for a, _, b, _ in L] + [((a.x + W, a.y + 40), (0, {"MP_BASE_COLOR": 0, "MP_ROUGHNESS": 100, "MP_EMISSIVE_COLOR": 40, "MP_OPACITY": 120, "MP_OPACITY_MASK": 140, "MP_WORLD_POSITION_OFFSET": 400}[p])) for p, (a, _) in PR.items()]
     cr = [(seg[i], seg[j]) for i, j in itertools.combinations(range(len(seg)), 2) if cross(seg[i], seg[j])]
     check(not cr, m.name + f": {len(cr)} crossing wires {cr}")
 check(len(nanite_off) == len([a for a in assets.values() if isinstance(a, StaticMesh)]), "Nanite off on every mesh")
+check(normals_kept == nanite_off, "Recompute Normals off on every mesh")
 check(not warnings, "no warning from the script: " + " | ".join(warnings))
 print(f"{os.path.basename(zp)}: {len(files)} files, {len(mats)} materials, {txt.count('EMITTER  ')} emitters, {len(fails)} problem(s)")
 sys.exit(1 if fails else 0)

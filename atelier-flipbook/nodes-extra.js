@@ -75,12 +75,18 @@ vec3 ax_vor(vec2 x, vec2 per, float jit, float ph, float seed){ vec2 n=floor(x),
   for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){ vec2 g=mg+vec2(float(i),float(j)); vec3 h=hcell(vec3(mod(n+g,per),0.),seed);
     vec2 o=0.5+jit*0.45*sin(ph*TAU+h.xy*TAU); vec2 r=g+o-f; vec2 dr=r-mr; if(dot(dr,dr)>1e-6) ed=min(ed,dot(0.5*(mr+r),normalize(dr))); }
   return vec3(sqrt(md),ed,id); }
+/* v133: light on water. Distances to the 3 nearest points: a soft line between 2 cells, a bright knot where 3 cells meet */
+float ax_web(vec2 x, vec2 per, float jit, float ph, float sd, float w){ vec2 c=floor(x), f=fract(x); float a=9., b=9., d=9.;
+  for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){ vec2 g=vec2(float(i),float(j)); vec3 h=hcell(vec3(mod(c+g,per),0.),sd); vec2 o=vec2(0.5)+(h.xy-0.5)*jit*0.72+0.13*jit*vec2(sin(TAU*(h.y+ph)),cos(TAU*(h.x+ph))); float l=length(g+o-f);
+    if(l<a){ d=b; b=a; a=l; } else if(l<b){ d=b; b=l; } else if(l<d) d=l; }
+  float k=0.68/max(w,0.004); return clamp(exp(-(b-a)*k)*0.55+exp(-(d-a)*k*0.44)*0.45,0.,1.); }
 /* A = kind, frequency, jitter, evolution ; B = thickness, softness, seed */
 vec2 ax_cells(vec2 uv, vec4 A, vec3 B){ float fr=ax_n(A.y); vec3 v=ax_vor(uv*fr,vec2(fr),A.z,uT*ax_ri(A.w),B.z); float k=A.x, o;
   if(k<0.5) o=clamp(v.y*2.,0.,1.);
   else if(k<1.5){ float s=max(B.y,fwidth(v.y)*0.75); o=1.-smoothstep(B.x-s,B.x+s,v.y); }
   else if(k<2.5) o=clamp(1.-v.x*1.25,0.,1.);
-  else o=v.z;
+  else if(k<3.5) o=v.z;
+  else o=ax_web(uv*fr,vec2(fr),A.z,uT*ax_ri(A.w),B.z,B.x);
   return vec2(o,v.z); }
 /* Warped noise: A = frequency, octaves, warp, evolution ; B = kind, seed */
 float ax_wnoise(vec2 uv, vec4 A, vec2 B){ float fr=ax_n(A.x); vec2 x=uv*fr; vec3 per=vec3(fr,fr,4.); float z=uT*ax_ri(A.w)*4.+0.37, sd=B.y;
@@ -209,10 +215,10 @@ float ax_cycle(vec4 A){ float x=uT*ax_ri(A.x)+A.z, f=fract(x); if(uLoop<0.5&&uT>
       ax_cells: { title: "Voronoi Cells", cat: "gen", anim: true, kw: "voronoi cells crackle cracks shards worley cellular distance edge cellules fissures",
         desc: "Seamless Voronoi cells with the true distance to the cell edge: clean bevels, cracks of an even thickness, glowing centers or one random value per cell (shards).",
         inputs: [UVIN], outputs: [F("out", "Value"), F("id", "Random")],
-        params: [S("kind", "Output", [["edge", "Bevel (distance to edge)"], ["crack", "Cracks (lines)"], ["blob", "Glowing centers"], ["flat", "Random per cell"]], "edge", "Bevel: black on the borders, bright inside. Cracks: lines of an even thickness. Glowing centers: soft spots. Random: flat gray shards."),
+        params: [S("kind", "Output", [["edge", "Bevel (distance to edge)"], ["crack", "Cracks (lines)"], ["blob", "Glowing centers"], ["flat", "Random per cell"], ["web", "Light on water (lines, bright knots)"]], "edge", "Bevel: black on the borders, bright inside. Cracks: lines of an even thickness. Glowing centers: soft spots. Random: flat gray shards. Light on water: soft lines, thicker and brighter where three cells meet, like the bottom of a pool."),
           R("freq", "Frequency", 1, 16, 1, 5, "How many cells fit across the frame. Whole numbers so it tiles."),
           R("jit", "Randomness", 0, 1, 0.01, 1, "0 = a regular square grid, 1 = fully random cells."),
-          R("thick", "Crack width", 0, 0.3, 0.002, 0.04, "Thickness of the cracks, as a part of a cell.", { when: p => p.kind === "crack" }),
+          R("thick", "Line width", 0, 0.3, 0.002, 0.04, "Thickness of the cracks, as a part of a cell.", { when: p => p.kind === "crack" || p.kind === "web" }),
           R("soft", "Edge blur", 0, 0.3, 0.002, 0, "Softens the cracks. 0 = crisp (still anti-aliased).", { when: p => p.kind === "crack" }),
           R("evolve", "Evolution", 0, 4, 1, 0, "How many times the cells wander and come back over the animation. 0 = frozen." + LOOP_TIP),
           SEED],

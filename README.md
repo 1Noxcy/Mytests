@@ -4,7 +4,274 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 124** (22 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 142** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v142 : 7 effets corrigés après essai dans Unreal (24 décembre 2026)
+
+- `Signal cage` : le cylindre gris opaque devient un hologramme bleu transparent, avec des barres et une ligne de lecture.
+- `Volt corridor` : de vrais éclairs le long des murs et d'un mur à l'autre, à la place des flammes bleues.
+- `Molten rift` : l'éruption arrive vers 0,65 s (avant, 1,2 s), avec de la lave plus haute et des fissures qui brillent plus longtemps.
+- `Rolling bombardment` : des obus tombent, les zigzags fins ont disparu, et chaque colonne est faite de grandes facettes avec une seule pointe.
+- `Lantern spirit` : les boules bleues juste avant l'impact sont remplacées par des éclats aspirés et une lumière qui se rassemble.
+- `Sky laser` : le rayon a un cœur doré plus étroit, il se referme sur lui-même à la fin (sans flipbook), et la petite barre orange de la charge a disparu.
+- `Geyser circle` : un vrai geyser, avec un jet d'eau, de l'écume, des gouttes et l'eau qui retombe.
+- **Ajoutés** : 10 flipbooks, 10 textures et 3 meshes. Aucun nouveau nœud. Les anciens restent dans la bibliothèque.
+- **Script Niagara corrigé** : il s'arrêtait sur un effet dont un sprite lit son flipbook avec Time (`Volt corridor`).
+- **Vote à l'aveugle** (trois juges neufs, images fixes, v141 contre v142) : les 7 gagnent, 3 voix sur 3. Pour `Sky laser`, les juges ont trouvé les deux versions presque à égalité. Des retouches ont été faites après ce vote sur `Lantern spirit`, `Molten rift`, `Volt corridor`, `Geyser circle` et `Rolling bombardment`.
+- **Deuxième passe après un premier essai dans Unreal**, sur `Sky laser`, `Lantern spirit` et `Rolling bombardment` : un deuxième vote (trois juges, images fixes) donne 3 voix sur 3 aux trois. Une petite retouche a été faite après, sur le choc de `Sky laser`.
+- **Reste faible** : `Volt corridor` et `Signal cage` bougent peu pendant la tenue ; les colonnes de `Rolling bombardment` sont raides ; la fin de `Lantern spirit` est sombre et peu lisible.
+
+- Vérifié dans Chromium : 162 flipbooks, 568 textures, 272 meshes et 250 types de nœuds compilent ; l'export des 7 effets passe, et leur script Niagara aussi sur un faux module `unreal`.
+- **Testé dans Unreal 5.8.4** : les 7 effets, dans ces versions, se montent sans erreur et les corrections se voient à l'image. Ils sont dans la vitrine à la place des anciens.
+- **Défaut vu dans Unreal, pas corrigé** : le tout début du rayon de `Sky laser` reste très blanc.
+- L'exe Windows 1.53.0 est construit mais pas lancé ici.
+
+## Nouveautés v141 : retouches des fleurs en VAT, vues dans Unreal (24 décembre 2026)
+
+- `Giant rose VAT` : à la fin, les grands pétales et les feuilles orange rapetissent jusqu'à disparaître (avant, ils disparaissaient d'un coup).
+- `Crimson bloom VAT` : le bourgeon est fermé et finit en pointe (avant, le haut était ouvert, en dents de scie).
+- `Crimson bloom VAT` : à la fin, les pétales partent ensemble (avant, l'un d'eux avait l'air détaché sous la fleur).
+- **2 réglages de plus dans le nœud Blooming Flower** : **Bud, pointed tip** (les pointes des pétales se rejoignent) et **Bends in the air** (combien les pétales se plient en volant).
+- La vitesse d'ouverture des fleurs n'a pas changé.
+
+- Vérifié dans Chromium : `scripts/check.sh`, l'export des deux effets, et l'animation relue depuis les fichiers exportés (moins de 0,01 cm d'écart).
+- **Pas encore testé dans Unreal** : ces retouches. Restent aussi à regarder : la fleur en tournant la caméra, et **In front of everything**.
+- L'exe Windows 1.52.0 est construit mais pas lancé ici.
+
+## Nouveautés v140 : des fleurs qui s'ouvrent pour de vrai, en VAT (24 décembre 2026)
+
+- **2 variantes, à côté des effets d'origine, qui ne changent pas** : `Giant rose VAT` et `Crimson bloom VAT`. Il y a maintenant 73 effets.
+  - `Giant rose VAT` : les tiges poussent, les feuilles se déplient, le bourgeon s'ouvre pétale par pétale, toute la plante bouge un peu au vent, la fleur se resserre, puis ses propres pétales sont arrachés et s'envolent. Les tiges rentrent dans le sol. Leur vert est plus profond.
+  - `Crimson bloom VAT` : le bourgeon s'ouvre en un seul mouvement (avant, un bourgeon disparaissait et trois rangées de pétales grandissaient).
+- **L'espace Effect sait jouer un mesh animé** : une étiquette VAT dans la liste des calques, et le réglage **Plays, times per life** dans le groupe **Mesh animation (VAT)**. Entre deux images, le mouvement est interpolé.
+- **L'export fait la VAT tout seul** : le mesh en .fbx, une texture de positions (16 bits), une texture de normales, et le matériau avec son World Position Offset. Pas de bones. Il faut que le mesh garde les mêmes points sur toutes les images (8192 au plus) ; sinon il s'exporte immobile, comme avant.
+- **3 nouveaux nœuds dans Mesh** : **Blooming Flower** (un bourgeon qui s'ouvre, puis perd ses pétales si on veut), **Sway (wind and shock)** (le vent, et la secousse d'un choc), **Appear Piece by Piece** (des feuilles, des épines ou des cristaux qui sortent l'un après l'autre).
+- **3 réglages de calque** : **Blend** a un choix **Masked, cut out**, plus propre pour des pétales ou des feuilles qui se croisent ; **Other color inside** donne une autre couleur à l'intérieur d'un pétale ; **In front of everything** garde un flash visible même au milieu d'un mesh.
+- **Ajoutés** : 1 texture et 8 meshes animés.
+- **Reste faible** : `Crimson bloom VAT` a un bourgeon un peu plus large et moins pointu que l'original. Un mesh **Lit** animé s'exporte encore avec sa première image seulement.
+
+- Vérifié dans Chromium : 152 flipbooks, 558 textures, 269 meshes et 250 types de nœuds compilent ; les 73 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- Vérifié sur les fichiers exportés : l'animation relue depuis le .fbx et la texture, comme Unreal doit le faire, tombe à moins de 0,01 cm de ce que montre l'outil (8 meshes, 5 images chacun).
+- **Testé dans Unreal 5.8.4** (après la publication) : les deux scripts vont au bout sans erreur, les plantes poussent et s'ouvrent, les tiges ne sont plus pâles. Trois défauts vus, corrigés en v141.
+- L'exe Windows 1.51.0 est construit mais pas lancé ici.
+
+## Nouveautés v139 : 10 effets de plus, et une deuxième passe (24 décembre 2026)
+
+- **10 nouveaux effets**, faits en regardant des clips de gamevfxdb.com (Granblue, Genshin Impact, Wuthering Waves, Marvel Rivals). Aucune image de jeu n'est dans l'outil, et les noms sont à nous. Il y a maintenant 71 effets.
+  - `Giant rose`, `Tornado of light`, `Gale pillar`, `Snow dance`, `Thunder seal`.
+  - `Feather crown`, `Sunfire halo`, `Crimson bloom`, `Crystal tide`, `Floating force field`.
+- **7 effets améliorés**, gardés parce qu'ils gagnent un vote à l'aveugle (trois juges neufs, images fixes, v138 contre v139) : `Orbital strike` (3 voix sur 3), `Star blessing` (3), `Soul siphon` (3), `Lantern spirit` (3), `Axe slam` (2), `Holy verdict` (2), `Sky laser` (2, presque une égalité d'après les juges).
+- **Refusés par le vote, donc restés comme en v138** : `Explosion` (0 voix), `Volt corridor` (0), `Molten rift` (1), `Spinning axe` (1).
+- **Great wave** : l'écume de la crête disparaît maintenant avec l'eau (vu dans Unreal, corrigé sans vote).
+- **11 nouveaux nœuds** : **Petal / Leaf**, **Grass Blades**, **Wind Strokes**, **Contour Lines**, **Torn Brush Strokes**, **Brush Stroke**, **Burning Feather**, **Needle Star**, **Pointed Petal**, **Water Blob** et **Flat Star Burst**.
+- **Ajoutés** : 14 flipbooks, 97 textures et 47 meshes, tous faits avec les nœuds de l'outil.
+- **Les images de la bibliothèque sont réparties dans des fichiers plus petits**, pour que la page s'ouvre aussi chez les personnes hors de l'organisation.
+- **Notes d'un regard neuf** sur les 15 effets les plus récents (les 10 nouveaux et 5 de la v138), avant leur deuxième passe : de 5 à 7,5 sur 10. Ils n'ont pas été notés de nouveau après.
+- **Reste faible** : les croissants de `Gale pillar` ont l'air coupés vers 1,2 s, les tiges de `Giant rose` ressemblent à des tubes.
+- **Reste faible, vu dans Unreal sur la v138** : `Signal cage` (cylindre gris opaque pendant environ 3 s), `Volt corridor` (ressemble à des flammes bleues, peu d'arcs), `Molten rift` (presque rien avant 1 s, couleurs uniformes), `Rolling bombardment` (zigzags jaunes trop fins), `Curtain of flame` (bout de la ligne de feu carré vers 0,3 s), `Decay bloom` (rien à 0,5 s, étoile coupée au sol), `Ice burst` (éclats tous pareils), `Poison dome` (éclat coupé net au sol), `Explosion` (fumée sombre perdue sur fond noir), `Field of metal thorns` (presque immobile au milieu).
+
+- Vérifié dans Chromium : 152 flipbooks, 557 textures, 261 meshes et 247 types de nœuds compilent ; les 71 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 14 effets de la **v138** ont été importés et montés par script sans problème signalé. **Les effets et changements de la v139 n'ont pas encore été testés dans Unreal.**
+- L'exe Windows 1.50.0 est construit mais pas lancé ici.
+
+## Nouveautés v138 : 20 effets d'après des clips de jeux, une galerie d'images (24 décembre 2026)
+
+- **20 nouveaux effets**, faits en regardant des clips de gamevfxdb.com image par image (Valorant et 2XKO). Aucune image de jeu n'est dans l'outil, et les noms sont à nous. Il y a maintenant 61 effets.
+  - **Feu et pierre** : `Curtain of flame`, `Rolling bombardment`, `Molten rift`, `Axe slam`.
+  - **Énergie et lumière** : `Blinding flare`, `Piercing beam`, `Signal cage`, `Volt corridor`, `Prism wall`.
+  - **Ombre et magie** : `Shadow sphere`, `Shadow rush`, `Decay bloom`, `Mirror rift`, `Lantern spirit`, `Soul siphon`.
+  - **Vent, eau, nature** : `Mist orb`, `Wind lift`, `Geyser circle`, `Field of metal thorns`, `Spirit bird`.
+- **Le bouton Ready-made ouvre une galerie** : une image par effet, qui s'anime quand la souris passe dessus, une recherche et des familles (Ice, Water, Lightning…). Elle remplace la liste de noms.
+- **16 effets déjà là sont améliorés.** Trois juges neufs ont comparé avant et après, à l'aveugle, sur des images fixes : on garde seulement ce qui gagne.
+  - D'après des captures dans Unreal : `Great wave` (l'écume tient sur la crête et au pied, les bords se déchirent), `Poison dome` (un seul contour, plus d'étoile pincée devant), `Ice burst` (reflet, brume, puis les cristaux éclatent), `Lightning strike` (fumée violette éclairée), `Soul wisps` (trois fantômes différents).
+  - Autres : `Explosion`, `Giant sword`, `Black hole`, `Water swirl`, `Crystal comet`, `Sword slash`, `Golden cleave`, `Ground slam`, `Orbital strike`, `Moon strike`, `Water tide`.
+  - Refusés par le vote, donc restés comme avant : `Nova pulse`, `Spinning axe`, `Holy verdict`, `Sky laser`, `Star blessing`.
+- **Le montage du Niagara System est environ 5 fois plus rapide**, avec une barre de progression. Il pose aussi **Rotate Around Point** avec le bon centre (ligne **Center** dans la notice), et ne perd plus les émetteurs dont le nom finit par un chiffre.
+- **Ajoutés** : 16 types de nœuds, 30 flipbooks, 150 textures et 69 meshes, tous faits avec les nœuds de l'outil.
+- **Inventé, faute de le voir dans les clips** : la fin de `Shadow sphere`, l'éruption vue de près de `Molten rift`, le lien entre la lanterne et l'explosion de `Lantern spirit`, les flammes côté lanceur de `Soul siphon`.
+- **Reste faible** : les gouttes de `Mirror rift` ressemblent un peu à des saucisses, les bords de `Prism wall` sont droits, le fantôme de `Lantern spirit` est une image plate (fin quand on le voit de face), `Spirit bird` et `Spinning axe` ont 24 émetteurs, donc longs à monter dans Unreal.
+
+- Vérifié dans Chromium : 138 flipbooks, 460 textures, 214 meshes et 236 types de nœuds compilent ; les 61 effets s'exportent, leurs matériaux et leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 13 effets de la **v137** ont été importés et montés par script sans erreur. **Les effets de la v138 n'ont pas encore été testés dans Unreal.** Dans Unreal, sur fond noir, `Sky laser` et le rayon d'`Orbital strike` deviennent des aplats trop clairs, et la fumée sombre d'`Explosion` disparaît : c'est la prochaine correction.
+- L'exe Windows 1.49.0 est construit mais pas lancé ici.
+
+## Nouveautés v137 : 36 effets refaits, et le Niagara System se monte tout seul (23 décembre 2026)
+
+- **36 effets sur 41 sont refaits.** Restent comme avant : `Nova pulse`, `Water tide`, `Arcane portal`, `Torch` et `Campfire`.
+  - **Impacts et lumière** : `Spinning axe` (une vraie hache tourne, avec sa traînée), `Prism laser`, `Moon strike`, `Falling star`, `Sunburst`, `Explosion` (boule de feu, traînées de débris, champignon de fumée), `Orbital strike`, `Ground slam`, `Sky laser`.
+  - **Magie** : `Blade forest`, `Star blessing` (la Grande Ourse et Cassiopée se dessinent), `Thorn ring` (de vraies ronces), `Soul wisps`, `Holy verdict`, `Void circle`, `Heal aura`, `Giant sword`, `Cursed ground`, `Spirit orb`, `Black hole`, `Crystal comet`, `Ink dash`.
+  - **Glace, eau, foudre, poison** : `Ice burst`, `Ice arrow`, `Ice storm`, `Frozen tomb`, `Crystal wall`, `Water swirl`, `Water cove`, `Great wave`, `Thunder cleave`, `Lightning strike`, `Snake bite`, `Poison dome`.
+  - **Coups d'épée** : `Sword slash`, `Golden cleave`.
+- **Vote à l'aveugle** : trois juges neufs par lot, images fixes, v136 contre v137. La nouvelle version gagne à 3 voix sur 3 pour les 36 effets. Rien n'a été retouché après le vote, sauf deux textures de `Sunburst` qui étaient remplacées par erreur par celles d'un autre effet.
+- **Le Niagara System se monte tout seul.** Le .zip d'un effet contient maintenant `vfx_niagara_build.py`. Quand les plugins **Niagara Toolsets** et **Toolset Registry** sont activés (Edit > Plugins, livrés avec Unreal 5.8, expérimentaux), le script d'import crée aussi `NS_<nom de l'effet>`. Sans eux, la notice .txt marche comme avant.
+- **Corrigé après essai dans Unreal** : **Local Space** est coché (l'effet tourne avec son acteur), les **Mesh Renderer** ont un **Sort Order Hint**, et une texture restée en 32 px est relancée toute seule.
+- **8 nouveaux nœuds** : **Sharp Rays**, **Moon Phases**, **Soul (ghost)**, **Leaf**, **Thrown Liquid**, **Lightning Star**, **Frost Ferns** et **Painted Puff**.
+- **Deux effets ne bouclent plus** : `Water swirl` (2,8 s) et `Black hole` (3,6 s) ont maintenant un début et une fin.
+- **Reste faible, d'après les juges** : la vague est coupée net sur ses côtés, la fumée d'`Explosion` flotte à la fin, la lame de `Giant sword` est trop blanche, la boule de `Black hole` semble posée au-dessus du disque, les fantômes de `Soul wisps` se ressemblent, les bouffées de poussière sont trop séparées.
+- **Inventé** : les fins de plusieurs effets, absentes des clips de référence.
+
+- Vérifié dans Chromium : 108 flipbooks, 310 textures, 145 meshes et 220 types de nœuds compilent ; les 41 effets s'exportent, leurs scripts passent sur un faux module `unreal`.
+- **Dans Unreal 5.8.4** : 9 effets de la v136 ont été importés et montés par script sans erreur (Great wave, Arcane portal, Heal aura, Sword slash, Crystal wall, Explosion, Orbital strike, Crystal comet, Lightning strike). **Les effets de la v137 n'ont pas encore été testés dans Unreal.** Le module **Rotate Around Point** n'est pas encore posé par le script : il l'écrit dans l'Output Log, à ajouter à la main.
+- L'exe Windows 1.48.0 est construit mais pas lancé ici.
+
+## Nouveautés v136 : Great wave refaite, huit effets polis (23 décembre 2026)
+
+- **Great wave** est refaite : une vraie vague creuse, avec une lèvre qui retombe, de l'écume et des filets de lumière qui montent (textures qui défilent, sans flipbook). Le mesh `Rolling wave` se fabrique dans l'outil avec le nœud **Revolve (Lathe)**.
+- **Cursed ground** : un tourbillon violet tourne sous les fissures, à la place du centre noir.
+- **Ice arrow** : les cristaux de l'impact sont plus grands, plus clairs, avec un bord lumineux (Fresnel).
+- **Orbital strike** : des braises restent dans la fumée, qui dure plus longtemps. **Ice burst** : cristaux plus bleus.
+- **Moins de blanc brûlé** : `Prism laser`, `Spirit orb` et `Crystal comet`.
+- **Vote à l'aveugle** (3 juges neufs, images fixes, v135 contre v136) : ces 8 effets gagnent à 3 voix sur 3. La nouvelle `Explosion` a perdu (1 sur 3), elle reste comme avant. Retouchés après le vote : les côtés de `Great wave` et le bord lumineux d'`Ice arrow`.
+- **Reste faible, d'après les juges** : la vague ressemble encore à une feuille coupée sur les côtés, l'impact d'`Orbital strike` est trop blanc, la fumée d'`Explosion` devient brune trop vite, la tache de givre d'`Ice burst` est plate.
+- **Ajoutés** : 3 textures et 1 mesh.
+
+- Vérifié dans Chromium : 97 flipbooks, 147 textures, 87 meshes et 212 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.47.0 est construit mais pas lancé ici.
+
+## Nouveautés v135 : plus de Custom Code dans les effets (23 décembre 2026)
+
+- **Les 41 effets n'utilisent plus aucun nœud Custom Code.** Chaque morceau de code est devenu un nœud avec un nom et des réglages. Custom Code existe toujours dans l'outil, et il reste dans quelques anciens flipbooks de la bibliothèque que les effets n'utilisent plus.
+- **18 nouveaux nœuds** : **Prism Rays**, **Painted Arrow**, **Trail Threads**, **Orbit Ribbons**, **Splash Tongues**, **Opening Ring**, **Cartoon Beam**, **Curling Splash**, **Growing Lobes**, **Torn Sheets**, **Splash Crown**, **Energy Pillar**, **Opening Arch**, **Thin Star**, **Spikes from the Ground**, **Water Blades**, **Slanted Threads** et **Jagged Line**.
+- **Effets repris** : `Prism laser` (impacts en rayons colorés, bouts de rayon peints), `Spirit orb` (fils qui sortent et rentrent, rubans), et des retouches sur `Frozen tomb`, `Explosion`, `Comet` et `Cursed ground`.
+- **Vote à l'aveugle sur 10 effets** (3 juges neufs, images fixes, version précédente contre nouvelle). Gardés : `Prism laser`, `Spirit orb`, `Frozen tomb` et `Explosion` (3 voix sur 3), `Comet` et `Cursed ground` (2 sur 3). Perdus : `Great wave` (1 sur 3) et `Ice arrow` (0 sur 3), revenus à la v134 ; `Heal aura` (0 sur 3) et `Ice burst` (1 sur 3), adoucis après le vote. La traînée de `Comet` a aussi été retouchée après le vote.
+- **Reste faible, d'après les juges** : cœurs trop blancs (laser, orbe, comète), `Great wave` qui ressemble à un dôme posé, cristaux ternes d'`Ice arrow`, fumée brune et plate d'`Explosion`, centre noir et vide de `Cursed ground`.
+- **Petites différences** : les effets Valorant (`Poison dome`, `Snake bite`, `Nova pulse`, `Sky laser`, `Water cove`) sont presque identiques à la v134. Le nuage de `Poison dome` a perdu ses fils fins à la fin, et les barres de fin de `Sky laser` sont moins nombreuses. Cette comparaison a été faite à l'œil, sans vote.
+- **Ajoutés** : 4 flipbooks, 9 textures et 2 meshes.
+
+- Vérifié dans Chromium : 97 flipbooks, 144 textures, 86 meshes et 212 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.46.0 est construit mais pas lancé ici.
+
+## Nouveautés v134 : les autres effets passent aux textures qui défilent (23 décembre 2026)
+
+- **34 effets sur 41** ont maintenant au moins une texture qui défile (**Panner**). Les 7 autres n'en ont pas besoin : `Torch`, `Campfire`, `Explosion`, `Ground slam`, l'encre et les deux coups d'épée simples.
+- **Torch et Campfire reprennent leur flipbook de flamme** : c'est lui qui rend le mieux pour un petit feu, la version qui défilait était moins propre.
+- **Refaits sans flipbook en boucle** : `Poison dome` (les pétales et leur lumière), `Snake bite` (la flaque d'acide), `Sky laser` (la colonne, les barres, le pied en feu et les branches brûlées).
+- **Lumière qui coule** : `Heal aura`, les colonnes de lumière du soleil, de la lune et du verdict, les runes au sol, les fissures, les feux au pied des effets, les traînées des comètes et des projectiles, l'eau et les tourbillons.
+- **Polissage** : les cristaux d'`Ice burst` et de `Frozen tomb` ont des arêtes claires et une lumière à l'intérieur (Fresnel) ; la boule de feu d'`Explosion` s'efface plus tôt sous la fumée et ne fait plus de croûte brune.
+- Dans la liste des calques, **Panner** s'affiche aussi quand seule la seconde texture défile.
+- **Ajoutées** : 12 textures, dont `Streaks of light` et `Fade upward` pour fabriquer une colonne de lumière. Les anciens flipbooks restent dans la bibliothèque.
+- **Pas encore fait** : `Great wave`, `Ice arrow`, `Spirit orb` et `Prism laser` seront repris plus en profondeur ; beaucoup de préréglages utilisent encore Custom Code. Ces versions n'ont pas encore passé de vote à l'aveugle.
+
+- Vérifié dans Chromium : 93 flipbooks, 135 textures, 84 meshes et 194 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.45.0 est construit mais pas lancé ici.
+
+## Nouveautés v133 : des textures qui défilent (Panner) à la place des flipbooks (23 décembre 2026)
+
+- **Panner dans l'espace Effect.** Un calque avec une texture fixe a un groupe **Texture that flows (Panner)** : `Speed X`, `Speed Y`, `Tiling U`, `Tiling V`, `Layout` (à plat, ou **Around the center** pour un portail ou un tourbillon) et `Twist`. Dans la liste des calques, **Panner** est écrit en doré sous le nom des calques qui défilent, et **Flipbook** sous ceux qui jouent encore des images.
+- **Trois textures en plus, facultatives** : **+ Second texture** (multiplie, ajoute ou coupe), **+ Distortion** (de l'eau ou du feu qui ondule) et **+ Mask** (la forme générale). Chacune, sauf le masque, a ses vitesses. **+ Dissolve** marche maintenant aussi sur les sprites, et peut défiler.
+- **Sans couture** : si la texture ne se répète pas bien, l'outil le signale et le bouton **Make it seamless** corrige les bords.
+- **Pendant la fabrication d'une texture** : le nœud **Texture Output** a `Scroll X`, `Scroll Y` et `Live nodes`, pour voir la texture défiler sans en faire un flipbook.
+- **Script Unreal** : le matériau reçoit un vrai nœud **Panner** avec des paramètres `SpeedX` et `SpeedY`, modifiables dans une Material Instance. La texture est importée en image fixe, réglée sur Wrap ou Clamp.
+- **Effets refaits sans flipbook** : `Water tide` (bords blancs en Fresnel, eau qui coule), `Water cove` (le dôme et l'écume ; sa fermeture et sa rupture restent des flipbooks), `Arcane portal`, `Campfire`, `Torch` (la flamme ; la fumée reste un atlas).
+- **4 nouveaux nœuds** à la place de Custom Code : **Wave Crest**, **Curved Strokes**, **Random Bars** et **Tongues**. **Voronoi Cells** a une sortie **Light on water**.
+- **Ajoutés** : 14 textures et 2 meshes. Les anciens flipbooks restent dans la bibliothèque, pour les effets déjà enregistrés.
+- **Pas encore fait** : les autres effets jouent encore des flipbooks, et beaucoup de préréglages utilisent encore Custom Code.
+
+- Vérifié dans Chromium : 93 flipbooks, 123 textures, 84 meshes et 194 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.44.0 est construit mais pas lancé ici.
+
+## Nouveautés v132 : Poison dome et Sky laser refaits (23 décembre 2026)
+
+- **Poison dome** est refait d'après le clip de Viper (Valorant), avec la méthode de la v130 : une éclaboussure dont les bras s'enroulent, un nuage plein de lumière, une étoile de gaz, un dôme bosselé qui naît d'un coup, puis des lignes sombres qui dessinent les pétales. Le dôme est plus haut, avec des côtés droits et un sommet rond. À la fin, chaque pétale rétrécit : cette disparition est inventée, le clip ne la montre pas.
+- **Sky laser** est refait d'après deux clips de Brimstone (Valorant) : un premier rayon, huit rayons qui s'écartent, un anneau holographique qui monte, des pointes de lumière au sol, un éclair blanc avec des éclats, une colonne à cœur blanc et barres orange, des flammes fines et des branches brûlées au pied, puis des rubans rouges et un dernier rayon qui s'éteint. Il dure maintenant 6,6 s au lieu de 5 s, comme dans le clip ; `Poison dome` dure 6 s.
+- Les deux nouvelles versions ont gagné **3 votes sur 3** à l'aveugle contre celles de la v131. De petites retouches (taille du nuage, largeur du cœur du laser, braises) ont été faites après ces votes.
+- **Ajoutés** : 9 flipbooks, 2 textures et 6 meshes, tous modifiables par **Edit its graph**. Les graphes `Toxic petals`, `Beam bars` et `Aiming beams` ont changé de dessin.
+- **Ce qui reste plus faible que les clips** : dans `Poison dome`, les cellules sont plus régulières et la coque moins transparente ; dans `Sky laser`, les branches brûlées sont plus lisses et les flammes du pied plus raides. Le laser n'éclaire pas le décor.
+- Le test d'export `tests/effect-check.js` regarde maintenant un effet toutes les 0,04 s au lieu de 24 fois en tout : il ratait les calques très courts.
+
+- Vérifié dans Chromium : 93 flipbooks, 109 textures, 82 meshes et 190 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.43.0 est construit mais pas lancé ici.
+
+## Nouveautés v131 : les smokes de Harbor, Snake bite refait (23 décembre 2026)
+
+- **Deux nouveaux effets** étudiés image par image sur des clips de Harbor (Valorant) vus sur gamevfxdb.com (41 en tout) :
+  - `Water cove` (la sphère d'eau, Cove) : fils dorés, lames d'eau qui ferment le dôme, bouclier blanc et or, fissure, dôme d'eau au bord blanc, puis le dôme se déchire en longs rubans ;
+  - `Water tide` (le mur d'eau, High Tide) : un mur courbe avec une crête d'écume, des reflets, du sable et des fils dorés. Le clip ne montre ni la naissance ni la fin du mur : elles sont inventées.
+- **Snake bite** est refait avec la méthode de la v130 : couronnes plus fines et plus nombreuses, bonne chronologie, flaque au bord déchiré qui sèche par trous. La nouvelle version a gagné 3 votes sur 3 à l'aveugle contre la v130. Les dernières petites retouches (couleurs, bulles, hauteur des pointes) ont été faites après ce vote.
+- **Deux nouvelles options des calques mesh** (espace **Effect**, groupe **Look**) :
+  - `Rim hardness` : le bord d'une forme ronde devient un trait net, dessiné, au lieu d'un dégradé ;
+  - `Frames without blending` : montre une image du flipbook à la fois, pour des contours nets sur un mouvement rapide.
+- `X forward cm` et `Y right cm` vont maintenant de -1000 à 1000. Un flipbook qui tourne en boucle sur un mesh avec un `Tiling U`, un `Scroll U` ou le MatCap suit maintenant le temps de l'effet, comme le nœud `Time` du matériau exporté.
+- **Ajoutés** : 8 flipbooks, 4 textures et 3 meshes, tous modifiables par **Edit its graph**.
+- **Ce qui reste plus faible que les clips** : dans `Snake bite`, les éclaboussures sont plus découpées et moins transparentes que dans le clip ; dans `Water cove`, la fissure est plus régulière et les lames montent déjà trop haut au début ; dans `Water tide`, les fils dorés se ressemblent et le motif se répète. La lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 84 flipbooks, 107 textures, 76 meshes et 190 types de nœuds compilent ; les 41 effets s'exportent et leurs scripts passent sur un faux module `unreal` ; les deux options ont leur test (`tests/look-check.js`).
+- **Pas encore testé dans Unreal**, surtout les matériaux avec `Rim hardness` et `Frames without blending`. L'exe Windows 1.42.0 est construit mais pas lancé ici.
+
+## Nouveautés v130 : Nova pulse refait et jugé à l'aveugle (22 décembre 2026)
+
+- **Nova pulse** est entièrement refait, avec une nouvelle méthode : le clip est mesuré image par image, un regard neuf critique la version, l'effet est refait, puis des juges qui n'ont pas fait le travail comparent l'ancienne et la nouvelle version au clip sans savoir laquelle est laquelle. La nouvelle version a gagné 3 votes sur 3.
+- **Ce qui change** : l'explosion arrive au bon moment (elle avait environ 0,3 s de retard), le faux dôme violet a disparu, la vague violette s'ouvre et laisse le sol libre, le pilier passe d'une jupe sombre à un ruban puis à un entonnoir suspendu, et les croissants violets virent au corail en s'amincissant.
+- **Ajoutés** : le flipbook `Nova burst`, cinq textures (`Thin star`, `Nova band`, `Pink light wall`, `Brush stroke`, `Thin out`) et quatre meshes (`Golden halo`, `Golden loops`, `Crescent, right side`, `Shards`), tous modifiables par **Edit its graph**.
+- **Ce qui reste plus faible que le clip** : le pilier est plus simple et plus étroit, sans replis ni bord violet foncé ; l'explosion manque de boules de feu autour ; les éclairs jaunes restent un peu géométriques. Les croissants et les éclairs sont plats, donc très fins vus de côté. La main d'Astra n'est pas refaite et la lumière n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 76 flipbooks, 103 textures, 73 meshes et 190 types de nœuds compilent ; `Nova pulse` s'exporte et son script passe sur un faux module `unreal` (16 matériaux, 24 calques).
+- **Pas encore testé dans Unreal.** L'exe Windows 1.41.0 est construit mais pas lancé ici.
+
+## Nouveautés v129 : Snake bite et Nova pulse plus proches de leur clip (22 décembre 2026)
+
+- **Snake bite** : les éclaboussures sont des couronnes de liquide qui s'ouvrent vers l'extérieur, gonflent, puis se défont en filets qui s'enroulent. À la fin, la flaque sèche : des trous s'ouvrent partout, comme dans le clip (avant, elle disparaissait d'un coup).
+- **Nova pulse** : le pilier passe du cône à l'entonnoir puis au ballon, avec de larges rubans violet sombre aux bords nets. De grandes boucles dorées restent autour de lui. L'explosion finale manquait : elle est ajoutée (étoiles, lignes brisées dorées, feu, croissants violets et roses).
+- **Ajoutés** : le flipbook `Acid pool drying` et quatre meshes, `Golden hoops`, `Golden knot`, `Golden broken lines` et `Crescents`, tous modifiables par **Edit its graph**.
+- **Ce qui diffère encore des clips** : toutes les couronnes de Snake bite viennent du même flipbook, donc leurs pointes se répètent quand on regarde de près ; le feu de l'explosion de Nova pulse est plus rond ; la main d'Astra n'est pas refaite ; la lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 75 flipbooks, 98 textures, 69 meshes et 190 types de nœuds compilent ; les deux effets s'exportent et leurs scripts passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal.** L'exe Windows 1.40.0 est construit mais pas lancé ici.
+
+## Nouveautés v128 : quatre effets dans le style de Valorant (22 décembre 2026)
+
+- **Quatre nouveaux effets** étudiés image par image sur des clips de Valorant vus sur gamevfxdb.com (39 en tout) : `Poison dome` et `Snake bite` (Viper), `Nova pulse` (Astra), `Sky laser` (la frappe orbitale de Brimstone). Peu d'effets, mais proches du clip : mêmes étapes, mêmes couleurs, même rythme. Tout est refait avec les nœuds de l'outil, aucune image du site ni du jeu n'est reprise.
+- **Nouvelles options des calques mesh** (espace **Effect**, groupe **Look**) :
+  - `Rim (Fresnel)` : le bord d'une forme ronde s'allume, avec `Rim thinness`, `Opacity at the center` et `Rim color` ;
+  - `Texture follows the view (MatCap)` : la texture reste face à la caméra et se courbe avec la forme (l'intérieur du dôme) ;
+  - `Front faces only` : l'arrière d'un dôme ne se voit plus à travers l'avant.
+- **Size curve** a un nouveau choix, `Pop, then hold` : la taille finale arrive très vite, puis elle ne bouge plus.
+- **Export Unreal** : le script construit ces matériaux (nœuds `Fresnel`, `PixelNormalWS`, `TransformVector`). Un flipbook posé sur un mesh avec un `Tiling U`, un `Scroll U` ou le MatCap est lu par le matériau avec `Time` (paramètre `FramesPerSecond`), sans module Sub UV Animation.
+- **6 flipbooks**, **9 textures** et **6 meshes** ajoutés, tous modifiables par **Edit its graph**.
+- **Ce qui diffère encore des clips** : les éclaboussures de `Snake bite` s'enroulent moins en fils, le pilier de `Nova pulse` a des rubans moins nets, et la lumière des effets n'éclaire pas le décor.
+
+- Vérifié dans Chromium : 74 flipbooks, 98 textures, 65 meshes et 190 types de nœuds compilent ; les 39 effets s'exportent et leurs scripts passent sur un faux module `unreal` ; les nouvelles options ont leur test (`tests/look-check.js`).
+- **Pas encore testé dans Unreal** : les quatre effets et les matériaux avec Fresnel, MatCap et flipbook lu avec Time. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.39.0, construit mais pas lancé ici.
+
+## Nouveautés v127 : effets plus fidèles, nœud Revolve (22 décembre 2026)
+
+- **Nouveau nœud `Revolve (Lathe)`** dans l'espace **Mesh** : il fait tourner autour de Z un profil dessiné avec `Curve (editable)`. Avec 4 à 6 côtés et **Shading** = `Flat (faceted)`, on obtient une pointe de flèche, une lame ou un cristal taillé ; avec beaucoup de côtés, un bol ou un vase. Sa fiche est dans le guide des nœuds.
+- **Cinq nouveaux effets** d'après des clips de League of Legends vus sur gamevfxdb.com (35 en tout) : `Frozen tomb` (Lissandra), `Holy verdict` (Kayle), `Void circle` (Malzahar), `Ice storm` (Anivia), `Spirit orb` (Ahri). Tout est refait avec les nœuds de l'outil, aucune image du site ni du jeu n'est reprise.
+- **Six effets de la v126 repris** en les comparant à leur clip : `Ice arrow` (vraie flèche, faite avec Revolve), `Prism laser` (plus jaune, éclats aux points touchés), `Spinning axe` (rose et orange), `Moon strike` (deux traînées, rayon plus doux), `Giant sword` (grande épée au moment de l'impact), `Sunburst` (éclat plus plein, fumée violette).
+- **8 textures** et **2 meshes** (`Tomb of ice`, `Ring of eight swords`) ajoutés.
+- **Speed** d'un calque peut être négatif : l'orbe de `Spirit orb` revient ainsi vers son point de départ.
+
+- Vérifié dans Chromium : 68 flipbooks, 89 textures, 59 meshes et 190 types de nœuds compilent ; les 35 effets s'exportent et leurs scripts passent sur un faux module `unreal` ; Revolve donne un volume fermé dont les faces regardent dehors, avec la hauteur sur Z (`mesh-nodes-check.js`).
+- **Pas encore testé dans Unreal** : les cinq nouveaux effets, les six repris et les meshes de Revolve. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.38.0, construit mais pas lancé ici.
+
+## Nouveautés v126 : dix effets inspirés de League of Legends (22 décembre 2026)
+
+- **Dix nouveaux effets** dans **Ready-made** (30 en tout), d'après des clips vus sur gamevfxdb.com : `Prism laser` (Lux), `Sunburst` (Leona), `Giant sword` (Garen), `Spinning axe` (Darius), `Moon strike` (Diana), `Black hole` et `Falling star` (Aurelion Sol), `Great wave` (Nami), `Ice arrow` (Ashe), `Cursed ground` (Morgana). Ce sont des versions simplifiées : formes, rythme et couleurs. Tout est refait avec les nœuds de l'outil, aucune image du site ni du jeu n'est reprise.
+- **15 textures** (anneaux, soleil, sol en hexagones, galaxie, épée de lumière, vague, laser…) et **5 meshes** (`Spinning blade`, `Laser cards`, `Laser aim line`, `Great wave`, `Ice arrow`) ajoutés à la Library.
+- **Case Unreal look**, dans la vue Effect, à côté de **Bloom** : halo plus faible et tons moyens plus sombres, pour se rapprocher de ce que montre Unreal. Réglée à l'œil sur des captures d'UE 5.8.4. Elle ne change que la vue, pas l'export.
+- **Notice Niagara corrigée** après l'essai de la v125 dans UE 5.8.4 :
+  - le manche de la torche et les bûches n'apparaissaient qu'au bout de 2 s : les calques en boucle de quelques particules passent de **Spawn Rate** à **Spawn Burst Instantaneous**, et un mesh permanent vit 0,1 s de plus que la boucle ;
+  - un **seul** module **Dynamic Material Parameters** suffit : **Write Parameter Index 1** sur `Float`, puis **Index 1 Param 1** pour le dissolve ;
+  - `Scale : Z × 0` n'existe pas dans **Add Velocity** : c'est un **Set Parameters** sur `Particles.Velocity`, juste après.
+- **Script d'import** : il décoche **Recompute Normals** (LOD 0), qui lissait les facettes des rochers et des cristaux.
+
+- Vérifié dans Chromium : 68 flipbooks, 81 textures, 57 meshes et 189 types de nœuds compilent ; les 30 effets s'exportent et leurs scripts passent sur un faux module `unreal`, sans fils croisés ; VFX Check ne signale rien sur les 15 textures ajoutées. `effect-material-check.py` contrôle aussi que **Recompute Normals** est décoché.
+- **Pas encore testé dans Unreal** : les dix nouveaux effets, le script qui décoche **Recompute Normals**, et la notice corrigée relue en entier. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.37.0, construit mais pas lancé ici.
+
+## Nouveautés v125 : des effets bien plus beaux (22 décembre 2026)
+
+- **Sword slash** refait : une traînée fine (`Slash Trail` et `Slash Smear`), un **Lerp** entre deux couleurs et une texture de **dissolve** qui déchire la lame de la queue vers la tête. Le mesh n'est plus rempli en entier.
+- **Campfire** refait : feu bas et compact, avec bûches, pierres et braises. Les flammes étroites sont passées dans un nouvel effet, **Torch**.
+- **Explosion, Heal aura, Lightning strike, Ground slam, Ice burst, Arcane portal, Ink dash** repris, chacun avec sa caméra.
+- **Dix nouveaux effets** dans **Ready-made** : `Blade forest`, `Orbital strike`, `Crystal wall`, `Crystal comet`, `Soul wisps`, `Thorn ring`, `Water swirl`, `Thunder cleave`, `Star blessing`, `Golden cleave`. Ils s'inspirent de clips vus sur gamevfxdb.com (Honkai: Star Rail et Granblue Fantasy: Relink) : formes, rythme et couleurs. Tout est refait avec les nœuds de l'outil, aucune image du site ni des jeux n'est reprise.
+- **Nouveau nœud Volume Smoke** : un vrai nuage en 3D, éclairé d'un côté, qui sert à l'explosion, à la poussière et à la fumée. Sa fiche est dans le guide des nœuds.
+- **Calques mesh de l'espace Effect** : une case **Dissolve texture (optional)** et un groupe **Colors and dissolve** (deuxième couleur, seuil au début et à la fin, douceur, départ par la queue, bord lumineux). Le script d'import crée les mêmes nœuds dans le matériau Unreal.
+- **Vue Effect** : un vrai sol, et des sprites qui s'y fondent comme avec Depth Fade.
+- **Notice Niagara** corrigée : **Playback Mode** = `Loops Per Second` et **Play Rate** = images par seconde / (images - 1), plus une ligne sur le Bloom, plus faible par défaut dans Unreal.
+- 14 textures, 12 meshes et 1 flipbook ajoutés. `Flame · drop minus circles` n'a pas bougé.
+
+- Vérifié dans Chromium : 68 flipbooks, 66 textures, 52 meshes et 189 types de nœuds compilent ; les 20 effets s'exportent et leurs scripts passent sur un faux module `unreal`, sans fils croisés ; VFX Check ne signale rien sur les textures ajoutées. `Frost spread` reste visible sur sa dernière image, c'est voulu : le givre reste au sol. Le test `v111-check.js` attendait 4 calques dans Sword slash, il lit maintenant le nombre réel (5).
+- **Pas encore testé dans Unreal** : les 20 effets, le matériau avec dissolve et Lerp, et son **deuxième Dynamic Material Parameters** (Parameter Index 1), à régler à la main dans Niagara. **Pas testé non plus** : un vrai téléphone, une vraie carte graphique, et l'exe Windows 1.36.0, construit mais pas lancé ici.
 
 ## Nouveautés v124 : un nœud ne suit plus la souris (22 décembre 2026)
 

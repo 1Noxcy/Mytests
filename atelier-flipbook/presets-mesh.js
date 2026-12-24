@@ -32,6 +32,8 @@
     const a = sweep(n, arc(n, 120, -10, -240), RIB, { width: 58, segs: 128, wsegs: 5, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.1 }), b = sweep(n, arc(n, 134, -30, -215, { uoff: 7 }), RIB, { width: 9, segs: 96, wsegs: 1, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.1 });
     return move(n, fade(n, merge(n, a, b), 0.06, 0.45, 0), { uz: 100, roll: 18 });
   });
+  // v125: for a texture with a sharp edge at V = 1 (Slash Trail): the ribbon is wide in the middle and thin at both ends, the blade edge outside
+  add("slashBlade", "Slash blade (crescent, edge outside)", n => move(n, sweep(n, arc(n, 128, 10, -190), RIB, { width: 78, segs: 128, wsegs: 6, shape: "taper", wStart: 0, wEnd: 0.05, taperLen: 0.5, ease: "out", twist: 0.04 }), { uz: 100 }));
   add("crescentWide", "Crescent (wide)", n => move(n, sweep(n, arc(n, 90, -20, -160), RIB, { width: 70, segs: 96, wsegs: 5, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "out", twist: 0.05 }), { uz: 100 }));
   add("crescentThin", "Crescent (thin, vertical)", n => {
     const S = (r, a0, a1, width) => sweep(n, arc(n, r, a0, a1, { plane: "xy" }), RIB, { up: "X", width, segs: 128, wsegs: 2, shape: "taper", wStart: 0, wEnd: 0, taperLen: 0.5, ease: "inout" });
@@ -155,7 +157,23 @@
   add("rubblePile", "Rubble pile (stones)", n => debris(n, { layout: "pile", style: "stone", count: 44, size: 34, radius: 85, svar: 0.85, sdetail: 1, cuts: 14, seed: 6 }));
   add("rockChunk", "Rock chunk (Niagara mesh particle)", n => n("mdebchunk", { style: "stone", size: 40, sdetail: 2, cuts: 14, depth: 0.4, rough: 0.02, seed: 1 }));
   add("snowClump", "Snow clump (Niagara mesh particle)", n => n("mdebchunk", { style: "snow", size: 30, flat: 0.12, ndetail: 4, nlumps: 0.2, ncuts: 3, ncrumb: 0.03, seed: 1 }));
+  add("iceShard", "Ice shard (Niagara mesh particle)", n => n("mdebchunk", { style: "ice", size: 42, ilen: 2.6, ipoint: 0.8, seed: 3 }));
+  add("campLogs", "Campfire logs and stones", n => {
+    const log = (seed, a, lean) => move(n, n("mnoise", { amount: 1.2, scale: 14, oct: 2, seed, mode: "normal" }, { mesh: cyl(n, 5.5, 4.5, 58, { seg: 12, hseg: 8, open: false }) }), { ux: -26 * Math.cos(a * Math.PI / 180), uy: -26 * Math.sin(a * Math.PI / 180), uz: 3, pitch: -lean * Math.cos(a * Math.PI / 180), roll: lean * Math.sin(a * Math.PI / 180) });
+    const stone = i => { const q = i * 40 * Math.PI / 180, r = 46 + (i * 5 % 4); return move(n, n("mdebchunk", { style: "stone", size: 17 + (i * 7 % 5) * 1.6, sdetail: 1, cuts: 12, pivot: "bottom", seed: i + 3 }), { ux: Math.cos(q) * r, uy: Math.sin(q) * r, uz: -2, yaw: i * 77 }); };
+    const all = [0, 1, 2, 3, 4].map(i => log(i + 1, i * 72 + 12, 58)).concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(stone)); let m = null;
+    for (let i = 0; i < all.length; i += 3) { const g = all.slice(i, i + 3); m = m ? merge(n, m, ...g) : merge(n, ...g); } return m;
+  });
+  add("torchStick", "Torch handle", n => merge(n, cyl(n, 3, 4.2, 118, { seg: 12, hseg: 6, open: false }), move(n, cyl(n, 6, 8.5, 17, { seg: 12, open: false }), { uz: 108 })));
+  // v125: spikes of ice coming out of the ground, the tallest in the middle, the others leaning outward
+  add("iceSpikes", "Ice spikes on the ground", n => {
+    const S = (seed, size, x, y, lean, dir) => move(n, move(n, n("mdebchunk", { style: "ice", size, ilen: 3.4, ipoint: 0.85, seed }), { pitch: 90, uz: size * 0.42 }), { ux: x, uy: y, uz: -6, roll: lean * Math.sin(dir * Math.PI / 180), pitch: -lean * Math.cos(dir * Math.PI / 180) });
+    const ring = (k, r, size, lean, turn) => Array.from({ length: k }, (_, i) => { const a = turn + i * 360 / k + (i % 2 ? 14 : -9), q = a * Math.PI / 180, z = size * (0.8 + 0.4 * ((i * 7 + k) % 5) / 5); return S(i * 3 + k, z, Math.cos(q) * r, Math.sin(q) * r, lean, a); });
+    const all = [S(2, 150, 0, 0, 4, 40), ...ring(4, 26, 105, 22, 20), ...ring(7, 58, 66, 42, 0)]; let m = null;
+    for (let i = 0; i < all.length; i += 3) { const g = all.slice(i, i + 3); m = m ? merge(n, m, ...g) : merge(n, ...g); } return m;
+  });
   add("debrisRow", "Debris variations (row, one FBX per chunk)", n => debris(n, { layout: "row", style: "stone", count: 6, size: 34, sdetail: 1, cuts: 14, svar: 0.45, gap: 14, seed: 3 }));
   // each chunk shows another cell of a 2×2 texture atlas (moss, cracks, snow…)
   add("debrisAtlas", "Debris, a random atlas cell per chunk (UV Atlas per Piece)", n => n("muvpiece", { ch: "0", cols: 2, rows: 2, order: "rand", fit: true, inset: 0.01, seed: 2 }, { mesh: debris(n, { layout: "pile", style: "stone", count: 18, size: 32, radius: 60, svar: 0.7, cuts: 13, seed: 3 }) }));
+  AF.meshKit = { add, arc, sweep, move, fade, merge, cyl, torus, RIB };   // for presets-ref.js
 })();

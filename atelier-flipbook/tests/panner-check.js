@@ -1,0 +1,37 @@
+/* v133: a still texture that flows (Panner), second texture, distortion, mask, dissolve on a sprite, and their materials.
+   node tests/panner-check.js (server on 8765) -> /tmp/xp/FX_Pan*.zip, then python3 -I tests/effect-material-check.py on each */
+const { chromium } = require("playwright"), fs = require("fs");
+(async () => {
+  const b = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] }), p = await b.newPage({ viewport: { width: 1000, height: 700 } }), errs = []; p.on("pageerror", e => errs.push(e.message)); p.on("console", m => { if (/GL_INVALID|effect source|effect shader/.test(m.text())) errs.push(m.text().slice(0, 200)); });
+  await p.addInitScript(() => { localStorage.setItem("atelier-flipbook-tour-v1", "1"); localStorage.setItem("atelier-flipbook-tabgraph", "keep"); });
+  await p.goto(process.argv[2] || "http://localhost:8765/index.html"); await p.click(".start [data-go=fx]"); await p.waitForTimeout(700); fs.mkdirSync("/tmp/xp", { recursive: true });
+  const out = [], ok = (n, c, x) => { out.push(!!c); console.log((c ? "ok   " : "FAIL ") + n + (x === undefined ? "" : " (" + x + ")")); };
+  const base = { name: "S", tex: { key: "tex:pathArrow" }, spawn: "loop", rate: .5, life: 2, fout: 0, s1: 1, size: 260, pz: 200, bright: 1 };
+  const load = async (L, name) => { await p.evaluate(([L, name]) => { AF.effect.setEffect(AF.effect.clean({ name, dur: 2, loop: true, layers: [L] })); AF.effect.pause(0); Object.assign(AF.effect.cam, { yaw: 0, pitch: 0, dist: 700, tz: 200, tx: 0, ty: 0 }); const V = AF.effect.view; V.bloom = 0; V.grid = V.char = false; }, [Object.assign({}, base, L), name || "Pan"]);
+    await p.waitForFunction(() => !AF.effect.baking, null, { timeout: 60000 }); await p.waitForTimeout(150); };
+  const pic = t => p.evaluate(t => { const c = AF.effect.renderAt(t, 200, 200), g = document.createElement("canvas"); g.width = g.height = 200; const x = g.getContext("2d"); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, 200, 200).data, a = []; for (let i = 0; i < 40000; i++) a.push(d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]); return a; }, t);
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length, dif = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+  const mid = (a, ax) => { let s = 0, w = 0; a.forEach((v, i) => { const q = Math.max(0, v - 60); s += q * (ax ? i / 200 | 0 : i % 200); w += q; }); return s / w; };
+  // direction, as the Panner of Unreal: X positive = to the left, Y positive = up
+  await load({ panX: .1 }); let a = mid(await pic(0.02), 0), c = mid(await pic(1.02), 0); ok("Speed X positive: to the left", c < a - 3, a.toFixed(1) + " -> " + c.toFixed(1));
+  await load({ panY: .04 }); a = mid(await pic(0.02), 1); c = mid(await pic(1.02), 1); ok("Speed Y positive: up", c < a - 1, a.toFixed(1) + " -> " + c.toFixed(1));
+  await load({ tex: { key: "tex:perlin" }, uvm: "polar", panY: .5 }); { const q = await pic(.3); let j = 0, k = 0; for (let x = 72; x < 92; x++) { j += Math.abs(q[99 * 200 + x] - q[101 * 200 + x]); k += Math.abs(q[89 * 200 + x] - q[91 * 200 + x]); } ok("around the center: no line where the two sides touch", j < k * 2.5 + 200, j + " / " + k); }
+  // no cut: a seamless texture is the same picture after one whole tile
+  await load({ tex: { key: "tex:perlin" }, panX: .5 }); const p0 = await pic(0.02), p1 = await pic(1.02), p2 = await pic(2.02); ok("one tile later, the same picture", dif(p0, p2) < 1 && dif(p0, p1) > 5, dif(p0, p1).toFixed(1) + " / " + dif(p0, p2).toFixed(2));
+  await load({ tex: { key: "tex:perlin" }, msk: { key: "tex:softGlow" } }); const m = await pic(1); ok("mask: the corners are empty", m[60 * 200 + 65] < 70 && m[100 * 200 + 100] > 60, m[60 * 200 + 65] + " / " + m[100 * 200 + 100]);
+  await load({ tex: { key: "tex:perlin" }, dst: { key: "tex:voronoi" }, dsU: .1, dsV: .1, dsY: .3 }); ok("distortion moves the picture", dif(await pic(.1), await pic(1)) > 2);
+  await load({ tex: { key: "tex:perlin" }, tex2: { key: "tex:voronoi" }, t2X: .3 }); ok("second texture flows alone", dif(await pic(.1), await pic(1)) > 2);
+  await load({ tex: { key: "tex:perlin" }, spawn: "burst", count: 1, life: 2, dis: { key: "tex:dissolveWisps" }, d0: 0, d1: 1, dtail: 0 }); ok("dissolve on a sprite", mean(await pic(1.9)) < mean(await pic(.1)) * .35);
+  // the seam warning and its button
+  await load({ tex: { key: "tex:smokePuff" }, panX: 0, tileU: 1 }); const h0 = await p.evaluate(() => document.querySelectorAll(".fxseam .btn").length);
+  const vis = await p.evaluate(() => { const e = { }; for (const k of ["perlin", "voronoi", "dissolveWisps"]) { const c = AF.effect.cache.get("tex:" + k); e[k] = c && AF.effect.seamless(c); } return e; }); ok("seamless textures are recognised", ["perlin", "voronoi", "dissolveWisps"].every(k => vis[k] && vis[k].u && vis[k].v), JSON.stringify(vis));
+  await load({ tex: { key: "tex:groundCracks" }, panX: .2, panY: .2 }); const cr = await p.evaluate(() => AF.effect.seamless(AF.effect.cache.get("tex:groundCracks"))); console.log("     groundCracks", JSON.stringify(cr));
+  await load({ tex: { key: "tex:sparkStreak" }, panX: .2 });
+  // materials
+  const T = { key: "tex:perlin" }, D = { key: "tex:dissolveWisps" }, V = { key: "tex:voronoi" }, M = { key: "tex:softGlow" }, C = { key: "tex:waterCaustics" }, me = { key: "mesh:smokeDome" };
+  const xp = { PanSprite: { tex: T, panX: .2, panY: .3 }, PanTile: { tex: T, tileU: 3 }, PanMask: { tex: T, panY: 1, msk: M }, PanFire: { tex: T, panY: .5, dst: V, dsY: .4, msk: M, tex2: D, t2Y: 1, duo: true, prnd: true, dis: D, d1: 1, dpY: .3, dax: "b", edge: 3 }, PanAlpha: { tex: T, blend: "alpha", panX: 1, tex2: V, t2m: "cut", msk: M, align: "ground" }, PanAdd: { tex: C, blend: "alpha", panX: 1, tex2: V, t2m: "add" }, PanBook: { tex: { key: "smoke" }, blend: "alpha", msk: M, dis: D },
+    PanMesh: { mesh: me, tex: T, panX: .2, panY: .3 }, PanWater: { mesh: me, blend: "alpha", tex: C, panX: .2, tileU: 3, tileV: 2, rim: true, rhard: .5, tex2: V, t2X: -.2, dst: V, dsY: .3, duo: true }, PanWaterCut: { mesh: me, blend: "alpha", tex: C, panX: .2, rim: true, tex2: V, t2m: "cut", msk: M, dis: D }, PanSweep: { mesh: me, tex: T, sweep: true, msk: M, dis: D, swap: true }, PanLife: { mesh: me, tex: T, panU: 1, panY: .2, dis: D, dax: "v" }, PanCap: { mesh: me, tex: T, cap: true, panX: .2, tex2: V }, PanRoll: { tex: T, uvm: "polar", ptw: 1, panX: .2, panY: .3, tileU: 2 }, PanRoll2: { tex: T, uvm: "polar", panY: .3, tex2: V, t2Y: .5, dst: V, dsY: .2, msk: M, blend: "alpha" }, PanCapRoll: { mesh: me, tex: T, cap: true, uvm: "polar", panY: -.2, face1: true, rim: true }, PanTime: { mesh: me, tex: { key: "smoke" }, sub: "fps", tileU: 2, tex2: V, msk: M } };
+  for (const [n, L] of Object.entries(xp)) { await load(L, n); const r = await p.evaluate(async () => { const x = await AF.effect.buildExport(() => {}, 64), u = new Uint8Array(await x.blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return { name: x.name, d: btoa(s), t: s }; }); fs.writeFileSync("/tmp/xp/" + r.name, Buffer.from(r.d, "base64"));
+    const want = !!(L.panX || L.panY) && !L.sweep; ok(n + ": " + (want ? "Panner in the material" : "no Panner for the first texture"), /node\(unreal\.MaterialExpressionPanner, -2900/.test(r.t) === want); }
+  if (errs.length) console.log("FAIL console: " + errs.slice(0, 3).join(" | ")); await b.close(); process.exit(out.every(Boolean) && !errs.length ? 0 : 1);
+})();

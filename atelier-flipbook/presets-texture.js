@@ -56,10 +56,10 @@
     n("output", OUT("black", FIRE, { edge: 0.04, lo: 0.02 }), { value: s });
   });
   add("shockwave", "Shockwave Ring", n => {
-    const nz = n("noise", { kind: "fbm", freq: 5, oct: 4, evolve: 0, seed: 3 }), wob = n("ax_remap", { o0: -0.035, o1: 0.035 }, { x: nz }), g0 = n("gradient", { kind: "radial" }), g = n("add", {}, { a: g0, b: wob });
-    const front = n("ax_remap", { i0: 0.08, i1: 0.17, curve: "bump", pow: 2 }, { x: g }), tail = n("ax_remap", { i0: 0.75, i1: 0.12, curve: "in", pow: 3 }, { x: g }), cut = n("smooth", { edge: 0.1, soft: 0.04 }, { x: g });
-    const st = n("ax_streak", { dir: "out", count: 26, stretch: 3, speed: 0, wob: 0.25, thin: 0.25, seed: 5 }), t1 = n("mul", {}, { a: tail, b: st }), t2 = n("mul", {}, { a: t1, b: cut }), t3 = n("mul", { in_b: 0.75 }, { a: t2 });
-    const m = n("max", {}, { a: front, b: t3 }), gl = n("st_glow", { thr: 0.3, radius: 16, amt: 0.45, core: 1 }, { x: m });
+    const nz = n("noise", { kind: "fbm", freq: 6, oct: 5, evolve: 0, seed: 3 }), wob = n("ax_remap", { o0: -0.03, o1: 0.03 }, { x: nz }), g0 = n("gradient", { kind: "radial" }), g = n("add", {}, { a: g0, b: wob });
+    const front = n("ax_remap", { i0: 0.07, i1: 0.13, curve: "bump", pow: 2 }, { x: g }), nb = n("ax_remap", { i0: 0.3, i1: 0.7, o0: 0.25, o1: 1 }, { x: nz }), fr = n("mul", {}, { a: front, b: nb });
+    const tail = n("ax_remap", { i0: 0.6, i1: 0.1, curve: "in", pow: 2.4 }, { x: g }), cut = n("ax_remap", { i0: 0.07, i1: 0.12, curve: "smooth" }, { x: g }), st = n("ax_streak", { dir: "out", count: 46, stretch: 4, speed: 0, wob: 0.2, thin: 0.2, seed: 5 });
+    const t1 = n("mul", {}, { a: tail, b: st }), t2 = n("mul", {}, { a: t1, b: cut }), m = n("max", {}, { a: fr, b: t2 }), gl = n("st_glow", { thr: 0.3, radius: 16, amt: 0.3, core: 1 }, { x: m });
     n("output", MASK({ edge: 0.02 }), { value: gl });
   });
   add("ripples", "Water Ripple Rings", n => {
@@ -73,6 +73,24 @@
     const g = n("gradient", { kind: "radial", offX: 3.5, offY: 0.12, scale: 0.7 }, { uv: uvA }), head = n("ax_remap", { curve: "in", pow: 1.6 }, { x: g });
     const soft = n("dblur", { len: 60, angle: -90, oneSide: true, fade: 0.9 }, { x: body }), m = n("max", {}, { a: body, b: soft }), s = n("add", {}, { a: m, b: head }), gl = n("st_glow", { thr: 0.3, radius: 9, amt: 0.4, core: 1 }, { x: s });
     n("output", MASK({ edge: 0.02 }), { value: gl });
+  });
+  // v125: the head is on the left (U = 0), the blade edge at the top (V = 1). Everything thins out toward the tail and toward the inside: a mesh covered with it is never one flat color
+  // U = 1 is the head of the blade, U = 0 its tail ; the sharp edge is at V = 0. Head cut in a point, so the sweep never shows a square end
+  const slashUV = n => { const u = n("gradient", { kind: "linear", rot: 270 }), e = n("gradient", { kind: "linear", rot: 180 }), lean = n("mul", { in_b: 0.32 }, { a: e }), x = n("sub", {}, { a: u, b: lean }), head = n("ax_remap", { i0: 0.67, i1: 0.58, curve: "smooth" }, { x }); return { u, e, head }; };
+  const streaks = (n, c1, c2, seed) => { const a = n("ax_streak", { dir: "right", count: c1, stretch: 1, speed: 0, wob: 0.22, thin: 0.35, seed }), b = n("ax_streak", { dir: "right", count: c2, stretch: 1, speed: 0, wob: 0.12, thin: 0.5, seed: seed + 5 }); return n("lerp", { in_alpha: 0.4 }, { a, b }); };
+  add("slashTrail", "Slash Trail (sharp edge, torn inside)", n => {
+    const { u, e, head } = slashUV(n), tail = n("ax_remap", { i0: 0.05, i1: 0.9, curve: "in", pow: 1.4 }, { x: u }), inside = n("ax_remap", { i0: 0.25, i1: 0.95, curve: "in", pow: 2 }, { x: e }), top = n("ax_remap", { i0: 1, i1: 0.96, curve: "smooth" }, { x: e });
+    const det = n("ax_remap", { o0: 0.05, o1: 1.3, clamp: false }, { x: streaks(n, 18, 44, 4) }), body = n("mul", {}, { a: inside, b: det }), blade = n("ax_remap", { i0: 0.86, i1: 0.99, curve: "bump", pow: 2 }, { x: e }), m1 = n("add", {}, { a: body, b: blade }), m2 = n("mul", {}, { a: m1, b: tail }), m3 = n("mul", {}, { a: m2, b: head }), m = n("mul", {}, { a: m3, b: top });
+    n("output", MASK({ edge: 0.01 }), { value: m });
+  });
+  add("slashSmear", "Slash Smear (wide streaks, for the second layer)", n => {
+    const { u, e, head } = slashUV(n), tail = n("ax_remap", { i0: 0.02, i1: 0.75, curve: "smooth" }, { x: u }), band = n("ax_remap", { i0: 0.05, i1: 0.9, curve: "smooth" }, { x: e }), top = n("ax_remap", { i0: 1, i1: 0.94, curve: "smooth" }, { x: e });
+    const det = n("ax_remap", { i0: 0.12, i1: 0.8, o0: 0, o1: 1.1, clamp: false }, { x: streaks(n, 9, 26, 13) }), m1 = n("mul", {}, { a: band, b: det }), m2 = n("mul", {}, { a: m1, b: tail }), m3 = n("mul", {}, { a: m2, b: head }), m = n("mul", {}, { a: m3, b: top });
+    n("output", MASK({ edge: 0.01 }), { value: m });
+  });
+  add("healCross", "Heal cross (one particle)", n => {
+    const c = n("ms_shape", { kind: "cross", size: 0.26, thick: 0.085, soft: 0.02 }), halo = n("gblur", { radius: 40 }, { x: c }), hl = n("mul", { in_b: 0.6 }, { a: halo }), b = n("gblur", { radius: 9 }, { x: c }), core = n("ax_remap", { i0: 0.35, i1: 1, o0: 0.55, o1: 1 }, { x: b }), body = n("mul", {}, { a: c, b: core }), m = n("max", {}, { a: body, b: hl });
+    n("output", MASK({ edge: 0.04 }), { value: m });
   });
   add("trail", "Trail Gradient (Slash)", n => {
     const fu = n("gradient", { kind: "linear", rot: 90 }), eu = n("ax_remap", { curve: "in", pow: 1.3 }, { x: fu }), gv = n("gradient", { kind: "linear" }), band = n("ax_remap", { i0: 0.03, i1: 0.97, curve: "bump" }, { x: gv });
@@ -209,13 +227,17 @@
     n("output", MASK({ edge: 0.02, lo: 0.02 }), { value: m });
   });
   add("scorchDecal", "Scorch mark decal (soot alpha)", n => {
-    const s = n("vg_scorch", { rad: 0.36, rough: 1.1, det: 8, streak: 0.5, rim: 0, burn: 0, seed: 8 }), nz = n("noise", { kind: "fbm", freq: 7, oct: 6, evolve: 0, seed: 3 }), soot = n("st_slope", { amount: 34, mode: "0", samples: "64" }, { x: s, slope: nz });
-    const rays = n("ax_rays", { count: 34, width: 0.5, wrand: 0.8, inner: 0.1, len: 0.36, lrand: 0.8, taper: 1, soft: 1, flick: 0, seed: 4 }), rd = n("distort", { strength: 0.03, mode: "center" }, { src: rays, map: nz }), rl = n("mul", { in_b: 0.55 }, { a: rd }), a = n("max", {}, { a: soot, b: rl });
-    const cells = n("ax_cells", { kind: "crack", freq: 11, thick: 0.03, soft: 0.05, seed: 5 }), ash = n("ax_remap", { i0: 0.4, i1: 0.8, o1: 0.7 }, { x: nz }), cl = n("mul", { in_b: 0.35 }, { a: cells }), v = n("add", {}, { a: ash, b: cl });
-    n("output", OUT("color", [[0, "#080605"], [0.5, "#1f1814"], [1, "#4a3d33"]], { edge: 0.02 }), { value: v, alpha: a });
+    const g = n("gradient", { kind: "radial" }), nz = n("noise", { kind: "fbm", freq: 6, oct: 6, evolve: 0, seed: 3 }), rays = n("ax_rays", { count: 40, width: 0.6, wrand: 0.9, inner: 0.02, len: 0.44, lrand: 0.8, taper: 1, soft: 1, flick: 0, seed: 4 }), rd = n("distort", { strength: 0.04, mode: "center" }, { src: rays, map: nz }), rs = n("gblur", { radius: 3 }, { x: rd });
+    const rl = n("mul", { in_b: 0.4 }, { a: rs }), gn = n("mul", { in_b: 0.55 }, { a: nz }), a1 = n("add", {}, { a: g, b: gn }), a2 = n("add", {}, { a: a1, b: rl }), soot = n("ax_remap", { i0: 0.42, i1: 1.05, curve: "smooth" }, { x: a2 }), fall = n("ax_remap", { i0: 0.04, i1: 0.3, curve: "smooth" }, { x: g }), al = n("mul", {}, { a: soot, b: fall });
+    const ash = n("noise", { kind: "ridged", freq: 9, oct: 5, evolve: 0, seed: 8 }), v = n("mul", { in_b: 0.8 }, { a: ash });
+    n("output", OUT("color", [[0, "#050404"], [0.5, "#17120f"], [1, "#3a2f28"]], { edge: 0.02 }), { value: v, alpha: al });
   });
 
   /* ======== noises and water (tileable) ======== */
+  add("dissolveWisps", "Dissolve wisps (Tileable, for a slash)", n => {
+    const uv = n("uv", { tileX: 1, tileY: 2 }), w = n("warp", { strength: 0.06, wscale: 4, evolve: 0 }, { uv }), a = n("noise", { kind: "ridged", freq: 3, oct: 5, evolve: 0, seed: 5 }, { uv: w }), b = n("noise", { kind: "fbm", freq: 3, oct: 5, evolve: 0, seed: 11 }, { uv: w });
+    const m = n("lerp", { in_alpha: 0.5 }, { a, b }), l = n("remap", { lo: 0.3, hi: 0.95 }, { x: m }); n("output", MASK(), { value: l });
+  }, WRAP);
   add("perlin", "Perlin Noise (Tileable)", n => { const z = n("noise", { kind: "fbm", freq: 4, oct: 6, evolve: 0, seed: 14 }), l = n("remap", { lo: 0.2, hi: 0.8 }, { x: z }), c = n("ax_remap", { curve: "smooth" }, { x: l }), m = n("lerp", { in_alpha: 0.4 }, { a: l, b: c }); n("output", MASK(), { value: m }); }, WRAP);
   add("voronoi", "Voronoi Cells (Erosion)", n => {
     const w = n("warp", { strength: 0.03, wscale: 6, evolve: 0 }), a = n("ax_cells", { kind: "edge", freq: 6, seed: 1 }, { uv: w }), id = n("ax_cells", { kind: "flat", freq: 6, seed: 1 }, { uv: w }), b = n("ax_cells", { kind: "edge", freq: 14, seed: 6 }, { uv: w }), ar = n("ax_remap", { i1: 0.75, curve: "out", pow: 1.6 }, { x: a }), idr = n("ax_remap", { o0: 0.5, o1: 1 }, { x: id }), m = n("mul", {}, { a: ar, b: idr }), br = n("ax_remap", { i1: 0.5, o0: 0.6, o1: 1 }, { x: b }), m2 = n("mul", {}, { a: m, b: br });
@@ -311,4 +333,5 @@
     const p = n("chanpack", { lR: "Surface cracks (front layer)", lG: "Deep fractures (mid layer)", lB: "Bubbles + frozen cloud (back layer)", lA: "Surface height" }, { r: R, g: G, b: B, a: A });
     n("output", MASK({ oname: "Layers" }), { rgba: p }); n("output", NRM(9, { oname: "N" }), { value: A });
   }, { seam: "wrap", seamTile: true });
+  AF.texKit = { add, MASK, WRAP, streaks, slashUV, mulN };   // for presets-ref.js
 })();

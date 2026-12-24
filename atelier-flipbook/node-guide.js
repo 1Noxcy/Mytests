@@ -48,6 +48,7 @@
     vg_shield: "Hex shield hit: a bubble shield that lights up where it is hit.",
     vg_shock: "A shockwave ring expanding: impact, landing, explosion. Use the normal-map version to distort the scene.",
     vg_slash: "A sword slash arc: melee attack trail, one-shot.",
+    vl_smoke: "A real cloud in 3D, lit from one side, with a shadow on itself: explosion, landing dust, smoke. Heat 1 = fireball that cools into smoke, Heat 0 = only smoke. Fire + smoke goes into a color ramp, Opacity into the Alpha of the Output. For particles picked at random, use Random atlas with Fade from = 1. Examples: Fireball blast, Dust poof, Smoke atlas.",
     vg_smoke: "A smoke puff: dust, poof when something disappears, muzzle smoke. Add Lighting for a 3D look.",
     vg_sparkles: "Twinkling sparkles: magic, treasure, a pickup glint.",
     vg_speed: "Anime speed lines around the screen: dash, charge, focus effect.",
