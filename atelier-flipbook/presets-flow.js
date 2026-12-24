@@ -69,6 +69,7 @@
   tex("laserPaint", "Laser column, paint (seen from the side, for MatCap)", n => n("output", COLOR([[0, "#fffcec"], [0.1, "#fffcec"], [0.22, "#ffdc84"], [0.34, "#f8b468"], [0.53, "#e8743a"], [0.545, "#d4481a"], [0.7, "#c43c14"], [1, "#7a0c08"]], { edge: 0 }), { value: side(n), alpha: one(n) }));
   const bars = (key, name, o, ramp) => tex(key, name, n => { const b = n("pt_bars", o); n("output", COLOR(ramp, { edge: 0 }), { value: [b, "id"], alpha: b }); }, WRAP);
   bars("barsDark", "Bars of a beam, dark (tile in U)", { count: 12, width: 0.42, wrand: 0.9, soft: 0, seed: 5 }, [[0, "#a82c0e"], [0.5, "#c4400f"], [1, "#d85a20"]]);
+  bars("barsDarkThin", "Thin streaks of a beam, orange (soft sides, tile in U)", { count: 20, width: 0.2, wrand: 0.8, soft: 0.25, seed: 11 }, [[0, "#c8480e"], [0.5, "#e86a18"], [1, "#ffa030"]]);
   bars("barsLight", "Bars of a beam, yellow (tile in U)", { count: 8, width: 0.3, wrand: 0.9, soft: 0, seed: 11 }, [[0, "#ffb04e"], [1, "#ffd47c"]]);
   tex("footTongues", "Tongues of light at the foot of a beam (tile in U)", n => {
     const t = n("pt_tongues", { count: 22, height: 0.95, hrand: 0.8, width: 1.1, lean: 0.12, wave: 0.15, sharp: 0.9, seed: 4 }), y = [n("split", {}, {}), "y"]; n("output", COLOR([[0, "#f07a1e"], [0.4, "#ffb42e"], [0.7, "#ffe05a"], [1, "#fffbd8"]], { edge: 0 }), { value: remap(n, y, 0.8, 0), alpha: remap(n, t, 0.02, 0.2) });

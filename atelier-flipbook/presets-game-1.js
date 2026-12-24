@@ -224,6 +224,12 @@ vec4 g1_column(vec2 uv, vec4 A, vec2 B){ float T=uT, up=1.-pow(1.-clamp((T+0.05)
     n("output", COLOR([[0, "#1a1028"], [0.1, "#2b1b4a"], [0.2, "#4c3a78"], [0.27, "#33182c"], [0.36, "#7c2c1e"], [0.5, "#c8521e"], [0.66, "#ff8f2a"], [0.82, "#ffcf4a"], [1, "#fff6b8"]], { edge: 0 }), { value: v, alpha: s });
   });
   tower("g1TowerA", "Tower of facets 5×4", 3); tower("g1TowerB", "Tower of facets 5×4, second drawing", 17); tower("g1TowerC", "Tower of facets 5×4, third drawing", 41);
+  // v142: no thin line on top, tones that stay visible on a black stage: lavender planes against violet ones
+  const tower2 = (key, name, seed) => book(key, name, { cols: 5, rows: 4, cell: 512, fps: 24 }, n => {
+    const s = n("g1_column", { nx: 7, ny: 14, width: 0.62, floors: 5, lines: 0, seed }), h = [s, "height"], id = [s, "id"], hot = remap(n, h, 0.72, 0, { curve: "in", pow: 1.3, o1: 0.7 }), burnt = mul(n, mul(n, remap(n, id, 0.55, 0.68), remap(n, h, 0.86, 0.5)), 0.42);
+    n("output", COLOR([[0, "#2a1c4c"], [0.12, "#412c78"], [0.24, "#6046a4"], [0.31, "#8468c0"], [0.36, "#642038"], [0.44, "#a8341c"], [0.56, "#e8641a"], [0.7, "#ff9c30"], [0.85, "#ffd45c"], [1, "#fff6c0"]], { edge: 0 }), { value: add(n, max(n, hot, burnt), mul(n, id, 0.31)), alpha: s });
+  });
+  tower2("g1ColumnA", "Tower of wide facets 5×4", 3); tower2("g1ColumnB", "Tower of wide facets 5×4, second drawing", 17); tower2("g1ColumnC", "Tower of wide facets 5×4, third drawing", 41);
   shards("g1ShardsFire", "Fire of shards 4×4 (low and hot)", 29, { nx: 7, ny: 5, width: 0.8, scatter: 1.3, lines: 0.2 }, true);
   tex("g1Lane", "Lane of a strike (border, arrows that show the way)", n => {
     const x = xy(n, "x"), y = xy(n, "y"), ay = n("abs", {}, { x: sub(n, y, k(n, 0.5)) }), ax = n("abs", {}, { x: sub(n, x, k(n, 0.5)) }), line = (v, at, w) => remap(n, n("abs", {}, { x: sub(n, v, k(n, at)) }), w, w * 0.55), inY = remap(n, ay, 0.466, 0.46), inX = remap(n, ax, 0.4925, 0.491);
@@ -275,6 +281,25 @@ vec4 g1_patches(vec2 uv, vec4 A, vec4 B, vec2 C){ float n=max(1.,floor(A.x+0.5))
   mesh("g1CageCyl", "Cylinder of a cage (2.3 m × 3.3 m)", n => cyl(n, 230, 230, 330, { seg: 96, hseg: 12 }));
   mesh("g1CageDevice", "Small device on the ground", n => merge(n, cyl(n, 15, 11, 7, { seg: 6, hseg: 1, open: false }), move(n, cyl(n, 7, 7, 5, { seg: 24, hseg: 1, open: false }), { uz: 7 }), all(n, [0, 120, 240].map(a => { const A = a * Math.PI / 180; return move(n, cyl(n, 5, 2, 6, { seg: 4, hseg: 1, open: false }), { ux: 18 * Math.cos(A), uy: 18 * Math.sin(A), yaw: a }); }))));
 
+  /* ---- v142: the same cage, as a hologram one can see through ---- */
+  const hline = (n, ty, w) => remap(n, lines(n, 0, ty), 1 - w, 1);
+  // light only: black is empty. Fine scan lines, tall panels, some of them missing, thin bright borders
+  tex("g1HoloWall", "Wall of a hologram (blue, scan lines, missing panels, for Additive)", n => {
+    const p = n("g1_patches", { count: 13, w: 0.34, h: 0.5, contrast: 1, slant: 0.7, frames: 1, side: 0.03, seed: 9, asp: 4.4, lines: 0 }), here = remap(n, [p, "id"], 0.3, 0.34), z = n("ax_wnoise", { kind: "smooth", freq: 4, oct: 2, warp: 0.4, evolve: 0, seed: 5 });
+    const rim = mul(n, remap(n, n("abs", {}, { x: [p, "side"] }), 0.2, 1), here), body = mul(n, add(n, k(n, 0.1), mul(n, z, 0.2)), add(n, mul(n, here, 0.75), k(n, 0.25))), scan = mul(n, hline(n, 52, 0.45), add(n, mul(n, here, 0.26), k(n, 0.06))), fadeUp = remap(n, xy(n, "y"), 1, 0.45, { o0: 0.12, curve: "lin" });
+    n("output", COLOR([[0, "#000000"], [0.12, "#04103a"], [0.3, "#0c3c94"], [0.52, "#1f84d8"], [0.76, "#66d2f8"], [1, "#d8f8ff"]], { edge: 0 }), { value: mul(n, max(n, add(n, body, scan), mul(n, rim, 0.75)), fadeUp), alpha: k(n, 1) });
+  }, WRAP);
+  book("g1HoloPieces", "Pieces of a hologram 2×3 (bright scan lines, sharp borders, for Additive)", { cols: 2, rows: 3, cell: 1024, fps: 4 }, n => {
+    const p = n("g1_patches", { count: 6, w: 0.3, h: 0.3, contrast: 1, slant: 1, frames: 6, side: 0.04, seed: 6, lines: 0, asp: 2.2 }), m = [p, "mask"], rim = remap(n, n("abs", {}, { x: [p, "side"] }), 0.15, 0.9), id = [p, "id"];
+    const v = add(n, add(n, mul(n, id, 0.2), mul(n, hline(n, 34, 0.5), add(n, mul(n, id, 0.4), k(n, 0.12)))), mul(n, rim, 0.6));
+    n("output", COLOR([[0, "#041440"], [0.25, "#0f52b4"], [0.5, "#38acec"], [0.75, "#a4ecff"], [1, "#f0fdff"]], { edge: 0 }), { value: v, alpha: mul(n, m, remap(n, v, 0, 0.35, { o0: 0.25 })) });
+  });
+  tex("g1HoloBars", "Bars of a cage of light (tiles in U)", n => {
+    const y = xy(n, "y"), f = n("frac", {}, { x: mul(n, xy(n, "x"), 12) }), d = n("abs", {}, { x: sub(n, f, k(n, 0.5)) }), bar = max(n, remap(n, d, 0.035, 0.012), mul(n, remap(n, d, 0.22, 0, { curve: "in", pow: 2 }), 0.28)), R = (at, w) => remap(n, n("abs", {}, { x: sub(n, y, k(n, at)) }), w, w * 0.4);
+    const node = mul(n, remap(n, d, 0.13, 0.11), max(n, R(0.965, 0.02), R(0.5, 0.012))), hoop = max(n, R(0.965, 0.006), mul(n, R(0.5, 0.004), 0.7), R(0.02, 0.012));
+    n("output", COLOR([[0, "#000000"], [0.2, "#0a3a8c"], [0.55, "#2ea2ee"], [0.8, "#90e8ff"], [1, "#f4feff"]], { edge: 0 }), { value: mul(n, max(n, bar, hoop, node), remap(n, y, 0.985, 0.972)), alpha: k(n, 1) });
+  }, WRAP);
+  tex("g1HoloSweep", "Reading line of a hologram (one bright line, tiles in V)", n => { const y = xy(n, "y"), v = max(n, mul(n, remap(n, y, 0.33, 0.5, { curve: "in", pow: 3 }), remap(n, y, 0.51, 0.5)), 0); n("output", MASK({ edge: 0 }), { value: v }); }, WRAP);
   /* ======== effects ======== */
   const G = { align: "ground" };
   Object.assign(AF.refEffects, {
@@ -336,17 +361,17 @@ vec4 g1_patches(vec2 uv, vec4 A, vec4 B, vec2 C){ float n=max(1.,floor(A.x+0.5))
     })(),
     rollingstrike: (() => {
       // everything is born on a line that runs forward: 520 cm/s along X
-      const S = 0.7, RUN = 1.7, row = (rate, late, more) => ({ spawn: "rate", rate, delay: S + (late || 0), emit: RUN, emx: 520, px: -440, shape: "disc", radius: 95, ...more }), COL = { sub: "life", step: true, bottom: true, blend: "alpha", fout: 0, s0: 1, s1: 1 }, TOWER = (t, late, size) => ({ tex: t, ...row(2.4, late), ...COL, life: 0.95, lifeVar: 0.1, size, sizeVar: 0.16, stretch: 2.6, pz: -8, bright: 1.45, c0: "#f6ecff", c1: "#8c7c90" });
+      const S = 0.7, RUN = 1.7, row = (rate, late, more) => ({ spawn: "rate", rate, delay: S + (late || 0), emit: RUN, emx: 520, px: -440, shape: "disc", radius: 95, ...more }), COL = { sub: "life", step: true, bottom: true, blend: "alpha", fout: 0, s0: 1, s1: 1 }, TOWER = (t, late, size) => ({ tex: t, ...row(2.4, late), ...COL, life: 0.95, lifeVar: 0.1, size, sizeVar: 0.16, stretch: 2.2, pz: -8, bright: 1.15, c0: "#ffffff", c1: "#b8a0c0" });
       return { name: "Rolling bombardment", dur: 3.5, cam: { yaw: -58, pitch: -13, dist: 1180, tz: 205 }, layers: [
         { name: "Flash of each hit", tex: "tex:softGlow", ...row(7), life: 0.12, size: 280, pz: 50, bright: 0.8, c0: "#fff0b0", c1: "#ff9a30", fout: 0.8 },
-        { name: "Needles before the hit", tex: "tex:sparkStreak", ...row(34, -0.12), life: 0.24, lifeVar: 0.3, size: 20, stretch: 13, s0: 1, s1: 0.3, ease: "lin", pz: 60, vel: "cone", cone: 4, speed: 1500, speedVar: 0.5, drag: 2, align: "vel", bright: 4, c0: "#fff0b0", c1: "#ffa040", fout: 0.4 },
+        { name: "Shells that fall", tex: "tex:g4Shard", ...row(9, -0.22), life: 0.22, lifeVar: 0.1, ease: "lin", pz: 620, vel: "cone", cone: 3, speed: -2700, speedVar: 0.05, align: "vel", fout: 0, size: 46, sizeVar: 0.25, stretch: 6, bright: 1.6, c0: "#ffb050", c1: "#ffe090", fin: 0.15 },
         { name: "Fire of shards", tex: "g1ShardsFire", ...row(11), ...COL, life: 0.6, lifeVar: 0.25, size: 150, sizeVar: 0.35, stretch: 0.8, pz: -14, radius: 110, bright: 1.1 },
-        { name: "Tower, first drawing", ...TOWER("g1TowerA", 0, 205) },
-        { name: "Tower, second drawing", ...TOWER("g1TowerB", 0.14, 190) },
-        { name: "Tower, third drawing", ...TOWER("g1TowerC", 0.28, 215) },
+        { name: "Tower, first drawing", ...TOWER("g1ColumnA", 0, 250) },
+        { name: "Tower, second drawing", ...TOWER("g1ColumnB", 0.14, 220) },
+        { name: "Tower, third drawing", ...TOWER("g1ColumnC", 0.28, 265) },
         { name: "Hot pieces", mesh: "mesh:iceShard", ...row(24), life: 0.8, lifeVar: 0.3, mscale: 0.24, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 20, vel: "cone", cone: 90, speed: 520, speedVar: 0.5, grav: -1100, rotRand: true, spin: 460, blend: "lit", bright: 2.2, c0: "#ffc050", c1: "#d8501a", fout: 0 },
         { name: "Purple pieces", mesh: "mesh:iceShard", ...row(30, 0.3), life: 0.9, lifeVar: 0.3, mscale: 0.26, sizeVar: 0.6, s1: 0.2, ease: "in", pz: 210, vel: "cone", cone: 200, speed: 240, speedVar: 0.6, grav: -620, rotRand: true, spin: 380, blend: "lit", bright: 1.5, c0: "#6a3ad0", c1: "#2a1a50", fout: 0 },
-        { name: "Dark smoke", tex: "smokeAtlas", ...row(13, 0.3), life: 1.2, lifeVar: 0.25, size: 200, sizeVar: 0.35, s0: 0.5, s1: 1.3, pz: 60, vel: "cone", cone: 30, speed: 170, speedVar: 0.5, drag: 1, rotRand: true, spin: 16, blend: "alpha", c0: "#5a3a52", c1: "#1c1424", alpha: 0.45, fin: 0.2, fout: 0.6 },
+        { name: "Smoke, lit by the fire", tex: "u3Smoke", ...row(13, 0.25), life: 1.35, lifeVar: 0.25, size: 230, sizeVar: 0.35, s0: 0.45, s1: 1.4, pz: 70, vel: "cone", cone: 30, speed: 210, speedVar: 0.5, drag: 1, rotRand: false, spin: 10, blend: "alpha", bright: 1, c0: "#ffd0b0", c1: "#a488b8", alpha: 0.6, fin: 0.15, fout: 0.6 },
         { name: "Lane, arrows running", mesh: "mesh:g1LaneCard", tex: "tex:g1Lane", dis: "tex:g1RunLine", life: 0.3, pz: 4, d0: 1, d1: 0, dfrom: 0, dsoft: 0.05, dtail: 0, edge: 2, ce: "#fff0b0", bright: 0.95, c0: "#ffc050", c1: "#ffc050", fout: 0 },
         { name: "Lane", mesh: "mesh:g1LaneCard", tex: "tex:g1Lane", dis: "tex:dissolveWisps", delay: 0.3, life: 2.1, pz: 4, d1: 1, dfrom: 0.2, dsoft: 0.1, dtail: 0.85, dax: "u", edge: 1.5, ce: "#ff8a30", bright: 0.95, c0: "#ffc050", c1: "#ff9a40", fout: 0 },
         { name: "Embers in the ground", tex: "tex:blastEmbers", ...row(7), radius: 60, life: 1.3, lifeVar: 0.2, size: 260, rotRand: true, pz: 3, ...G, bright: 1, duo: true, c0: "#ffc050", c1: "#ff5a18", c2: "#8a1400", cmix: 1.3, fout: 0.8 },
@@ -356,15 +381,17 @@ vec4 g1_patches(vec2 uv, vec4 A, vec4 B, vec2 C){ float n=max(1.,floor(A.x+0.5))
     signalcage: (() => {
       const OPEN = 0.34, SHUT = 0.56, END = 3.1, OUT = 0.5, W = { mesh: "mesh:g1CageCyl", fout: 0, dtail: 0, dis: "tex:g1CageOrder" }, HOLD = { ...W, delay: SHUT, life: END + OUT - SHUT, d0: 0, d1: 1, dfrom: 1 - OUT / (END + OUT - SHUT), dsoft: 0.04, dtail: 0.45, dax: "v" }, GROW = { ...W, delay: OPEN, life: SHUT - OPEN, d0: 1, d1: 0, dfrom: 0, dsoft: 0.04, dtail: 0.2, dax: "v" };
       return { name: "Signal cage", dur: 4, cam: { yaw: -40, pitch: -13, dist: 980, tz: 145 }, layers: [
-        { name: "Split of the light on the sides", mesh: "mesh:g1CageCyl", tex: "tex:g1CageSides", cap: true, face1: true, dis: "tex:g1CageOrder", delay: SHUT, life: END + 0.25 - SHUT, mscale: 1.006, d0: 0.26, d1: 1, dfrom: 0.8, dsoft: 0.25, dtail: 0.75, dax: "v", dpX: 0.07, bright: 0.9, fin: 0.05, fout: 0 },
-        { name: "Light at the foot, closing", ...GROW, tex: "tex:g1CageFoot", face1: true, mscale: 1.004, bright: 1 },
-        { name: "Light at the foot", ...HOLD, tex: "tex:g1CageFoot", face1: true, mscale: 1.004, bright: 1, tex2: "tex:perlin", t2m: "mul", t2s: 0.4, t2b: 2, t2U: 2, t2X: 0.15 },
-        { name: "First pieces in the air", mesh: "mesh:g1CageCyl", tex: "g1CagePatches", tileU: 2, sub: "life", step: true, face1: true, dis: "tex:g1CageOrder", delay: 0.26, life: SHUT - 0.26, mscale: 1.05, s0: 1.12, s1: 1, blend: "alpha", bright: 1, d0: 0.75, d1: 0.1, dfrom: 0, dsoft: 0.03, dtail: 0, fout: 0 },
-        { name: "Split of the light on the pieces", ...HOLD, tex: "g1CageFringe", tileU: 2, sub: "life", step: true, face1: true, mscale: 1.003, blend: "alpha", bright: 1.05, alpha: 0.75 },
-        { name: "Pieces of the screen", ...HOLD, tex: "g1CagePatches", tileU: 2, sub: "life", step: true, face1: true, mscale: 1.002, blend: "alpha", bright: 0.95 },
-        { name: "Wall, closing", ...GROW, tex: "tex:g1CageWall", blend: "alpha", bright: 1.05 },
-        { name: "Wall", ...HOLD, tex: "tex:g1CageWall", blend: "alpha", bright: 0.86, panX: 0.012 },
-        { name: "Last pieces", mesh: "mesh:g1CageCyl", tex: "g1CagePatches", tileU: 2, sub: "life", step: true, face1: true, dis: "tex:g1CageOrder", delay: END + 0.18, life: 0.42, mscale: 1, s1: 1.1, blend: "alpha", bright: 1.4, d0: 0.35, d1: 1, dfrom: 0.1, dsoft: 0.03, dtail: 0, fout: 0 },
+        { name: "Split of the light on the sides", mesh: "mesh:g1CageCyl", tex: "tex:g1CageSides", cap: true, face1: true, dis: "tex:g1CageOrder", delay: SHUT, life: END + 0.25 - SHUT, mscale: 1.006, d0: 0.26, d1: 1, dfrom: 0.8, dsoft: 0.25, dtail: 0.75, dax: "v", dpX: 0.07, bright: 0.4, fin: 0.05, fout: 0 },
+        { name: "Light at the foot, closing", ...GROW, tex: "tex:g1CageFoot", face1: true, mscale: 1.004, bright: 0.6 },
+        { name: "Light at the foot", ...HOLD, tex: "tex:g1CageFoot", face1: true, mscale: 1.004, bright: 0.6, tex2: "tex:perlin", t2m: "mul", t2s: 0.4, t2b: 2, t2U: 2, t2X: 0.15 },
+        { name: "First pieces in the air", mesh: "mesh:g1CageCyl", tex: "g1HoloPieces", tileU: 2, sub: "life", step: true, dis: "tex:g1CageOrder", delay: 0.26, life: SHUT - 0.26, mscale: 1.05, s0: 1.12, s1: 1, bright: 1, d0: 0.75, d1: 0.1, dfrom: 0, dsoft: 0.03, dtail: 0, fout: 0 },
+        { name: "Pieces of the screen", ...HOLD, tex: "g1HoloPieces", tileU: 2, sub: "life", step: true, face1: true, mscale: 1.002, bright: 0.75 },
+        { name: "Wall, closing", ...GROW, tex: "tex:g1HoloWall", bright: 1.2 },
+        { name: "Wall", ...HOLD, tex: "tex:g1HoloWall", bright: 0.95, panX: 0.012 },
+        { name: "Bars, closing", ...GROW, tex: "tex:g1HoloBars", mscale: 1.008, bright: 1.1 },
+        { name: "Bars", ...HOLD, tex: "tex:g1HoloBars", mscale: 1.008, bright: 0.8, panX: -0.012 },
+        { name: "Reading line that climbs", ...HOLD, tex: "tex:g1HoloSweep", mscale: 1.01, panY: 0.55, bright: 0.42, c0: "#8ae4ff", c1: "#5ab4ff" },
+        { name: "Last pieces", mesh: "mesh:g1CageCyl", tex: "g1HoloPieces", tileU: 2, sub: "life", step: true, dis: "tex:g1CageOrder", delay: END + 0.18, life: 0.42, mscale: 1, s1: 1.1, bright: 1.1, d0: 0.35, d1: 1, dfrom: 0.1, dsoft: 0.03, dtail: 0, fout: 0 },
         { name: "Sparks of current", tex: "g1RibbonsThin", sub: "rand", spawn: "rate", delay: 0.05, emit: 0.5, rate: 26, life: 0.09, lifeVar: 0.3, size: 130, sizeVar: 0.5, pz: 40, shape: "disc", radius: 190, rotRand: true, blend: "alpha", bright: 1.2, fout: 0 },
         { name: "Sparks of current, on the border", tex: "g1RibbonsThin", sub: "rand", spawn: "rate", delay: 0.6, emit: 3, rate: 11, life: 0.09, lifeVar: 0.3, size: 80, sizeVar: 0.4, pz: 20, shape: "ring", radius: 250, rotRand: true, blend: "alpha", bright: 1.2, fout: 0 },
         { name: "Dust of light", tex: "tex:softDot", spawn: "rate", delay: 0.4, emit: 2.9, rate: 22, life: 1, lifeVar: 0.4, size: 6, sizeVar: 0.5, s1: 0.2, ease: "in", pz: 6, shape: "ring", radius: 245, vel: "cone", cone: 25, speed: 110, speedVar: 0.6, bright: 2.6, c0: "#c8f0ff", c1: "#3a7aff", fin: 0.1, fout: 0.4 },

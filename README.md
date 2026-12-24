@@ -4,7 +4,24 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 141** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 142** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v142 : 7 effets corrigés après essai dans Unreal (24 décembre 2026)
+
+- `Signal cage` : le cylindre gris opaque devient un hologramme bleu transparent, avec des barres et une ligne de lecture.
+- `Volt corridor` : de vrais éclairs le long des murs et d'un mur à l'autre, à la place des flammes bleues.
+- `Molten rift` : l'éruption arrive vers 0,65 s (avant, 1,2 s), avec de la lave plus haute et des fissures qui brillent plus longtemps.
+- `Rolling bombardment` : des obus tombent, les colonnes sont plus pleines et les zigzags fins ont disparu.
+- `Lantern spirit` : les boules bleues juste avant l'impact sont remplacées par des éclats aspirés et une lumière qui se rassemble.
+- `Sky laser` : la bande rouge aux bords droits est remplacée par des traits qui montent.
+- `Geyser circle` : un vrai geyser, avec un jet d'eau, de l'écume, des gouttes et l'eau qui retombe.
+- **Ajoutés** : 7 flipbooks, 8 textures et 2 meshes. Aucun nouveau nœud. Les anciens restent dans la bibliothèque.
+- **Script Niagara corrigé** : il s'arrêtait sur un effet dont un sprite lit son flipbook avec Time (`Volt corridor`).
+- **Vote à l'aveugle** (trois juges neufs, images fixes, v141 contre v142) : les 7 gagnent, 3 voix sur 3. Pour `Sky laser`, les juges ont trouvé les deux versions presque à égalité. Des retouches ont été faites après ce vote sur `Lantern spirit`, `Molten rift`, `Volt corridor`, `Geyser circle` et `Rolling bombardment`.
+- **Reste faible** : `Volt corridor` et `Signal cage` bougent peu pendant la tenue ; les colonnes de `Rolling bombardment` font penser à des sapins ; le cœur de `Sky laser` est large et trop blanc ; l'anneau orange de `Geyser circle` attire plus l'œil que l'eau.
+
+- Vérifié dans Chromium : 159 flipbooks, 566 textures, 271 meshes et 250 types de nœuds compilent ; l'export des 7 effets passe, et leur script Niagara aussi sur un faux module `unreal`.
+- **Pas encore testé dans Unreal** : les 7 effets.
 
 ## Nouveautés v141 : retouches des fleurs en VAT, vues dans Unreal (24 décembre 2026)
 

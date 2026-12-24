@@ -233,6 +233,7 @@ def _build(text, assets, folder, name, tpl, bar):
                     g = int(m[1]) if m[1] else 1 if "dissolve" in k else 0
                     if g: e.set(U, Y, "Write Parameter Index %d" % g, enum("Utility/ENiagara_DynamicMaterialParametersInputMode", 1))
                     e.fcurve(U, Y, "Index %d Param %s" % (g, m[2]), pairs(q[k])) if pairs(q[k]) else e.num(U, Y, "Index %d Param %s" % (g, m[2]), q[k])
+            elif N == "Sub UV Animation" and not q.get("Mode"): q.get("")   # the material plays the frames with Time
             elif N == "Sub UV Animation":
                 rnd = q["Mode"] == "Random"; sc = P if rnd else U; g = nums(q["Manual SubImage Size"]); O = e.add(sc, "Update/SubUV/V2/SubUVAnimation")
                 e.set(sc, O, "Define SubUV Setup Manually", enum("SpriteRenderer/ENiagara_AutomaticManual", 1)); e.set(sc, O, "Manual SubImage Size", v2(*g[:2]))
