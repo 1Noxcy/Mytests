@@ -24,13 +24,14 @@ u = types.ModuleType("unreal")
 for n in ["MaterialExpressionTextureSample", "MaterialExpressionParticleSubUV", "MaterialExpressionComment", "MaterialExpressionNamedRerouteDeclaration",
           "MaterialExpressionNamedRerouteUsage", "MaterialExpressionScalarParameter", "MaterialExpressionParticleColor", "MaterialExpressionMultiply",
           "MaterialExpressionDynamicParameter", "MaterialExpressionSubtract", "MaterialExpressionDivide", "MaterialExpressionSaturate",
-          "MaterialExpressionLinearInterpolate"]:
+          "MaterialExpressionLinearInterpolate", "MaterialExpressionVectorParameter", "MaterialExpressionTextureCoordinate", "MaterialExpressionPanner"]:
     setattr(u, n, mk(n))
 class Enum:
     def __getattr__(self, k): return k
 for n in ["TextureCompressionSettings", "TextureGroup", "TextureAddress", "BlendMode", "MaterialShadingModel", "MaterialSamplerType", "MaterialProperty"]:
     setattr(u, n, Enum())
 class Texture2D(Obj): pass
+u.LinearColor = lambda *a: a
 class Material(Obj): pass
 class MaterialInstanceConstant(Obj): pass
 u.Texture2D, u.Material, u.MaterialInstanceConstant = Texture2D, Material, MaterialInstanceConstant

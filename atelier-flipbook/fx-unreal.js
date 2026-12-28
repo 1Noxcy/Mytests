@@ -195,7 +195,7 @@
     }
     const add = alphaMode() === "black", t = TEX[kind] || TEX.color;
     const pkMat = kind === "packed" ? safe(() => AF.pack && AF.pack.materialRecipe ? AF.pack.materialRecipe({ isImg: c.isImg, base: c.name, texName: (c.files.find(f => f.kind === "packed") || {}).name }) : null) : null;
-    const mat = pkMat ? pkMat : kind === "packed" || kind === "gray" ? [
+    const mat = pkMat ? pkMat : c.isImg && kind === "gray" && AF.erosion && AF.erosion.on() ? AF.erosion.recipe(c.name) : kind === "packed" || kind === "gray" ? [
         `Material: Surface, Blend Mode ${add ? "Additive" : "Translucent"}, Shading Model Unlit, tick Usage > Used with Niagara Sprites.`,
         `${c.isImg ? "Texture Sample" : "Particle SubUV"} node: Texture = ${c.name}, Sampler Type = ${t.sampler}${c.isImg ? "" : ", Blend ticked"}.`,
         `Color: Particle Color.RGB x your tint (Vector Parameter) -> Emissive Color.`,
@@ -462,6 +462,7 @@
     if (!ctx) return [];
     const main = meta.find(f => /\.png$/i.test(f.name)); if (!main) return [];
     const kind = main.kind || "color"; if (kind !== "color" && kind !== "gray") return [];   // normal map / motion vectors: textures only
+    if (ctx.isImg && kind === "gray" && AF.erosion && AF.erosion.on()) return AF.erosion.materialPy("M_" + (String(ctx.name || "FX").replace(/^T_/, "") || "FX"), main.name);   // v143: Erosion of the preview is on
     const q = JSON.stringify, add = alphaMode() === "black", flip = !ctx.isImg, gray = kind === "gray";
     const mn = "M_" + (String(ctx.name || "FX").replace(/^T_/, "") || "FX");
     return ["", "# ---------------- Material (VFX All-in-One v108) ----------------",
