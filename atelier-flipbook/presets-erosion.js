@@ -28,12 +28,4 @@
     const w = n("warp", { strength: 0.12, wscale: 3, evolve: 0, seed: 5 }), s = n("shape", { shape: "circle", size: 0.36, soft: 0.02, inner: 0.35 }, { uv: w });
     out(n, map(n, { holes: 6, drops: 0.4, round: 0.85, from: "6", fromw: 0.4, rim: 0.8, seed: 12 }, { shape: s }));
   }, play("blood"));
-
-  /* ======== an effect without any flipbook: the erosion maps do all the movement ======== */
-  const W = { blend: "alpha", duo: true, c2: "#0a4fb4", cmix: 1.1, c0: "#3fb4f4", c1: "#2a8ce6", ce: "#ffffff", bright: 1.1, dsoft: 0.05, dtail: 0, fout: 0 };
-  if (AF.refEffects) AF.refEffects.watererosion = { name: "Water that erodes", dur: 1.6, cam: { yaw: 0, pitch: -14, dist: 640, tz: 95 }, layers: [
-    { name: "Drops thrown", tex: "tex:g3DropBit", count: 26, life: 0.75, lifeVar: 0.3, size: 13, sizeVar: 0.6, s1: 0.3, pz: 100, vel: "cone", cone: 200, speed: 430, speedVar: 0.5, drag: 1, grav: -900, align: "vel", stretch: 1.6, blend: "alpha", c0: "#e8fbff", c1: "#7fd0ff", fout: 0.15 },
-    { ...W, name: "Splash, front", tex: "tex:plainWhite", dis: "tex:erSplash", life: 0.85, size: 330, s0: 0.3, s1: 1.12, ease: "pop", pz: 105, d0: 0.12, d1: 1, dfrom: 0.12, edge: 1.4 },
-    { ...W, name: "Splash, dark behind", tex: "tex:plainWhite", dis: "tex:erSplash", delay: 0.03, life: 0.95, size: 400, s0: 0.25, s1: 1.1, ease: "pop", pz: 105, rot: 140, d0: 0.12, d1: 1, dfrom: 0.1, c0: "#1666cc", c1: "#0c3f9c", c2: "#0c3f9c", edge: 0.5, ce: "#6fc4ff" },
-    { ...W, name: "Puddle that dries", tex: "tex:plainWhite", dis: "tex:erPuddle", delay: 0.1, life: 1.5, size: 430, s0: 0.3, s1: 1, ease: "pop", pz: 3, align: "ground", c0: "#1a74d0", c1: "#1258b0", d0: 0.12, d1: 1, dfrom: 0.12, edge: 1.2, ce: "#a8e4ff" } ] };
 })();

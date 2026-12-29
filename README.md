@@ -4,7 +4,16 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 143** (28 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 144** (29 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v144 : l'effet « Water that erodes » est retiré (29 décembre 2026)
+
+- **Retiré** : l'effet `Water that erodes`, ajouté en v143. L'espace Effect retrouve ses 73 effets.
+- **Gardés** : le nœud `Erosion Map`, l'aperçu `Erosion` de `Texture Output`, les 9 textures `Erosion maps` et l'export du matériau.
+
+- Vérifié dans Chromium : 162 flipbooks, 577 textures, 272 meshes et 251 types de nœuds compilent.
+- **Pas encore testé dans Unreal** : le matériau d'érosion.
+- L'exe Windows 1.55.0 est construit mais pas lancé ici.
 
 ## Nouveautés v143 : textures d'érosion à effet liquide (28 décembre 2026)
 
