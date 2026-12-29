@@ -4,7 +4,30 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 142** (24 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 144** (29 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v144 : l'effet « Water that erodes » est retiré (29 décembre 2026)
+
+- **Retiré** : l'effet `Water that erodes`, ajouté en v143. L'espace Effect retrouve ses 73 effets.
+- **Gardés** : le nœud `Erosion Map`, l'aperçu `Erosion` de `Texture Output`, les 9 textures `Erosion maps` et l'export du matériau.
+
+- Vérifié dans Chromium : 162 flipbooks, 577 textures, 272 meshes et 251 types de nœuds compilent.
+- **Pas encore testé dans Unreal** : le matériau d'érosion.
+- L'exe Windows 1.55.0 est construit mais pas lancé ici.
+
+## Nouveautés v143 : textures d'érosion à effet liquide (28 décembre 2026)
+
+- **Nouveau nœud `Erosion Map`** (espace Texture). Il fabrique une texture en niveaux de gris : quand le matériau monte son seuil, l'image se perce, s'étire en filets puis finit en gouttes, comme de l'eau. Le noir part en premier, le blanc en dernier. Trois types : `Liquid`, `Smoke` et `Shards`.
+- **Réglages** : nombre de trous, étirement, coulure, gouttes, détail fin, ondulation, et le côté par où l'érosion commence. `Even speed` donne une disparition régulière : à 50 %, la moitié de l'image est partie. L'entrée `Shape` limite l'érosion à une forme (éclaboussure, slash, flaque).
+- **Voir l'érosion dans l'app** : nœud `Texture Output`, ligne `Erosion` (`Off`, `Plays in a loop`, `By hand`), puis `Amount`, `Softness`, `Edge width` et `Colors`. C'est seulement un aperçu : la texture exportée ne change pas.
+- **9 textures** dans la bibliothèque, catégorie `Erosion maps`. Six sont sans couture (liquide, filets, coulures, mousse, fumée, éclats) et trois ont une forme (éclaboussure, slash, flaque).
+- **1 effet** dans Ready-made : `Water that erodes`, une éclaboussure et une flaque qui disparaissent par érosion, sans nouveau flipbook.
+- **Export Unreal** : quand l'aperçu `Erosion` est allumé, le script fabrique un matériau avec l'érosion, le bord coloré et ses réglages (`ErosionSoftness`, `EdgeSharpness`, `LiquidColor`, `EdgeColor`). L'érosion est pilotée par `Param1` du `Dynamic Parameter`. Si la texture défile, un `Panner` est ajouté.
+
+- Vérifié dans Chromium : 162 flipbooks, 577 textures, 272 meshes et 251 types de nœuds compilent ; `tests/erosion-check.js` mesure la vitesse régulière et les raccords. Les scripts Unreal passent sur un faux module `unreal`.
+- **Pas encore testé dans Unreal** : le matériau d'érosion et l'effet `Water that erodes`.
+- Le test téléphone signale une barre `Subgraph` absente ; la v142 donne le même résultat.
+- L'exe Windows 1.54.0 est construit mais pas lancé ici.
 
 ## Nouveautés v142 : 7 effets corrigés après essai dans Unreal (24 décembre 2026)
 

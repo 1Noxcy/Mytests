@@ -983,6 +983,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="fx-motion.js"></script>
 <script src="fx-ink.js"></script>
 <script src="fx-volume.js"></script>
+<script src="fx-ermap.js"></script>
 <script src="fx-normal.js"></script>
 <script src="fx-code.js"></script>
 <script src="fx-subgraph.js"></script>
@@ -1030,6 +1031,7 @@ html.phone.land .dockarea { grid-column: 2; } html.phone.land .dtabbar { height:
 <script src="presets-game-5.js"></script>
 <script src="presets-game-6.js"></script>
 <script src="presets-vat.js"></script>
+<script src="presets-erosion.js"></script>
 <script src="fx-motionvec.js"></script>
 <script src="fx-pack.js"></script>
 <script src="fx-matprev.js"></script>
@@ -1369,6 +1371,7 @@ function normalize(d) {
   d.output = d.output === "image" ? "image" : "flipbook";
   d.seam = d.seam === "wrap" || d.seam === "blend" ? d.seam : "off"; d.seamW = Number.isFinite(+d.seamW) ? Math.max(0.02, Math.min(0.5, +d.seamW)) : 0.2; d.seamTile = !!d.seamTile; d.seamStyle = d.seamStyle === "soft" ? "soft" : "sharp";   // seamless textures
   ["pvx", "pvy"].forEach(k => { d[k] = Number.isFinite(+d[k]) ? Math.max(-4, Math.min(4, +d[k])) : 0; }); d.pvl = !!d.pvl;   // v133: scroll of the preview
+  if (AF.erosion) AF.erosion.clean(d);   // v143: erosion of the preview (pve, pva, pvs, pvw, pvc)
   d.meshFrames = Number.isFinite(+d.meshFrames) ? Math.max(2, Math.min(240, Math.round(+d.meshFrames))) : 32; d.meshLoop = d.meshLoop !== false;   // mesh animation timeline
   d.meshName = typeof d.meshName === "string" ? d.meshName.slice(0, 60) : "";   // last mesh example loaded: names the mesh export
   d.kind = d.kind === "mesh" && DEFS.meshout ? "mesh" : "texture";
@@ -2211,7 +2214,7 @@ const frameT = f => { if (P.kind === "mesh") { const n = P.meshFrames; return P.
   if (isImg() && liveT != null && !exporting && !swapped) return liveT;
   if (isImg() || P.vary) return P.stillT; const n = frameCount(); return P.mode === "loop" ? f / n : (n > 1 ? f / (n - 1) : 0); };
 /* v133: a still texture that moves in the preview only, like in an Unreal material. Scroll X / Y (Output node) slide the finished picture, "Live Panner nodes" replays the graph. The exported texture stays the picture of Moment */
-let liveT = null, liveAt = 0; const flowOn = () => P.kind !== "mesh" && isImg() && !!(P.pvx || P.pvy), liveOn = () => P.kind !== "mesh" && isImg() && !!P.pvl, previewMoves = () => flowOn() || liveOn();
+let liveT = null, liveAt = 0; const flowOn = () => P.kind !== "mesh" && isImg() && !!(P.pvx || P.pvy), liveOn = () => P.kind !== "mesh" && isImg() && !!P.pvl, previewMoves = () => flowOn() || liveOn() || (AF.erosion && P.pve === "play" && AF.erosion.on());
 function pumpLive(ts) { if (!liveOn() || !playing || exporting) { if (liveT != null && (!liveOn() || exporting)) { liveT = null; version++; markDown(null); } return; }
   if (!sheetDone || ts - liveAt < 33) return; const dt = Math.min(.2, (ts - liveAt) / 1000); liveAt = ts; liveT = ((liveT == null ? P.stillT : liveT) + dt / Math.max(.5, frameCountLive() / Math.max(1, P.fps))) % 1; version++; markDown(null); }
 const frameCountLive = () => Math.max(1, P.cols * P.rows);
@@ -3561,7 +3564,14 @@ function renderDrawerBody() {
     if (isImg()) pj.push(fieldRow({ k: "stillT", t: "range", label: "Moment", min: 0, max: 1, step: 0.005, tip: "Single image only: the moment of the animation that is captured, from 0 (start) to 1 (end)." }, P, null, () => { version++; markDown(null); schedulePersist(); }));
     if (isImg()) { const cb = () => { viewKey = ""; updateInfo(); schedulePersist(); }, f = (k, a, dir) => fieldRow({ k, t: "range", label: "Scroll " + a, min: -2, max: 2, step: 0.01, tip: `Slides the finished texture in the preview, like Speed ${a} of a Panner node in an Unreal material: tiles per second, positive = the pattern goes ${dir}. The exported texture stays still. In the Effect workspace, a layer that takes this texture takes this speed too, and its material gets a Panner node.` }, P, null, cb);
       pj.push(f("pvx", "X", "to the left"), f("pvy", "Y", "up"), fieldRow({ k: "pvl", t: "check", label: "Live nodes", tip: "Plays the graph in the preview: every Panner, Rotator and animated node moves, as in a material. Only to look: the exported texture is the picture of Moment. To keep a movement in Unreal: Scroll X / Y here, or the speeds of the layer in the Effect workspace (second texture, distortion)." }, P, null, cb));
-      if ((P.pvx || P.pvy) && P.seam === "off") pj.push(hintEl("A cut shows where the texture repeats? Set <b>Seamless</b> below to <b>Tileable graph</b> or <b>Blend edges</b>.")); }
+      if ((P.pvx || P.pvy) && P.seam === "off") pj.push(hintEl("A cut shows where the texture repeats? Set <b>Seamless</b> below to <b>Tileable graph</b> or <b>Blend edges</b>."));
+      if (AF.erosion && n.p.alphaMode === "gray") {   // v143: the texture is eaten in the preview, as in the exported material
+        const E = [fieldRow({ k: "pve", t: "select", label: "Erosion", opts: [["off", "Off"], ["play", "Plays in a loop"], ["hand", "By hand"]], tip: "Eats this texture in the preview, black first, white last, like a Dynamic Parameter in an Unreal material. The exported texture does not change. When it is on, the material made by Export for Unreal Engine erodes too: drive its Param1 in Niagara." }, P, null, () => { cb(); renderDrawer(); })];
+        if (P.pve === "hand") E.push(fieldRow({ k: "pva", t: "range", label: "Amount", min: 0, max: 1, step: 0.01, tip: "0 = whole, 1 = everything is gone. The value that Niagara sends to Param1." }, P, null, cb));
+        if (P.pve !== "off") E.push(fieldRow({ k: "pvs", t: "range", label: "Softness", min: 0.005, max: 0.5, step: 0.005, tip: "ErosionSoftness of the material. 0.02 to 0.06 = clean borders, for water. 0.2 and more = smoke." }, P, null, cb),
+          fieldRow({ k: "pvw", t: "range", label: "Edge width", min: 0.01, max: 1, step: 0.01, tip: "Width of the bright border (foam). The material gets EdgeSharpness = 1 / this value." }, P, null, cb),
+          fieldRow({ k: "pvc", t: "select", label: "Colors", opts: Object.entries(AF.erosion.LOOKS).map(([k, v]) => [k, v[0]]), tip: "LiquidColor and EdgeColor of the exported material. You can change them later in its Material Instance." }, P, null, cb));
+        pj.push(...E); } }
     if (P.vary && !isImg()) {   // Random atlas: every cell is its own variation, the engine picks one at random per particle
       const vcb = () => { version++; markDown(null); schedulePersist(); };
       box.appendChild(section("Random atlas", true, [
@@ -3762,7 +3772,7 @@ function myPresetDialog(manage) { const m = document.createElement("div"); m.cla
 /* Library (Shift+L): the examples of the current tab as cards with a preview, a search box and categories (IlluGen-style browser).
    Previews are captured from the Combined result the first time each example is shown, and kept in this browser. */
 const LIBKEY = "atelier-flipbook-libthumbs-v1";
-const LIBCATS = [["all", "All"], ["anime", "Anime & UI", /anime|speed line|manga|cooldown|clock wipe|\bui\b/i], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat|muzzle/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam|tornado|wind|whirl/i],
+const LIBCATS = [["all", "All"], ["erosion", "Erosion maps", /^erosion map/i], ["anime", "Anime & UI", /anime|speed line|manga|cooldown|clock wipe|\bui\b/i], ["fire", "Fire", /fire|flame|torch|ember|burn|explos|lava|heat|muzzle/i], ["smoke", "Smoke & dust", /smoke|dust|poof|fog|mist|cloud|haze|steam|tornado|wind|whirl/i],
   ["energy", "Energy", /energy|lightning|laser|beam|electric|plasma|bolt|\barc\b|helix|comet|trail|glow/i], ["magic", "Magic", /magic|spark|portal|vortex|orb|rune|swirl|glyph|petal|shuriken|heal|aura|star|arcane/i],
   ["impact", "Impacts", /impact|slash|crack|hit|ground|shock|burst|blast|decal|crescent|spin/i], ["water", "Water & ice", /water|caustic|splash|liquid|drop|ripple|ice|frost|blood|wave|rain|snow|bubble|puddle/i],
   ["surface", "Surfaces", /paver|brick|stone|scratch|rock|wood|metal|tile|erosion|terrain|flood|normal map/i],
