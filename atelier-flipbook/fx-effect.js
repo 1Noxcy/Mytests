@@ -20,13 +20,13 @@
   /* v140: a mesh that moves with the same vertices on every frame plays as a Vertex Animation Texture, here and in Unreal */
   const vat = L => { const b = msh(L) && L.blend !== "lit" && baked(L.mesh); return b && b.mesh.length > 1 && b.mesh.vat ? b.mesh : null; };
   const spr = L => !isMeshLayer(L), msh = L => isMeshLayer(L);
-  const glo = L => msh(L) && L.blend !== "lit", unl = L => L.blend !== "lit", dis = L => unl(L) && !!L.dis;
+  const glo = L => msh(L) && L.blend !== "lit", ltx = L => msh(L) && L.blend === "lit", unl = L => L.blend !== "lit", dis = L => unl(L) && !!L.dis;
   /* v133: a texture that flows. Everything that a Panner needs: a still texture (a flipbook cannot flow: the next frame would come into the picture) */
   const SLOTS = ["dis", "tex2", "dst", "msk"], SLOTN = { dis: "Dissolve texture (optional)", tex2: "Second texture (optional)", dst: "Distortion texture (optional)", msk: "Mask texture (optional)" };
-  const still = L => { const b = unl(L) && baked(L.tex); return !!b && b.frames <= 1; };
+  const still = L => { const b = (unl(L) || L.mesh) && baked(L.tex); return !!b && b.frames <= 1; };
   /* which sides of a texture repeat: a texture that only slides sideways is held at its top and at its bottom, so its foot never shows above its head (Clamp in Unreal) */
   const pol = L => L.uvm === "polar" && still(L) && !(msh(L) && L.sweep);
-  const reps = (L, k) => k === "msk" ? { u: false, v: false } : k === "tex2" ? { u: !!(L.t2X || L.t2U !== 1 || msh(L) || pol(L)), v: !!(L.t2Y || L.t2V !== 1) } : k === "tex" ? { u: !!(L.panX || L.tileU !== 1 || L.panU || L.prnd || msh(L) || pol(L)), v: !!(L.panY || L.tileV !== 1 || L.prnd || L.swap) } : { u: true, v: true };
+  const reps = (L, k) => ltx(L) ? { u: true, v: true } : k === "msk" ? { u: false, v: false } : k === "tex2" ? { u: !!(L.t2X || L.t2U !== 1 || msh(L) || pol(L)), v: !!(L.t2Y || L.t2V !== 1) } : k === "tex" ? { u: !!(L.panX || L.tileU !== 1 || L.panU || L.prnd || msh(L) || pol(L)), v: !!(L.panY || L.tileV !== 1 || L.prnd || L.swap) } : { u: true, v: true };
   const flows = L => still(L) && (!!L.dst || (!L.sweep || spr(L)) && (!!(L.panX || L.panY || L.prnd) || L.uvm === "polar" || L.tileU !== 1 || L.tileV !== 1 || msh(L)));
   const FIELDS = [
     G("Spawn"),
@@ -50,8 +50,11 @@
     R("px", "X forward cm", -1000, 1000, 1, 0, "Offset of the emitter along X (forward)."),
     R("py", "Y right cm", -1000, 1000, 1, 0, "Offset of the emitter along Y (right)."),
     R("pz", "Z up cm", -200, 600, 1, 0, "Height of the emitter."),
-    S("shape", "Spawn shape", [["point", "Point"], ["sphere", "Sphere"], ["ring", "Ring on the ground"], ["disc", "Disc on the ground"]], "point", "Where particles appear (Shape Location)."),
-    R("radius", "Shape radius cm", 0, 500, 1, 50, "Radius of the spawn shape.", L => L.shape !== "point"),
+    S("shape", "Spawn shape", [["point", "Point"], ["sphere", "Sphere"], ["ring", "Ring on the ground"], ["disc", "Disc on the ground"], ["box", "Box"]], "point", "Where particles appear (Shape Location). Box: the lip of a waterfall, a curtain of rain, a wall."),
+    R("radius", "Shape radius cm", 0, 500, 1, 50, "Radius of the spawn shape.", L => L.shape !== "point" && L.shape !== "box"),
+    R("bx", "Box, X cm", 0, 2000, 1, 20, "Depth of the box, along X (forward).", L => L.shape === "box"),
+    R("by", "Box, Y cm", 0, 2000, 1, 200, "Width of the box, along Y (right).", L => L.shape === "box"),
+    R("bz", "Box, Z cm", 0, 2000, 1, 0, "Height of the box, along Z (up).", L => L.shape === "box"),
     G("Motion"),
     R("emx", "Emitter moves along X cm/s", -2000, 2000, 1, 0, "The place where particles are born moves forward while the layer spawns: a trail of mist behind a wave, smoke behind a projectile. The particles already born stay where they are.", L => L.spawn === "rate"),
     S("vel", "Velocity", [["none", "None"], ["cone", "Cone, upward (Z)"], ["conex", "Cone, forward (X)"], ["radial", "Outward from the center"]], "none", "Add Velocity: In Cone or From Point."),
@@ -76,6 +79,12 @@
     R("vplay", "Plays, times per life", 0.1, 20, 0.1, 1, "How many times the animation of the mesh is played during the life of a particle. 1 = once, from its first frame to its last one. A mesh that loops can play more. In Unreal: a Vertex Animation Texture moves the vertices, no bones.", L => vat(L)),
     G("Look"),
     S("blend", "Blend", [["add", "Additive (light)"], ["alpha", "Translucent"], ["lit", "Lit, opaque (rocks)"], ["mask", "Masked, cut out (petals, leaves)"]], "add", "Blend Mode of the material. Additive for light and energy, Translucent for smoke and decals, Lit for debris meshes. Masked: the colors of the texture without any light, cut out by its alpha, each part hides what is behind it: petals and leaves that cross each other look right from every side."),
+    R("wet", "Wet shine", 0, 1, 0.01, 0, "Reflections of the sun and of the sky on an opaque mesh: 0 = dry stone, 0.5 = wet rock, 1 = the surface of a lake. The sky takes the color of the Background. Seen in the app only: not written in the Unreal material yet.", ltx),
+    R("mirr", "Mirror", 0, 1, 0.01, 0, "A flat, level mesh reflects the whole effect, like the surface of a lake: 0 = only the sky, 1 = a full mirror, bent by the relief. The effect is drawn a second time: one such layer is enough. Seen in the app only.", ltx),
+    R("trip", "Texture from the sides, cm", 0, 3000, 5, 0, "0 = the UVs of the mesh. Above 0: the texture is projected from the front, the side and the top, and repeats every so many cm: no stretching on a rock (Triplanar, World Aligned Texture in Unreal). Keep 0 on a mesh that moves. Seen in the app only.", L => ltx(L) && !!L.tex),
+    R("relf", "Relief of the texture cm", -60, 60, 0.5, 0, "The bright parts of the texture stand out, its dark parts are hollow: the light catches them without any extra vertex. With a texture that flows: ripples on water. Seen in the app only: not written in the Unreal material yet.", L => ltx(L) && !!L.tex),
+    C("relo", "Texture gives only the relief", false, "The texture bends the light without coloring the mesh: the surface of a lake, hammered metal.", L => ltx(L) && !!L.tex && !!L.relf),
+    C("vtint", "Vertex colors", false, "Multiplies the color by the vertex colors of the mesh: moss, shadow in the hollows (Rock Cliff). Off: they stay what they often are on a rock, masks.", ltx),
     COL("c0", "Color at birth", "#ffffff", "Particle Color at the start of the life. White keeps the colors of the texture."),
     COL("c1", "Color at death", "#ffffff", "Particle Color at the end of the life."),
     R("bright", "Brightness", 0, 30, 0.1, 1, "Multiplies the color. Above 1 it glows (Bloom), like an Emissive above 1 in Unreal."),
@@ -87,6 +96,7 @@
     R("panU", "Scroll U /life", -4, 4, 0.05, 0, "The texture slides along the mesh by this many tiles during the life.", L => msh(L) && L.blend !== "lit"),
     C("sweep", "Sweep once along U", false, "The texture crosses the mesh once, from one end to the other: the classic slash.", L => msh(L) && L.blend !== "lit"),
     C("swap", "Swap U and V", false, "Turns the texture a quarter on the mesh.", L => msh(L) && L.blend !== "lit"),
+    R("sof", "Soft against meshes cm", 0, 500, 1, 0, "The sprite fades where it comes this close to an opaque mesh instead of being cut by it: mist against a cliff, smoke around a rock. A Depth Fade in Unreal (always there in the exported material).", L => spr(L) && !L.front),
     C("front", "In front of everything", false, "The sprite is never hidden by a mesh: the flash inside a flower, a lens flare. Disable Depth Test in the material.", L => spr(L) && unl(L)),
     C("bk", "Other color inside", false, "The back of the faces is multiplied by another color: the inside of a petal, the lining of a cape. A Two Sided Sign node in the material.", L => glo(L) && !L.face1),
     COL("cb", "Color inside", "#b06a80", "Multiplies the color of the faces that look away from the camera.", L => glo(L) && !L.face1 && L.bk),
@@ -102,7 +112,7 @@
     R("panY", "Speed Y", -4, 4, 0.01, 0, "Tiles per second, like Speed Y of a Panner node. Positive = the pattern goes up.", L => still(L) && !(msh(L) && L.sweep)),
     S("uvm", "Layout", [["flat", "Flat, as drawn"], ["polar", "Around the center (polar)"]], "flat", "Around the center: the texture is rolled up around the middle, its left and right sides touch. Speed X turns it, Speed Y sucks it to the center (positive) or throws it out (negative). Portals, whirlpools, shock rings, petals: one small seamless texture is enough. The second texture is rolled up too.", L => still(L) && !(msh(L) && L.sweep)),
     R("ptw", "Twist", -3, 3, 0.05, 0, "Turns the outside more than the center: a spiral. In turns.", L => still(L) && !(msh(L) && L.sweep) && L.uvm === "polar"),
-    R("tileU", "Tiling U", 0.1, 10, 0.05, 1, "Repeats the texture from left to right (along the mesh).", L => msh(L) ? unl(L) : still(L)),
+    R("tileU", "Tiling U", 0.1, 10, 0.05, 1, "Repeats the texture from left to right (along the mesh).", L => msh(L) ? unl(L) || !!L.tex : still(L)),
     R("tileV", "Tiling V", 0.1, 10, 0.05, 1, "Repeats the texture from the top to the bottom (across the mesh).", still),
     C("prnd", "Random start per particle", false, "Each particle starts at another place of the texture: several flames or puffs with one texture and no visible copy. Particle Random node in the material.", L => still(L) && !(msh(L) && L.sweep)),
     R("dsU", "Distortion U", -0.5, 0.5, 0.005, 0.06, "How much the Distortion texture (above) pushes the texture (and the second one) to the sides. 0.05 = water, 0.2 = fire.", L => still(L) && !!L.dst),
@@ -110,13 +120,13 @@
     R("dsT", "Distortion tiling", 0.1, 10, 0.05, 1, "Repeats the distortion texture.", L => still(L) && !!L.dst),
     R("dsX", "Distortion speed X", -4, 4, 0.01, 0, "The distortion flows too, in tiles per second. Another speed than the texture gives the feeling of water.", L => still(L) && !!L.dst),
     R("dsY", "Distortion speed Y", -4, 4, 0.01, 0.2, "The distortion flows too, in tiles per second. Positive = up.", L => still(L) && !!L.dst),
-    S("t2m", "Second texture", [["mul", "Multiplies the texture"], ["add", "Adds its light"], ["cut", "Cuts the opacity"]], "mul", "What the Second texture (above) does. Two textures that flow at different speeds never show their repetition: the classic trick for fire, water and energy.", L => unl(L) && !!L.tex2),
-    R("t2s", "Second strength", 0, 1, 0.01, 1, "0 = no effect, 1 = full.", L => unl(L) && !!L.tex2),
-    R("t2b", "Second boost", 0.5, 6, 0.05, 2, "Multiplies the second texture. 2 gives back the light lost when two textures are multiplied.", L => unl(L) && !!L.tex2),
-    R("t2U", "Second tiling U", 0.1, 10, 0.05, 1, "Repeats the second texture from left to right.", L => unl(L) && !!L.tex2),
-    R("t2V", "Second tiling V", 0.1, 10, 0.05, 1, "Repeats the second texture from the top to the bottom.", L => unl(L) && !!L.tex2),
-    R("t2X", "Second speed X", -4, 4, 0.01, 0, "Tiles per second. Positive = the pattern goes to the left.", L => unl(L) && !!L.tex2),
-    R("t2Y", "Second speed Y", -4, 4, 0.01, 0, "Tiles per second. Positive = the pattern goes up.", L => unl(L) && !!L.tex2),
+    S("t2m", "Second texture", [["mul", "Multiplies the texture"], ["add", "Adds its light"], ["cut", "Cuts the opacity"]], "mul", "What the Second texture (above) does. Two textures that flow at different speeds never show their repetition: the classic trick for fire, water and energy.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2s", "Second strength", 0, 1, 0.01, 1, "0 = no effect, 1 = full.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2b", "Second boost", 0.5, 6, 0.05, 2, "Multiplies the second texture. 2 gives back the light lost when two textures are multiplied.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2U", "Second tiling U", 0.1, 10, 0.05, 1, "Repeats the second texture from left to right.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2V", "Second tiling V", 0.1, 10, 0.05, 1, "Repeats the second texture from the top to the bottom.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2X", "Second speed X", -4, 4, 0.01, 0, "Tiles per second. Positive = the pattern goes to the left.", L => !!L.tex2 && (unl(L) || !!L.tex)),
+    R("t2Y", "Second speed Y", -4, 4, 0.01, 0, "Tiles per second. Positive = the pattern goes up.", L => !!L.tex2 && (unl(L) || !!L.tex)),
     C("mbend", "Distortion bends the mask", true, "The border of the Mask texture moves with the distortion: a living flame or a living wave. Off: the shape stays still.", L => still(L) && !!L.dst && !!L.msk),
     G("Colors and dissolve"),
     C("duo", "Two colors (Lerp)", false, "The brightness of the texture goes from the dark color to the Particle Color, like a Lerp in the material: a deep color in the thin parts, a bright one in the core.", unl),
@@ -296,7 +306,8 @@
   };
   Object.assign(READY, AF.inkEffects || {}, AF.refEffects || {});   // v117: ex-ink.js ; v125: presets-ref.js
   const CAM0 = { yaw: 20, pitch: -12, dist: 640, tx: 0, ty: 0, tz: 90 };   // every ready effect says how it is best seen
-  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg); Object.assign(cam, CAM0, r.cam || {});   // black ink needs a light background, light needs a dark one
+  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg); Object.assign(cam, CAM0, r.cam || {}); if (r.char === false ? V.char : V.charOff) { V.char = r.char !== false; V.charOff = !V.char; }   // a whole scene hides the character, the next effect shows it again
+    // black ink needs a light background, light needs a dark one
     r.layers.forEach((l, i) => { l.id = i + 1; if (typeof l.tex === "string") l.tex = { key: l.tex }; SLOTS.forEach(k => { if (typeof l[k] === "string") l[k] = { key: l[k] }; }); if (typeof l.mesh === "string") l.mesh = { key: l.mesh }; }); return clean(r); }
 
   /* ======================= motion: position, size, color of every particle at time t ======================= */
@@ -315,6 +326,7 @@
       const cz = r2 * 2 - 1, sz = Math.sqrt(1 - cz * cz); dx = sz * Math.cos(a1); dy = sz * Math.sin(a1); dz = cz;   // random direction
       if (L.shape === "sphere") { const q = Math.cbrt(r3) * L.radius; ox = dx * q; oy = dy * q; oz = dz * q; }
       else if (L.shape === "ring" || L.shape === "disc") { const q = L.shape === "ring" ? L.radius : Math.sqrt(r3) * L.radius; dx = Math.cos(a1); dy = Math.sin(a1); dz = 0; ox = dx * q; oy = dy * q; }
+      else if (L.shape === "box") { ox = (rnd(i, s, 15) - .5) * L.bx; oy = (rnd(i, s, 16) - .5) * L.by; oz = (rnd(i, s, 17) - .5) * L.bz; }
       let vx = 0, vy = 0, vz = 0;
       if (L.vel !== "none") {
         const sp = L.speed * (1 + (rnd(i, s, 5) * 2 - 1) * L.speedVar);
@@ -412,19 +424,32 @@ void surf(vec2 p, vec2 r, vec3 fr, float rf, vec4 ds, vec4 k, out vec3 tc, out f
   if (ds.w > .5) { float n = val(texture(Q, q * dq.xy + dz.xy), gg.w), s = dz.z < .5 ? q.x : dz.z < 1.5 ? q.y : 1. - q.y, m = clamp((mix(n, s, ds.z) - ds.x) / ds.y, 0., 1.); pc += ce * 4. * m * (1. - m); A *= m; } }
 void put(vec3 c, float a){ if (over == 1) { o = vec4(.055, .018, .004, 0.); return; } o = vec4(c * a, add == 1 ? 0. : a); }`;
   const FS_SPR = `#version 300 es
-precision highp float; in vec2 v; in vec4 k; in vec4 w; flat in vec3 fr; flat in vec2 pr; uniform vec2 soft; uniform vec4 ds; ${LOOK}
+precision highp float; in vec2 v; in vec4 k; in vec4 w; flat in vec3 fr; flat in vec2 pr; uniform vec2 soft; uniform float sof, clipz; uniform highp sampler2D ZB; uniform vec4 ds; ${LOOK}
 /* soft: height of the camera, fade distance. Depth Fade of Unreal: how far the floor is behind this pixel, along the view */
-void main(){ float d = 1.; if (soft.y > 0.) { if (w.z <= 0.) discard; d = clamp(w.w * w.z / max(soft.x - w.z, 1e-3) / soft.y, 0., 1.); if (w.z >= soft.x) d = 1.; }
+void main(){ if (w.z < clipz) discard; float d = 1.; if (soft.y > 0.) { if (w.z <= 0.) discard; d = clamp(w.w * w.z / max(soft.x - w.z, 1e-3) / soft.y, 0., 1.); if (w.z >= soft.x) d = 1.; }
+  if (sof > 0.) { float z = texelFetch(ZB, ivec2(gl_FragCoord.xy), 0).r * 2. - 1., e = 2. * 20000. * 5. / (20005. - z * 19995.); d *= clamp((e - w.w) / sof, 0., 1.); }   // depth of the opaque meshes, near 5 cm, far 200 m
   vec3 tc, pc; float ta, A; surf(v, v, fr, pr.y, vec4(pr.x, ds.yzw), vec4(k.rgb, k.a * d), tc, ta, pc, A); put(tc * pc, ta * A); }`;
   const VS_MSH = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec2 t; layout(location=3) in vec4 vc; layout(location=4) in vec3 pb; layout(location=5) in vec3 nb;
 uniform mat4 VP; uniform mat3 M; uniform vec3 P0; uniform float sc, fk; out vec2 v; out vec3 N, w; out vec4 vcol;   // fk: between this frame of the VAT and the next one
 void main(){ v = t; vcol = vc; N = M * mix(n, nb, fk); w = M * (mix(p, pb, fk) * sc) + P0; gl_Position = VP * vec4(w, 1.); }`;
   const FS_MSH = `#version 300 es
-precision highp float; in vec2 v; in vec3 N, w; in vec4 vcol; uniform vec4 k, uv; uniform vec3 fr, eye; uniform float rnd; uniform int lit, sweep, swp, wrap; uniform vec4 ds, rm; uniform vec3 cr, VR, VU, cb; uniform int one, cap, cut; ${LOOK}
-void main(){
-  if (lit == 1) { vec3 n = normalize(N); if (dot(n, eye - w) < 0.) n = -n; vec3 L = normalize(vec3(-.45, -.5, .8)); float d = max(dot(n, L), 0.), h = .5 + .5 * n.z;
-    o = over == 1 ? vec4(.055, .018, .004, 0.) : vec4(k.rgb * (.95 * d + .16 * h + .05), 1.); return; }
+precision highp float; in vec2 v; in vec3 N, w; in vec4 vcol; uniform vec4 k, uv; uniform vec3 fr, eye; uniform float rnd; uniform int lit, sweep, swp, wrap; uniform vec4 ds, rm; uniform vec3 cr, VR, VU, cb, sky; uniform vec4 lx; uniform vec3 mi; uniform float tri, clipz; uniform sampler2D MR; uniform int one, cap, cut; ${LOOK}
+vec3 tri3(vec3 p, vec3 b){ p /= tri; vec4 x = texture(T, vec2(p.y, -p.z)), y = texture(T, vec2(p.x, -p.z) + .37), z = texture(T, p.yx + .71), a = x * b.x + y * b.y + z * b.z; return gray == 1 ? a.rrr : pow(max(a.rgb, 0.), vec3(2.2)); }
+vec3 ltex(vec2 q){ vec3 tc, pc; float ta, A; surf(vec2(q.x * uv.x + uv.y, q.y), q, fr, rnd, vec4(0., 1., 0., 0.), vec4(1.), tc, ta, pc, A); return tc; }
+void main(){ if (w.z < clipz) discard;
+  /* lx = texture on, relief in cm, wet, vertex colors */
+  if (lit == 1) { vec3 n = normalize(N), Vl = normalize(eye - w), alb = k.rgb; if (dot(n, Vl) < 0.) n = -n;
+    if (lx.w > .5) alb *= vcol.rgb;
+    vec3 tb = pow(abs(n), vec3(5.)); tb /= tb.x + tb.y + tb.z; bool tp = tri > 0.;
+    if (lx.x > .5) { vec3 t0 = tp ? tri3(w, tb) : ltex(v); if (lx.x < 1.5) alb *= t0;
+      if (lx.y != 0.) { vec3 gw = vec3(.333 * lx.y), dx = dFdx(w), dy = dFdy(w), r1 = cross(dy, n), r2 = cross(n, dx); float h0 = dot(t0, gw), hx = dot(tp ? tri3(w + dx, tb) : ltex(v + dFdx(v)), gw) - h0, hy = dot(tp ? tri3(w + dy, tb) : ltex(v + dFdy(v)), gw) - h0, det = dot(dx, r1); n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) + n * 1e-6); } }
+    vec3 L = normalize(vec3(-.45, -.5, .8)); float d = max(dot(n, L), 0.), h = .5 + .5 * n.z; vec3 c = alb * (.95 * d + .16 * h + .05);
+    float wt = lx.w > .5 ? mix(max(lx.z, .5), lx.z, vcol.a) : lx.z;   // a low vertex alpha = wet stone (Rock Cliff, Boulders)
+    if (wt > 0.) { float nv = clamp(dot(n, Vl), 0., 1.), F = .03 + .97 * pow(1. - nv, 5.), nh = max(dot(n, normalize(L + Vl)), 0.); vec3 rf = reflect(-Vl, n); float up = smoothstep(.02, .75, rf.z); vec3 env = mix(sky * .12 + .002, sky * 1.9 + .01, up);
+      if (mi.x > 0.) { vec3 m = vec3(0.); vec2 g = gl_FragCoord.xy * mi.yz, q = vec2(dot(n, VR), dot(n - vec3(0., 0., 1.), VU)) * .22; for (int i = 0; i < 7; i++) { float k = float(i) - 3.; m += texture(MR, clamp(g + q * (1. + .22 * k) + vec2(0., k * .007), .002, .998)).rgb; } env = mix(env, m / 7., mi.x); F = max(F, .1 * mi.x); }
+      c = mix(c, env, min(F * wt, 1.)); c += vec3(1., .96, .88) * pow(nh, mix(18., 420., wt * wt)) * wt * mix(.35, 2.6, wt) * step(0., dot(n, L)) * (F * 3. + .25); }
+    o = over == 1 ? vec4(.055, .018, .004, 0.) : vec4(c, 1.); return; }
   vec3 V = normalize(eye - w), nn = normalize(N); float fc = dot(nn, V); if (one == 1 && fc < 0.) discard; vec3 sd = fc < 0. ? cb : vec3(1.); if (fc < 0.) { nn = -nn; fc = -fc; }
   vec2 p = swp == 1 ? v.yx : v; if (cap == 1) p = .5 + .5 * vec2(dot(nn, VR), dot(nn, VU)); p.x = p.x * uv.x + uv.y; if (sweep == 1 && (p.x < 0. || p.x > 1.)) discard; if (wrap == 1) p.x = fract(p.x);
   /* ds = threshold, softness, from one side, on. Same nodes as meshMatPy */
@@ -491,8 +516,14 @@ void main(){ vec3 c = texture(T, v).rgb;
     let rb = null; if (depth) { rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
     return { t, fb, rb, w, h }; };
   function targets(w, h) {
-    if (FBO && FBO.w === w && FBO.h === h) return; if (FBO) [FBO.main, ...FBO.mips].forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.fb); if (x.rb) gl.deleteRenderbuffer(x.rb); });
-    FBO = { w, h, main: tgt(w, h, true), mips: [] }; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); FBO.mips.push(tgt(a, b)); }
+    if (FBO && FBO.w === w && FBO.h === h) return; if (FBO && FBO.z) { gl.deleteTexture(FBO.z.t); gl.deleteFramebuffer(FBO.z.fb); } if (FBO) [FBO.main, ...(FBO.mir ? [FBO.mir] : []), ...FBO.mips].forEach(x => { gl.deleteTexture(x.t); gl.deleteFramebuffer(x.fb); if (x.rb) gl.deleteRenderbuffer(x.rb); });
+    FBO = { w, h, main: tgt(w, h, true), mips: [] }; FBO.z = null; let a = w, b = h; for (let i = 0; i < 6; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); FBO.mips.push(tgt(a, b)); }
+  }
+  /* v145: a copy of the depth of the opaque meshes, for the sprites that melt into them */
+  function copyDepth() {
+    if (!FBO.z) { const t = gl.createTexture(), fb = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, FBO.w, FBO.h, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(([a, b]) => gl.texParameteri(gl.TEXTURE_2D, a, b)); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); FBO.z = { t, fb }; }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, FBO.main.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, FBO.z.fb); gl.blitFramebuffer(0, 0, FBO.w, FBO.h, 0, 0, FBO.w, FBO.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.main.fb);
   }
   function gpuTex(e) {
     if (e.gtex) return e.gtex; const t = e.gtex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
@@ -534,24 +565,25 @@ void main(){ vec3 c = texture(T, v).rgb;
       if (V.char) { const M = C0.VP.slice(), ox = -60, oy = -190; for (let i = 0; i < 4; i++) M[12 + i] += C0.VP[i] * ox + C0.VP[4 + i] * oy; gl.uniformMatrix4fv(G2.lin.u.VP, false, M); gl.drawArrays(gl.LINES, G2.nGrid, G2.nChar); } }
     const solo = o.clean ? null : soloId, L0 = fx.layers.filter(l => (solo != null ? l.id === solo : l.on));
     const solid = l => l.mesh && (l.blend === "lit" || l.blend === "mask"), order = L0.filter(solid).concat(L0.filter(l => !solid(l)).reverse());   // opaque first, then the bottom of the list to its top
-    for (const L of order) {
+    let zcopy = false; const mirror = !over && order.find(l => ltx(l) && l.mirr > 0 && baked(l.mesh)), pass = (VP, list, clipz) => { const rev = clipz > -1e5;
+    for (const L of list) {
       const te = L.tex ? baked(L.tex) : null, me = L.mesh ? baked(L.mesh) : null, lit = L.mesh && L.blend === "lit", cutm = L.mesh && L.blend === "mask"; if (L.mesh ? !me : !te) continue; if (L.mesh && !lit && !te) continue;
-      const c0 = lin(L.c0), c1 = lin(L.c1), P = []; particles(L, t, fx.dur, fx.loop, p => { if (P.length < 3000) P.push(p); }); stats.n += P.length; stats.layers[L.id] = P.length; if (!P.length) continue;
-      const add = L.blend === "add", G = L.mesh ? G2.msh : G2.spr; gl.useProgram(G.p); gl.uniformMatrix4fv(G.u.VP, false, C0.VP); gl.uniform1i(G.u.T, 0); gl.uniform1i(G.u.over, over);
+      const c0 = lin(L.c0), c1 = lin(L.c1), P = []; particles(L, t, fx.dur, fx.loop, p => { if (P.length < 3000) P.push(p); }); if (!rev) { stats.n += P.length; stats.layers[L.id] = P.length; } if (!P.length) continue;
+      const add = L.blend === "add", G = L.mesh ? G2.msh : G2.spr; gl.useProgram(G.p); gl.uniformMatrix4fv(G.u.VP, false, VP); gl.uniform1f(G.u.clipz, clipz); gl.uniform1i(G.u.T, 0); gl.uniform1i(G.u.over, over);
       if (te) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex(te)); gl.uniform3f(G.u.grid, te.cols, te.rows, 0); gl.uniform1i(G.u.gray, te.mode === "gray" ? 1 : 0); } else { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G2.none); }
       gl.uniform1i(G.u.add, add ? 1 : 0); gl.depthMask(!!(lit || cutm)); if (L.front && !L.mesh && !lit) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST); if (over) gl.blendFunc(gl.ONE, gl.ONE); else if (lit || cutm) gl.blendFunc(gl.ONE, gl.ZERO); else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const frameOf = p => { if (!te || te.frames <= 1) return [0, 0, 0]; const n = te.frames; if (te.vary || L.sub === "rand") return [Math.floor(p.rf * n) % n, 0, 0];
         if (L.sub === "fps") { const f = ((byTime(L, te) ? L.delay + p.age : p.age) * te.fps + (L.count > 1 || L.rate > 2 ? p.rf * n : 0)) % n, i = Math.floor(f); return [i, (i + 1) % n, f - i]; }
         const f = p.u * (n - 1), i = Math.min(n - 1, Math.floor(f)); if (L.step && L.blend !== "lit") return [Math.min(n - 1, Math.floor(p.u * n)), 0, 0]; return [i, Math.min(n - 1, i + 1), f - i]; };
       if (te && te.frames <= 1) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gpuTex(te)); wrapT(L, "tex"); }
-      const slot = (k, i, n) => { const e = !lit && L[k] ? baked(L[k]) : null; gl.uniform1i(G.u[n], i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, e ? gpuTex(e) : G2.none); if (e && e.frames <= 1) wrapT(L, k); return e; }, ga = e => e && e.mode === "gray" ? 1 : 0, fr1 = v => v - Math.floor(v);
+      const slot = (k, i, n) => { const e = (!lit || k === "tex2" || k === "dst") && L[k] ? baked(L[k]) : null; gl.uniform1i(G.u[n], i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, e ? gpuTex(e) : G2.none); if (e && e.frames <= 1) wrapT(L, k); return e; }, ga = e => e && e.mode === "gray" ? 1 : 0, fr1 = v => v - Math.floor(v);
       const qe = slot("dis", 1, "Q"), e2 = slot("tex2", 2, "T2"), ed = slot("dst", 3, "DT"), em = slot("msk", 4, "MK"), fw = flows(L), sld = fw && !(L.mesh && L.sweep); gl.activeTexture(gl.TEXTURE0);
       const rolled = fw && pol(L); gl.uniform2f(G.u.rl, rolled ? 1 : 0, L.ptw); gl.uniform4f(G.u.tn, L.mesh && !rolled ? 1 : L.tileU, L.tileV, sld ? fr1(L.panX * t) : 0, sld ? fr1(L.panY * t) : 0); gl.uniform4f(G.u.t2, L.t2U, L.t2V, fr1(L.t2X * t), fr1(L.t2Y * t)); gl.uniform4f(G.u.td, L.dsT, L.dsT, fr1(L.dsX * t), fr1(L.dsY * t));
       gl.uniform4f(G.u.tb, ed && fw ? L.dsU : 0, ed && fw ? L.dsV : 0, L.mbend ? 1 : 0, fw ? 1 : 0); gl.uniform4f(G.u.tm, e2 ? { mul: 1, add: 2, cut: 3 }[L.t2m] : 0, L.t2s, L.t2b, em ? 1 : 0); gl.uniform4i(G.u.gg, ga(e2), ga(ed), ga(em), ga(qe));
       gl.uniform4f(G.u.dq, L.dtu, L.dtv, L.duo && !lit ? 1 : 0, L.cmix); gl.uniform3f(G.u.dz, fr1(L.dpX * t), fr1(L.dpY * t), { u: 0, v: 1, b: 2 }[L.dax]); gl.uniform3f(G.u.c2, ...lin(L.c2).map(v => v * L.bright)); gl.uniform3f(G.u.ce, ...lin(L.ce).map(v => v * L.edge));
       const colOf = p => [0, 1, 2].map(j => (c0[j] + (c1[j] - c0[j]) * p.u) * L.bright);
       if (L.mesh) {
-        const g = gpuMesh(me); gl.uniform1i(G.u.lit, lit ? 1 : 0); gl.uniform3fv(G.u.eye, C0.E); gl.uniform1i(G.u.sweep, L.sweep ? 1 : 0); gl.uniform1i(G.u.swp, L.swap ? 1 : 0); gl.uniform1i(G.u.wrap, L.sweep || fw ? 0 : 1);
+        const g = gpuMesh(me); gl.uniform1i(G.u.lit, lit ? 1 : 0); gl.uniform4f(G.u.lx, lit && te ? L.relo ? 2 : 1 : 0, L.relf, L.wet, L.vtint ? 1 : 0); gl.uniform3f(G.u.sky, ...bg); gl.uniform1f(G.u.tri, lit ? L.trip : 0); { const m = L === mirror && !rev; gl.uniform3f(G.u.mi, m ? L.mirr : 0, 1 / w, 1 / h); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, m ? FBO.mir.t : G2.none); gl.uniform1i(G.u.MR, 5); gl.activeTexture(gl.TEXTURE0); } gl.uniform3fv(G.u.eye, C0.E); gl.uniform1i(G.u.sweep, L.sweep ? 1 : 0); gl.uniform1i(G.u.swp, L.swap ? 1 : 0); gl.uniform1i(G.u.wrap, L.sweep || fw ? 0 : 1);
         gl.uniform4f(G.u.rm, L.rim && !lit ? 1 : 0, L.rpow, L.rmin, L.rhard || 0); gl.uniform3f(G.u.cr, ...lin(L.cr).map(v => v * L.bright)); gl.uniform3f(G.u.VR, ...C0.R); gl.uniform3f(G.u.VU, ...C0.U); gl.uniform1i(G.u.one, L.face1 && !lit ? 1 : 0); gl.uniform1i(G.u.cap, L.cap && !lit ? 1 : 0); gl.uniform1i(G.u.cut, cutm ? 1 : 0); gl.uniform3f(G.u.cb, ...(L.bk && !L.face1 ? lin(L.cb) : [1, 1, 1])); const va = vat(L);
         for (const p of P) { let fi = Math.floor(p.u * g.length), fk = 0; if (va) { const y = p.u * L.vplay, x = va.loop ? (y - Math.floor(y)) * g.length : Math.min(y, 1) * (g.length - 1); fi = Math.floor(x); fk = x - fi; } const m = g[Math.min(g.length - 1, fi)]; gl.uniform1f(G.u.fk, fk); const sp = p.spin * p.age, q = L.rotRand ? ueRot(p.rx * 360 + sp, p.ry * 360 + sp * .7, p.r0 + sp * .4) : L.spax === "x" ? ueRot(L.roll + sp, L.pitch, L.yaw) : ueRot(L.roll, L.pitch, L.yaw + sp);
           gl.uniformMatrix3fv(G.u.M, false, q); gl.uniform3f(G.u.P0, p.x, p.y, p.z); gl.uniform1f(G.u.sc, L.mscale * p.sc); gl.uniform1f(G.u.rnd, L.prnd && sld ? p.rf : 0); gl.uniform4f(G.u.ds, dissAt(L, p.u), L.dsoft, L.dtail, qe ? 1 : 0); const c = colOf(p); gl.uniform4f(G.u.k, c[0], c[1], c[2], p.a);
@@ -559,7 +591,7 @@ void main(){ vec3 c = texture(T, v).rgb;
           gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); }
         continue;
       }
-      gl.uniform2f(G.u.soft, C0.E[2], floor ? softOf(L) : 0); gl.uniform4f(G.u.ds, 0, L.dsoft, L.dtail, qe ? 1 : 0);
+      gl.uniform2f(G.u.soft, C0.E[2], floor ? softOf(L) : 0); const sof = L.sof > 0 && !L.front && !over && !rev && order.some(solid); if (sof && !zcopy) { copyDepth(); zcopy = true; } gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, sof ? FBO.z.t : G2.none); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(G.u.ZB, 5); gl.uniform1f(G.u.sof, sof ? L.sof : 0); gl.uniform4f(G.u.ds, 0, L.dsoft, L.dtail, qe ? 1 : 0);
       if (L.blend === "alpha") P.sort((a, b) => (b.x - a.x) * C0.F[0] + (b.y - a.y) * C0.F[1] + (b.z - a.z) * C0.F[2]);   // Sort Mode: View Depth
       if (inst.length < P.length * FL) inst = new Float32Array(P.length * FL * 2);
       P.forEach((p, i) => { const k = i * FL, sz = L.size * p.sc, hgt = sz * L.stretch; let r, u;
@@ -570,7 +602,13 @@ void main(){ vec3 c = texture(T, v).rgb;
         const up = L.bottom ? .5 : 0, c = colOf(p), f = frameOf(p);
         inst.set([p.x + u[0] * up, p.y + u[1] * up, p.z + u[2] * up, ...r, ...u, c[0], c[1], c[2], p.a, ...f, qe ? dissAt(L, p.u) : 0, L.prnd && sld ? p.rf : 0], k); });
       gl.bindBuffer(gl.ARRAY_BUFFER, G2.ib); gl.bufferData(gl.ARRAY_BUFFER, inst.subarray(0, P.length * FL), gl.DYNAMIC_DRAW); gl.bindVertexArray(G2.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, P.length);
+    } };
+    if (mirror) {   // the whole effect seen in a level mirror: the same camera, the world upside down around the surface
+      if (!FBO.mir) { FBO.mir = tgt(Math.max(2, w >> 1), Math.max(2, h >> 1), true); } const M = C0.VP.slice(), z0 = mirror.pz; for (let i = 0; i < 4; i++) { M[12 + i] += 2 * z0 * C0.VP[8 + i]; M[8 + i] = -C0.VP[8 + i]; }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.mir.fb); gl.viewport(0, 0, FBO.mir.w, FBO.mir.h); gl.depthMask(true); gl.clearColor(...bg, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND); pass(M, order.filter(l => l !== mirror), z0 + 8);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, FBO.main.fb); gl.viewport(0, 0, w, h);
     }
+    pass(C0.VP, order, -1e6);
     gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(G2.fs); gl.activeTexture(gl.TEXTURE0);
     if (!over && V.bloom > 0) {
       gl.useProgram(G2.down.p); gl.uniform1i(G2.down.u.T, 0); let s = FBO.main; FBO.mips.forEach((m, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, m.fb); gl.viewport(0, 0, m.w, m.h); gl.bindTexture(gl.TEXTURE_2D, s.t); gl.uniform2f(G2.down.u.px, 1 / s.w, 1 / s.h); gl.uniform1i(G2.down.u.first, i ? 0 : 1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); s = m; });
@@ -585,7 +623,7 @@ void main(){ vec3 c = texture(T, v).rgb;
   const fx = () => app.P.effect, layer = () => { const e = fx(); return e && e.layers.find(l => l.id === selId) || null; };
   const edit = () => app.beginEdit(), changed = () => { dirty = true; host.persist(); if (root && fx()) fx().layers.forEach(L => { const i = root.querySelector(`.fxr[data-id="${L.id}"] [data-kind]`), k = kind(L); if (i && i.dataset.kind !== k) { i.innerHTML = k; i.dataset.kind = k; } }); };
   const nextId = e => Math.max(0, ...e.layers.map(l => l.id)) + 1;
-  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) bs.value = V.bg; if (msg) app.toast(msg); }
+  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) { bs.value = V.bg; const cb = root.querySelector('[data-v="char"]'); if (cb) cb.setAttribute("aria-pressed", V.char); } if (msg) app.toast(msg); }
   function request() { const e = fx(); if (!e) return; e.layers.forEach(l => { want(l.tex); want(l.mesh); SLOTS.forEach(k => want(l[k])); }); }
 
   /* ======================= screen ======================= */
@@ -676,7 +714,7 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
   function extras(L, src, box) {
     SLOTS.forEach(k => { if (L[k]) src(k); }); const te = baked(L.tex), row = document.createElement("div"); row.className = "fxadd";
     [["tex2", "+ Second texture", "A second texture, multiplied, added or used to cut the first one. Each one flows at its own speed."], ["dst", "+ Distortion", "A noise that pushes the texture around: water, heat, fire. Needs a still texture (not a flipbook)."], ["msk", "+ Mask", "The still shape in which the texture flows: a flame, a wave, a soft border."], ["dis", "+ Dissolve", "A noise that eats the layer away."]].forEach(([k, n, tip]) => {
-      if (L[k] || (k === "dst" && !still(L))) return; const b = document.createElement("button"); b.className = "btn"; b.textContent = n; b.dataset.tip = tip; b.dataset.slot = k; b.onclick = () => picker(false, x => { edit(); L[k] = x; takeSpeed(L, k); changed(); refresh(); }, true); row.appendChild(b); });
+      if (L[k] || (k === "dst" && !still(L)) || (ltx(L) && (k === "msk" || k === "dis"))) return; const b = document.createElement("button"); b.className = "btn"; b.textContent = n; b.dataset.tip = tip; b.dataset.slot = k; b.onclick = () => picker(false, x => { edit(); L[k] = x; takeSpeed(L, k); changed(); refresh(); }, true); row.appendChild(b); });
     if (row.children.length) box.appendChild(row);
     const note = (html, btn, go) => { const p = document.createElement("p"); p.className = "hint fxseam"; p.innerHTML = html; if (btn) { const b = document.createElement("button"); b.className = "btn"; b.textContent = btn; b.onclick = go; p.append(" ", b); } box.appendChild(p); };
     ["tex", "tex2", "dst", "dis"].forEach(k => { if (L[k] && cut(L, k)) note(`<b>${esc(srcName(L[k]))}</b> is not seamless: a line shows where it repeats.`, "Make it seamless", () => makeSeamless(L, k)); });
@@ -721,7 +759,7 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
       const src = what => { const s = L[what], d = document.createElement("div"); d.className = "fxsrc"; d.innerHTML = `<div><canvas width="92" height="92"></canvas><div class="fxt"><small>${SLOTN[what] ? SLOTN[what] : what === "mesh" ? "Mesh" : L.mesh ? "Texture on the mesh" : "Flipbook / texture"}</small><b>${esc(srcName(s))}</b></div></div><div class="bt"><button class="btn" data-c>Change…</button><button class="btn" data-e data-tip="Opens the graph of this layer in its workspace. A button brings you back here and updates the layer.">Edit its graph</button></div>`; ui.thumb(d.querySelector("canvas"), L, what);
         d.querySelector("[data-c]").onclick = () => picker(what === "mesh", n => { edit(); L[what] = n; takeSpeed(L, what); changed(); refresh(); }, !!SLOTN[what]); const eb = d.querySelector("[data-e]"); eb.disabled = !s; eb.onclick = () => editGraph(L, what);
         if (SLOTN[what] && s) { const x = document.createElement("button"); x.className = "btn"; x.textContent = "Remove"; x.onclick = () => { edit(); L[what] = null; changed(); refresh(); }; d.querySelector(".bt").appendChild(x); } box.appendChild(d); };
-      if (L.mesh) src("mesh"); if (!(L.mesh && L.blend === "lit")) src("tex"); if (unl(L)) extras(L, src, box);
+      if (L.mesh) src("mesh"); if (!ltx(L) || L.tex) src("tex"); else { const b = document.createElement("button"); b.className = "btn"; b.textContent = "+ Texture on the lit mesh"; b.onclick = () => picker(false, n => { edit(); L.tex = n; changed(); refresh(); }, true); box.appendChild(b); } if (unl(L) || L.tex) extras(L, src, box);
       let grp = null, vis = true;
       FIELDS.forEach(f => { if (f.t === "group") { grp = document.createElement("div"); grp.className = "fxg"; grp.textContent = f.label; vis = !ui.shut.has(f.label); grp.classList.toggle("shut", !vis); if (f.label === "Mesh animation (VAT)" && !vat(L)) { grp = null; return; } grp.onclick = () => { ui.shut.has(f.label) ? ui.shut.delete(f.label) : ui.shut.add(f.label); ui.inspector(); }; box.appendChild(grp); return; }
         if (!vis || (f.when && !f.when(L)) || (f.k === "blend" && false)) return;
@@ -806,7 +844,8 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
     if (L.mesh) ini.push(["Mesh Scale", L.sizeVar ? "random uniform, " + rng(L.mscale, L.sizeVar) : n2(L.mscale)]); else ini.push(["Sprite Size", L.stretch === 1 ? rng(L.size, L.sizeVar) + " (uniform)" : `X ${rng(L.size, L.sizeVar)} · Y = X × ${n2(L.stretch)}`]);
     if (!L.mesh && L.align !== "vel") ini.push(["Sprite Rotation", L.rotRand ? "Random" : n2(L.rot) + "°"]); out.push(["Initialize Particle", ini]);
     const mvs = L.spawn === "rate" && L.emx, off = mvs ? `X = ${n2(L.px)} + ${n2(L.emx)} × ${e.loop && L.delay ? `(Emitter.LoopedAge - ${n2(L.delay)})` : "Emitter.LoopedAge"} (Make Vector: the emitter moves forward), Y = ${n2(L.py)}, Z = ${n2(L.pz)}` : C1.map(n2).join(", ");
-    if (L.shape !== "point") out.push(["Shape Location", [["Shape Primitive", { sphere: "Sphere", ring: "Ring / Disc, Disc Coverage 0", disc: "Ring / Disc, Disc Coverage 1" }[L.shape]], [L.shape === "sphere" ? "Sphere Radius" : "Ring Radius", n2(L.radius)], ["Offset", off]]]);
+    if (L.shape === "box") out.push(["Shape Location", [["Shape Primitive", "Box / Plane"], ["Box Size", [L.bx, L.by, L.bz].map(n2).join(", ")], ["Offset", off]]]);
+    else if (L.shape !== "point") out.push(["Shape Location", [["Shape Primitive", { sphere: "Sphere", ring: "Ring / Disc, Disc Coverage 0", disc: "Ring / Disc, Disc Coverage 1" }[L.shape]], [L.shape === "sphere" ? "Sphere Radius" : "Ring Radius", n2(L.radius)], ["Offset", off]]]);
     else if (C1.some(v => v) || mvs) out.push(["Shape Location (or Initialize Particle: Position Offset)", [["Position offset", off]]]);
     /* v122, read on the particles in UE 5.8.4: the mesh modules count in turns (axis x turns, turns per second), only the rotation of the Mesh Renderer is in degrees */
     if (L.mesh && L.rotRand) out.push(["Initial Mesh Orientation", [["Orientation Mode", "None"], ["Use Rotation Vector", "ticked"], ["Rotation", "-0.5, -0.5, -0.5 to 0.5, 0.5, 0.5 (in turns: random on the 3 axes)"]]]);
@@ -825,8 +864,8 @@ html.phone .app.fx-on > .fxspace { display: flex; flex-direction: column; grid-c
     const vt = vat(L); if (pan || dis(L) || vt) out.push(["Dynamic Material Parameters", [...(pan ? [["Index 0 Param 1 (UV offset)", "curve " + curve(u => L.sweep ? L.tileU - (L.tileU + 1) * easeS("out", u) : L.panU * u)]] : []),
       ...(dis(L) ? [["Write Parameter Index 1", "Float"], ["Index 1 Param 1 (dissolve)", "curve " + [0, ...(L.dfrom > 0 ? [L.dfrom] : []), 1].map(u => `(${n2(u)}, ${n2(dissAt(L, u))})`).join(" ") + ", linear keys"]] : []),
       ...(vt ? [["Write Parameter Index 2", "Float"], ["Index 2 Param 1 (VAT, time)", `curve (0, 0) (1, ${n2(L.vplay)}), linear keys`]] : [])]]);
-    if (L.prnd && flows(L) && !(L.mesh && L.sweep)) out.push(["Set Parameters (Particle Spawn)", [["Particles.MaterialRandom", "Random Range Float, 0 to 1 (each particle starts at another place of the texture)"]]]);
-    if (flows(L) && !(L.mesh && L.sweep) && (L.panX || L.panY)) out.push(["Scroll of the texture", [["", `nothing to add: the Panner node of the material does it, SpeedX ${n2(L.panX)}, SpeedY ${n2(L.panY)} (tiles per second)`]]]);
+    if (L.prnd && unl(L) && flows(L) && !(L.mesh && L.sweep)) out.push(["Set Parameters (Particle Spawn)", [["Particles.MaterialRandom", "Random Range Float, 0 to 1 (each particle starts at another place of the texture)"]]]);
+    if (unl(L) && flows(L) && !(L.mesh && L.sweep) && (L.panX || L.panY)) out.push(["Scroll of the texture", [["", `nothing to add: the Panner node of the material does it, SpeedX ${n2(L.panX)}, SpeedY ${n2(L.panY)} (tiles per second)`]]]);
     if (L.mesh) out.push(["Mesh Renderer", [["Mesh", sm], ...(L.rotRand || !(L.roll || L.pitch || L.yaw) ? [] : [["Meshes > Rotation", `Roll ${n2(L.roll)}, Pitch ${n2(L.pitch)}, Yaw ${n2(L.yaw)} (degrees)`]]), ["Override Material", mat], ...(!lit && te && te.frames > 1 && !byTime(L, te) ? [["Sub Image Size", `${te.cols}, ${te.rows}`]] : []), ["Facing Mode", "Default"], ["Sort Order Hint", String(e.layers.length - 1 - e.layers.indexOf(L))]]]);
     else out.push(["Sprite Renderer", [["Material", mat], ["Alignment", L.align === "vel" ? "Velocity Aligned" : "Unaligned"], ["Facing Mode", L.align === "ground" ? "Custom Facing Vector (Particles.SpriteFacing = 0, 0, 1)" : "Face Camera"], ...(te && te.frames > 1 ? [["Sub Image Size", `${te.cols}, ${te.rows}`], ["Sub UV Blending", te.vary || L.sub === "rand" || (L.step && L.sub === "life") ? "off" : "on"]] : []), ...(L.bottom ? [["Pivot in UV Space", "0.5, 1"]] : []), ["Sort Order Hint", String(e.layers.length - 1 - e.layers.indexOf(L))]]]);
     return out;
