@@ -16,7 +16,7 @@ Ce dépôt contient la **version 146** (1er janvier 2027), copiée octet pour oc
 
 - Vérifié dans Chromium : 168 flipbooks, 589 textures, 284 meshes et 258 types de nœuds compilent.
 - **Rien n'a été testé dans Unreal**. La vitesse sur une vraie carte graphique n'est pas mesurée.
-- L'application Windows n'est pas refaite : elle reste en 1.55.0 (v144).
+- L'exe Windows 1.56.0 (v146) est construit mais pas lancé ici.
 
 ## Nouveautés v145 : une cascade d'eau réaliste (1er janvier 2027)
 
