@@ -4,7 +4,33 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 144** (29 décembre 2026), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 146** (1er janvier 2027), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v146 : une cascade plus réaliste, sans décor (1er janvier 2027)
+
+- **Effet `Waterfall` refait** d'après les cascades de gamevfxdb.com, surtout celle de Ghost of Yōtei : une chute de 16 m vue d'un peu plus loin, trois nappes d'eau épaisses et douces, des paquets d'eau qui tombent avec elles, un sommet bombé et un pied noyé dans la brume.
+- **Le décor est retiré** : plus de falaise, de rochers, de bassin ni de ciel dans l'effet. Ces meshes et textures restent dans la bibliothèque. Le sol quadrillé se cache tout seul (bouton `Floor` pour le remettre).
+- **Nouveau nœud de texture `Aerated Water`** : l'eau blanche pleine d'air d'une grande chute, sans couture, à faire défiler avec `Speed Y`.
+- **`Falling Water Sheet`** : nouveau réglage `Soft start`, l'eau apparaît en douceur avant le bord.
+- **Bibliothèque** : 2 flipbooks, 3 textures et 3 meshes de plus.
+
+- Vérifié dans Chromium : 168 flipbooks, 589 textures, 284 meshes et 258 types de nœuds compilent.
+- **Rien n'a été testé dans Unreal**. La vitesse sur une vraie carte graphique n'est pas mesurée.
+- L'exe Windows 1.56.0 (v146) est construit mais pas lancé ici.
+
+## Nouveautés v145 : une cascade d'eau réaliste (1er janvier 2027)
+
+- **Nouvel effet `Waterfall`** : espace Effect, `Ready-made`, famille `Water`. Une falaise mouillée et moussue, l'eau qui bascule et tombe, les gerbes au pied, la brume, l'écume qui dérive et un bassin qui reflète la scène. Tout est fabriqué avec les nœuds de l'outil, sans image importée. L'eau est une texture fixe sans couture qui défile (`Speed Y`), pas un flipbook.
+- **3 nœuds de texture** : `Falling Water` (l'eau qui tombe), `Water Spray` (les gouttes qui sautent), `Broken Rock` (la pierre cassée).
+- **3 nœuds de mesh** : `Falling Water Sheet` (la nappe d'eau, qui accélère selon la gravité), `Rock Cliff` (la falaise) et `Boulders` (les rochers).
+- **Nouveaux réglages des calques mesh en `Lit`** : une texture (bouton `+ Texture on the lit mesh`), `Relief of the texture`, `Wet shine`, `Mirror` (reflet de tout l'effet), `Texture from the sides` (pas d'étirement sur la roche) et `Vertex colors`.
+- **Nouveaux réglages des sprites** : `Soft against meshes` (la brume ne se coupe plus net contre la roche) et la forme de départ `Box`.
+- **Bibliothèque** : 4 flipbooks, 9 textures et 9 meshes de plus.
+
+- Vérifié dans Chromium : 166 flipbooks, 586 textures, 281 meshes et 257 types de nœuds compilent. Comme l'affichage commun aux effets a changé, `Waterfall` et 26 autres effets sur 74 ont été contrôlés ; les 47 restants non.
+- **Seulement dans l'application** : la texture, le relief, le brillant, le miroir et la projection des meshes en `Lit` ne partent pas dans Unreal. Rien n'a été testé dans Unreal.
+- L'application Windows n'est pas refaite : elle reste en 1.55.0 (v144).
+- Pas mesuré : la vitesse sur une vraie carte graphique (le contrôle se fait sans carte graphique).
 
 ## Nouveautés v144 : l'effet « Water that erodes » est retiré (29 décembre 2026)
 

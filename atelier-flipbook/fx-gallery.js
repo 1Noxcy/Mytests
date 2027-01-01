@@ -7,7 +7,7 @@
   const put = (fam, keys) => keys.split(" ").forEach(k => { if (!AF.fxFamilies[k]) AF.fxFamilies[k] = fam; }); AF.fxFamilies = AF.fxFamilies || {};
   put(FIRE, "explosion campfire torch flamecurtain rollingstrike orbital slam");
   put(ICE, "ice icearrow frozentomb icestorm crystalwall");
-  put(WATER, "waterswirl greatwave watercove watertide geysercircle");
+  put(WATER, "waterswirl greatwave watercove watertide geysercircle waterfall");
   put(BOLT, "lightning thundercleave piercingbeam");
   put(LIGHT, "heal starblessing sunburst prismlaser holyverdict skylaser blindingflare fallingstar moonstrike");
   put(DARK, "portal soulwisps blackhole cursedground voidcircle spiritorb shadowsphere shadowrush decaybloom mirrorrift comet novapulse");
