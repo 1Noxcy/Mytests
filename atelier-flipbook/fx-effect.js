@@ -306,7 +306,7 @@
   };
   Object.assign(READY, AF.inkEffects || {}, AF.refEffects || {});   // v117: ex-ink.js ; v125: presets-ref.js
   const CAM0 = { yaw: 20, pitch: -12, dist: 640, tx: 0, ty: 0, tz: 90 };   // every ready effect says how it is best seen
-  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg); Object.assign(cam, CAM0, r.cam || {}); if (r.char === false ? V.char : V.charOff) { V.char = r.char !== false; V.charOff = !V.char; }   // a whole scene hides the character, the next effect shows it again
+  function fromReady(k) { const r = JSON.parse(JSON.stringify(READY[k])); V.bg = r.bg || (V.bg === "paper" ? "dark" : V.bg); Object.assign(cam, CAM0, r.cam || {}); if (r.char === false ? V.char : V.charOff) { V.char = r.char !== false; V.charOff = !V.char; } if (r.grid === false ? V.grid : V.gridOff) { V.grid = r.grid !== false; V.gridOff = !V.grid; }   // a whole scene hides the character, the next effect shows it again
     // black ink needs a light background, light needs a dark one
     r.layers.forEach((l, i) => { l.id = i + 1; if (typeof l.tex === "string") l.tex = { key: l.tex }; SLOTS.forEach(k => { if (typeof l[k] === "string") l[k] = { key: l[k] }; }); if (typeof l.mesh === "string") l.mesh = { key: l.mesh }; }); return clean(r); }
 
@@ -623,7 +623,7 @@ void main(){ vec3 c = texture(T, v).rgb;
   const fx = () => app.P.effect, layer = () => { const e = fx(); return e && e.layers.find(l => l.id === selId) || null; };
   const edit = () => app.beginEdit(), changed = () => { dirty = true; host.persist(); if (root && fx()) fx().layers.forEach(L => { const i = root.querySelector(`.fxr[data-id="${L.id}"] [data-kind]`), k = kind(L); if (i && i.dataset.kind !== k) { i.innerHTML = k; i.dataset.kind = k; } }); };
   const nextId = e => Math.max(0, ...e.layers.map(l => l.id)) + 1;
-  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) { bs.value = V.bg; const cb = root.querySelector('[data-v="char"]'); if (cb) cb.setAttribute("aria-pressed", V.char); } if (msg) app.toast(msg); }
+  function setEffect(e, msg) { edit(); app.P.effect = e; selId = e.layers[0] ? e.layers[0].id : null; soloId = null; time = 0; playing = true; changed(); refresh(); const bs = root && q("#fxBg"); if (bs) { bs.value = V.bg; const cb = root.querySelector('[data-v="char"]'); if (cb) cb.setAttribute("aria-pressed", V.char); const gb = root.querySelector('[data-v="grid"]'); if (gb) gb.setAttribute("aria-pressed", V.grid); } if (msg) app.toast(msg); }
   function request() { const e = fx(); if (!e) return; e.layers.forEach(l => { want(l.tex); want(l.mesh); SLOTS.forEach(k => want(l[k])); }); }
 
   /* ======================= screen ======================= */

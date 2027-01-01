@@ -4,7 +4,19 @@
 
 Éditeur de nodes dans le navigateur, façon Material Editor d'Unreal, qui fabrique des **flipbooks VFX**, des **textures** et des **meshes**, puis les exporte prêts pour Unreal Engine 5 (Niagara, matériaux).
 
-Ce dépôt contient la **version 145** (1er janvier 2027), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+Ce dépôt contient la **version 146** (1er janvier 2027), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
+
+## Nouveautés v146 : une cascade plus réaliste, sans décor (1er janvier 2027)
+
+- **Effet `Waterfall` refait** d'après les cascades de gamevfxdb.com, surtout celle de Ghost of Yōtei : une chute de 16 m vue d'un peu plus loin, trois nappes d'eau épaisses et douces, des paquets d'eau qui tombent avec elles, un sommet bombé et un pied noyé dans la brume.
+- **Le décor est retiré** : plus de falaise, de rochers, de bassin ni de ciel dans l'effet. Ces meshes et textures restent dans la bibliothèque. Le sol quadrillé se cache tout seul (bouton `Floor` pour le remettre).
+- **Nouveau nœud de texture `Aerated Water`** : l'eau blanche pleine d'air d'une grande chute, sans couture, à faire défiler avec `Speed Y`.
+- **`Falling Water Sheet`** : nouveau réglage `Soft start`, l'eau apparaît en douceur avant le bord.
+- **Bibliothèque** : 2 flipbooks, 3 textures et 3 meshes de plus.
+
+- Vérifié dans Chromium : 168 flipbooks, 589 textures, 284 meshes et 258 types de nœuds compilent.
+- **Rien n'a été testé dans Unreal**. La vitesse sur une vraie carte graphique n'est pas mesurée.
+- L'application Windows n'est pas refaite : elle reste en 1.55.0 (v144).
 
 ## Nouveautés v145 : une cascade d'eau réaliste (1er janvier 2027)
 
