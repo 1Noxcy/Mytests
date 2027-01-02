@@ -6,6 +6,15 @@
 
 Ce dépôt contient la **version 146** (1er janvier 2027), copiée octet pour octet de l'artefact publié, et l'application Windows (.exe) dans `desktop/`.
 
+## Version en ligne (publique), sans les presets
+
+`en-ligne/` fabrique une deuxième version de l'outil, à mettre sur un site : même code et mêmes nœuds, mais seulement des exemples basiques (6 flipbooks, 8 textures, 8 meshes, 5 effets). L'outil de Julien n'est pas modifié.
+
+- `cd en-ligne && npm install && npm run construire` écrit le site dans `en-ligne/sortie/`. À refaire après chaque version.
+- `npm run verifier` le fabrique puis contrôle dans Chromium : aucun nom ni aucune clé des presets de Julien dans les fichiers, tous les nœuds présents, chaque exemple compile, les exports PNG et Unreal se téléchargent, aucun appel à un autre site.
+- `presets-base.js` contient les exemples publics. Après un changement : `node vignettes.mjs`.
+- Pas testé dans Unreal depuis cette version, ni sur Firefox et Safari.
+
 ## Nouveautés v146 : une cascade plus réaliste, sans décor (1er janvier 2027)
 
 - **Effet `Waterfall` refait** d'après les cascades de gamevfxdb.com, surtout celle de Ghost of Yōtei : une chute de 16 m vue d'un peu plus loin, trois nappes d'eau épaisses et douces, des paquets d'eau qui tombent avec elles, un sommet bombé et un pied noyé dans la brume.

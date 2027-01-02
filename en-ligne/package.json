@@ -1,0 +1,8 @@
+{
+  "name": "vfx-all-in-one-en-ligne",
+  "private": true,
+  "type": "module",
+  "description": "Fabrique la version publique de VFX All-in-One (sans les presets de Julien) dans en-ligne/sortie/.",
+  "scripts": { "construire": "node construire.mjs", "verifier": "node verifier.mjs" },
+  "devDependencies": { "acorn": "8.14.0" }
+}
